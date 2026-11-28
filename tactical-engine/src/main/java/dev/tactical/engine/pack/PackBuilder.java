@@ -341,6 +341,8 @@ public final class PackBuilder {
             JsonObject p = new JsonObject();
             p.addProperty("type", "bitmap");
             p.addProperty("file", "tactical:hud/" + g.name() + ".png");
+            // the plant/defuse checkpoint line is 2 px taller than the bar: 1 px above and below it
+            if (g.ch() == HudGlyphs.PLANT_MARK) ascent += 1;
             p.addProperty("ascent", Math.min(ascent, height));
             p.addProperty("height", height);
             com.google.gson.JsonArray chars = new com.google.gson.JsonArray();
@@ -350,7 +352,7 @@ public final class PackBuilder {
             if (g.slot() == HudGlyphs.Slot.PLANT_BAR) {
                 // the same bar pieces in the boss bar font, for the PLANTING / DEFUSING widget under the timer
                 JsonObject q = p.deepCopy();
-                q.addProperty("ascent", PROGRESS_BAR_ASCENT);
+                q.addProperty("ascent", PROGRESS_BAR_ASCENT + (g.ch() == HudGlyphs.PLANT_MARK ? 1 : 0));
                 providers.computeIfAbsent("hud_bossbar", k -> new com.google.gson.JsonArray()).add(q);
             }
         }

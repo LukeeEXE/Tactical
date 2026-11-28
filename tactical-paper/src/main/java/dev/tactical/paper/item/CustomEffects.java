@@ -221,19 +221,41 @@ public final class CustomEffects implements Listener {
                 net.kyori.adventure.sound.Sound.Source.PLAYER, 1f, 1f));
     }
 
-    /** Latest potion effect each player got: their health bar is tinted with its colour while it lasts. */
-    private final Map<UUID, PotionEffectType> latestEffect = new HashMap<>();
-
-    public static void noteEffect(Player p, PotionEffectType type) {
-        if (instance != null && !type.isInstant()) instance.latestEffect.put(p.getUniqueId(), type);
+    /** Latest potion effect each player got (and its colour): their health bar is tinted with it while it lasts. */
+    private record Tint(PotionEffectType type, Color color) {
     }
 
-    /** Colour of the latest effect the player still has (falling back to any active one), or null. */
+    private final Map<UUID, Tint> latestEffect = new HashMap<>();
+    /** Colour of the custom item applying effects right now (its {@code color:}), or null for vanilla colours. */
+    private static Color applyingColor;
+
+    /** Runs {@code apply} with the item's colour as the health-bar tint of the effects it gives. */
+    public static void withItemColor(Color color, Runnable apply) {
+        Color before = applyingColor;
+        applyingColor = color;
+        try {
+            apply.run();
+        } finally {
+            applyingColor = before;
+        }
+    }
+
+    /** Effects that never tint the health bar. */
+    private static boolean ignored(PotionEffectType type) {
+        return type.isInstant() || PotionEffectType.HUNGER.equals(type);
+    }
+
+    public static void noteEffect(Player p, PotionEffectType type) {
+        if (instance == null || ignored(type)) return;
+        instance.latestEffect.put(p.getUniqueId(), new Tint(type, applyingColor != null ? applyingColor : type.getColor()));
+    }
+
+    /** Tint of the latest effect the player still has (else any active one, vanilla colour), or null. Hunger never. */
     public static Color effectColor(Player p) {
         CustomEffects fx = instance;
-        PotionEffectType t = fx == null ? null : fx.latestEffect.get(p.getUniqueId());
-        if (t != null && p.hasPotionEffect(t)) return t.getColor();
-        for (PotionEffect e : p.getActivePotionEffects()) if (!e.getType().isInstant()) return e.getType().getColor();
+        Tint t = fx == null ? null : fx.latestEffect.get(p.getUniqueId());
+        if (t != null && p.hasPotionEffect(t.type())) return t.color();
+        for (PotionEffect e : p.getActivePotionEffects()) if (!ignored(e.getType())) return e.getType().getColor();
         return null;
     }
 

@@ -360,7 +360,10 @@ public final class ThrowableService implements Listener {
             if (!self && positive != teammate) continue;
             Location body = t.getLocation().add(0, 0.9, 0);
             if (body.distance(at) > r + 0.3 || !inSight(at, t)) continue;
-            for (ItemEffect e : d.effects()) e.apply(t, source != null ? source : t);
+            Player by2 = source != null ? source : t;
+            CustomEffects.withItemColor(c, () -> {
+                for (ItemEffect e : d.effects()) e.apply(t, by2);
+            });
             hit++;
         }
         if (hit > 0 && source != null) {

@@ -39,7 +39,7 @@ import java.util.UUID;
  *   <li>footer: skip vote in hotbar slot 2, the lock button (one item drawn over hotbar slots 4-6)</li>
  * </ul>
  * The viewer's inventory is put aside while the menu is open (it shows the blue team and the buttons) and given back
- * when it closes. Left-click a kit to select it (click again to lock), right-click to lock directly.
+ * when it closes. Left-click a kit to select it (clicking it again does nothing), right-click or LOCK IN to lock.
  */
 final class KitSelectMenu extends Menu {
 
@@ -192,7 +192,7 @@ final class KitSelectMenu extends Menu {
                 } else if (kitId.equals(hovered)) {
                     state = "selected";
                     glow = true;
-                    lore.add(Component.text(locked == null ? "Selected - click again or press LOCK IN" : "Selected", NamedTextColor.YELLOW));
+                    lore.add(Component.text(locked == null ? "Selected - press LOCK IN (or right-click)" : "Selected", NamedTextColor.YELLOW));
                 } else {
                     state = "available";
                     if (locked == null) lore.add(Component.text("Click to select, right-click to lock", NamedTextColor.GRAY));
@@ -210,7 +210,8 @@ final class KitSelectMenu extends Menu {
                         net.kyori.adventure.text.format.TextDecoration.ITALIC, false), lore.stream().map(c -> c.decoration(
                         net.kyori.adventure.text.format.TextDecoration.ITALIC, false)).toList(), glow), click -> {
                     if (locked != null) return;
-                    if (click == ClickType.RIGHT || click == ClickType.SHIFT_RIGHT || id.equals(sel.hoveredBy(me).orElse(null))) {
+                    if (click == ClickType.DOUBLE_CLICK) return; // a double click is two selects, never a lock
+                    if (click == ClickType.RIGHT || click == ClickType.SHIFT_RIGHT) {
                         feedback(viewer, flow.lockKit(me, id), true);
                     } else {
                         feedback(viewer, flow.hoverKit(me, id), false);

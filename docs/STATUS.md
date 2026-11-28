@@ -415,3 +415,8 @@ All positions are estimates and need a client check; every value is adjustable i
 | Armour pickups | Map pickups that are armour are worn right away (what was in that slot goes into the inventory) | 🟡 |
 | Throwable hits | Direct hit on an opponent: 0.5 hearts (credited to the thrower). Throwable potion bursts on the player it hits; timed potion bounces off players like off walls. Negative bursts also hit the thrower, never teammates | 🟡 |
 | One melee / one ranged | Kit shop rules `single-melee` / `single-ranged` (default on): buying a weapon replaces the current one in the same slot (refund if bought this round); kept weapons replace the base kit's at round start | 🟡 needs a playtest |
+| Knockback looking down | The push follows the view in 3D: looking ahead pushes back (as before), looking down launches upwards (about as high as the push is long), looking up never pushes into the ground | 🟡 needs a playtest |
+| Kit double click | Clicking a selected kit again (or double-clicking) no longer locks it; lock with LOCK IN or right-click | ✅ |
+| Health bar tint | Effects from custom items tint the health bar in the item's own `color`; Hunger never tints it | 🟡 |
+| Defuse halfway line | The checkpoint line is now darker grey and 1 px taller above and below the bar, so it shows on the filled and empty parts | 🟡 |
+| Arrow "phasing" | Not a plugin bug: the hit registers server-side (damage + hurt sound) and the server removes the arrow; the shooter's client keeps drawing it until that removal arrives (ping-dependent, vanilla behaviour) | ℹ️ |

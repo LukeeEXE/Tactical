@@ -382,6 +382,7 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
                 .append(HudShapes.centred(bar.build().color(NamedTextColor.WHITE), PROGRESS_WIDTH));
         if (p.checkpoint() > 0) {
             int mx = -PROGRESS_WIDTH / 2 + (int) Math.round(p.checkpoint() * PROGRESS_WIDTH);
+            // grey halfway (checkpoint) line, 1 px above and below the bar
             w.append(TextOffsets.space(mx)).append(Component.text(String.valueOf(HudGlyphs.PLANT_MARK)).font(font).color(NamedTextColor.WHITE))
                     .append(TextOffsets.space(-mx - 2)); // marker advance 1 + 1
         }

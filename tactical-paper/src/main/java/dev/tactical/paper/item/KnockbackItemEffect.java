@@ -9,7 +9,7 @@ import java.util.Optional;
 
 /**
  * {@code { type: knockback, distance: 7.5, lift: 0.42 }}: launches the target backwards (away from where they are
- * looking) about {@code distance} blocks on flat ground. Negative by default.
+ * looking) about {@code distance} blocks on flat ground; looking down launches them upwards. Negative by default.
  */
 public record KnockbackItemEffect(double distance, double lift, Polarity polarity) implements ItemEffect {
 
@@ -38,14 +38,18 @@ public record KnockbackItemEffect(double distance, double lift, Polarity polarit
     @Override
     public void apply(Player target, Player source) {
         CustomEffects.playEffectSound(target, "knockback");
-        Vector back = target.getLocation().getDirection().setY(0);
-        if (back.lengthSquared() < 1e-6) back = new Vector(0, 0, 1);
-        back.normalize().multiply(-1);
+        // Away from where they look, in 3D: looking straight ahead pushes them back, looking down launches them up
+        // (looking up only pushes back, never into the ground).
+        Vector look = target.getLocation().getDirection();
+        Vector back = look.clone().multiply(-1);
+        double flat = Math.sqrt(back.getX() * back.getX() + back.getZ() * back.getZ()); // 1 looking ahead, 0 straight down
         // Airborne for ~t ticks with this lift; horizontal speed decays x0.91 per tick in the air, so the speed that
         // covers `distance` is distance * 0.09 / (1 - 0.91^t), minus a little for the slide after landing.
         int air = airTicks(lift);
         double speed = distance * 0.09 / (1 - Math.pow(0.91, air)) * 0.93;
-        target.setVelocity(back.multiply(speed).setY(lift));
+        double up = Math.max(0, back.getY()) * speed * 1.1; // straight down: about as high as the push is long
+        Vector v = new Vector(back.getX() * speed, lift * flat + up, back.getZ() * speed);
+        target.setVelocity(v);
     }
 
     /** Ticks until a jump with this upward speed lands again (gravity 0.08, drag 0.98). */

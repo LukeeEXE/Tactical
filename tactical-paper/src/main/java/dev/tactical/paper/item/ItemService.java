@@ -283,7 +283,9 @@ public final class ItemService implements Service, Listener {
     }
 
     private void use(Player source, Player target, ItemDefinition d, ItemStack item) {
-        for (ItemEffect effect : d.effects()) effect.apply(target, source);
+        CustomEffects.withItemColor(Color.fromRGB(d.color().value()), () -> {
+            for (ItemEffect effect : d.effects()) effect.apply(target, source);
+        });
         item.setAmount(item.getAmount() - 1);
         if (d.cooldownTicks() > 0) source.setCooldown(SHOT_COOLDOWN_GROUP, d.cooldownTicks());
         target.getWorld().playSound(target.getLocation(), "tactical:shot.use", org.bukkit.SoundCategory.PLAYERS, 1f, 1f);
