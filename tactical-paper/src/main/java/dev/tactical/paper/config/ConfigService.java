@@ -182,7 +182,7 @@ public final class ConfigService implements Service {
             });
         }
         if (target == Target.ITEMS || target == Target.ALL) {
-            Map<String, Map<String, dev.tactical.paper.item.ItemDefinition>> files = loadDirectory("items", "items", 1, Map.of(),
+            Map<String, Map<String, dev.tactical.paper.item.ItemDefinition>> files = loadDirectory("items", "items", dev.tactical.paper.item.ItemDefinition.SCHEMA_VERSION, Map.of(),
                     dev.tactical.paper.item.ItemDefinition::parseFile, report);
             Map<String, dev.tactical.paper.item.ItemDefinition> all = new TreeMap<>();
             for (Map.Entry<String, Map<String, dev.tactical.paper.item.ItemDefinition>> f : files.entrySet()) {
@@ -290,7 +290,8 @@ public final class ConfigService implements Service {
                 }
             }
             Map<String, Object> map = YamlLoader.loadMap(text);
-            ConfigMigrator.Result result = new ConfigMigrator(kind, version, kind.equals("mode") ? dev.tactical.engine.config.ModeRulesParser.MIGRATIONS : List.of()).migrate(map);
+            ConfigMigrator.Result result = new ConfigMigrator(kind, version, kind.equals("mode") ? dev.tactical.engine.config.ModeRulesParser.MIGRATIONS
+                    : kind.equals("items") ? dev.tactical.paper.item.ItemDefinition.MIGRATIONS : List.of()).migrate(map);
             switch (result.outcome()) {
                 case MIGRATED -> {
                     backup(file);

@@ -204,16 +204,23 @@ public final class NametagService implements Service, Listener {
         double max = attr == null ? 20 : attr.getValue();
         int halves = (int) Math.ceil(Math.max(0, Math.min(p.getHealth(), max))); // half hearts
         int segments = Math.max(1, (int) Math.ceil(max / 4.0));
-        TextComponent.Builder b = Component.text();
+        // The segments take the colour of the player's latest active potion effect (white without one).
+        Color effect = dev.tactical.paper.item.CustomEffects.effectColor(p);
+        net.kyori.adventure.text.format.TextColor barColor = effect == null
+                ? net.kyori.adventure.text.format.NamedTextColor.WHITE
+                : net.kyori.adventure.text.format.TextColor.color(effect.asRGB());
+        TextComponent.Builder bar = Component.text();
         for (int i = 0; i < segments; i++) {
             int fill = Math.max(0, Math.min(4, halves - 4 * i));
-            b.append(Component.text(String.valueOf((char) (PackBuilder.HEALTH_SEGMENT + fill))).font(HEALTH_FONT));
-            if (i < segments - 1) b.append(TextOffsets.space(-2)); // advance 14 -> 12: shared border
+            bar.append(Component.text(String.valueOf((char) (PackBuilder.HEALTH_SEGMENT + fill))).font(HEALTH_FONT));
+            if (i < segments - 1) bar.append(TextOffsets.space(-2)); // advance 14 -> 12: shared border
         }
-        b.append(TextOffsets.space(1));
-        b.append(Component.text(String.valueOf((char) (PackBuilder.HEALTH_NUMBER + Math.min(20, halves)))).font(HEALTH_FONT));
-        return b.build().color(net.kyori.adventure.text.format.NamedTextColor.WHITE)
-                .shadowColor(net.kyori.adventure.text.format.ShadowColor.none());
+        return Component.text()
+                .append(bar.build().color(barColor))
+                .append(TextOffsets.space(-1)) // the number box right against the bar
+                .append(Component.text(String.valueOf((char) (PackBuilder.HEALTH_NUMBER + Math.min(20, halves))))
+                        .font(HEALTH_FONT).color(net.kyori.adventure.text.format.NamedTextColor.WHITE))
+                .build().shadowColor(net.kyori.adventure.text.format.ShadowColor.none());
     }
 
     @EventHandler

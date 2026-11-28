@@ -30,6 +30,49 @@ public record ItemDefinition(String id, String type, Material material, String n
 
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
+    /** 2: healing items use regeneration instead of instant health. */
+    public static final int SCHEMA_VERSION = 2;
+
+    /** items/*.yml 1 -> 2: every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts). */
+    public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 1;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> items)) return;
+            for (Object o : items.values()) {
+                if (!(o instanceof java.util.Map<?, ?> item)) continue;
+                java.util.Map<String, Object> it = (java.util.Map<String, Object>) item;
+                boolean changed = false;
+                if (it.get("effects") instanceof List<?> effects) {
+                    for (Object e : effects) {
+                        if (!(e instanceof java.util.Map<?, ?> em)) continue;
+                        java.util.Map<String, Object> eff = (java.util.Map<String, Object>) em;
+                        Object name = eff.get("effect");
+                        if (name != null && (name.toString().equalsIgnoreCase("instant_health")
+                                || name.toString().equalsIgnoreCase("minecraft:instant_health"))) {
+                            eff.put("effect", "regeneration");
+                            eff.put("level", 3);
+                            eff.put("duration-ticks", 100);
+                            changed = true;
+                        }
+                    }
+                }
+                if (changed && it.get("name") instanceof String n && n.contains("Healing")) {
+                    it.put("name", n.replace("Healing", "Regeneration"));
+                }
+                if (changed && it.get("description") instanceof List<?> desc && desc.size() == 1
+                        && desc.get(0).toString().startsWith("Instantly heal")) {
+                    it.put("description", List.of("Regenerate <white>4</white> hearts over <white><duration></white>."));
+                }
+            }
+        }
+    });
+
     /** Item model of potion shots unless {@code model} says otherwise: liquid tinted with the shot colour + bottle. */
     public static final String DEFAULT_SHOT_MODEL = "tactical:shot";
 

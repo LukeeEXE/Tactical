@@ -41,9 +41,10 @@ The burst (one of three explosion sounds, a dust cloud in the item's `color`) ap
 one. The thrower hears one "pling" if it hit anyone. While the fuse burns, the item shows fuse frames 1-5 over the
 fuse's length (item model `tactical:timed_throwable`, liquid tinted with `color`). Examples: `items/throwables.yml`.
 
-Sounds: `tactical:throwable.explode` (3 stereo variants; stereo sounds play at full volume within 16 blocks), and
-the vanilla TNT fuse (`entity.tnt.primed`) repeated every 1.5 s while a fuse burns, following the potion or the player
-holding it.
+Sounds: `tactical:throwable.explode` (3 stereo variants; stereo sounds play at full volume within 16 blocks),
+`tactical:throwable.travel` (repeated while it flies) and `tactical:throwable.fuse_5s` (lit in hand) /
+`tactical:throwable.fuse_2s` (after landing, or the last 2 s of a primed one), all mono at low volume so they fade with
+distance. Shots play `tactical:shot.use` (mono) on the target.
 
 ## Effects
 Every effect has a `type`. Available now:

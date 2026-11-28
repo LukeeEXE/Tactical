@@ -297,7 +297,7 @@ public final class ItemService implements Service, Listener {
         for (ItemEffect effect : d.effects()) effect.apply(target, source);
         item.setAmount(item.getAmount() - 1);
         if (d.cooldownTicks() > 0) source.setCooldown(SHOT_COOLDOWN_GROUP, d.cooldownTicks());
-        target.getWorld().playSound(target.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.6f);
+        target.getWorld().playSound(target.getLocation(), "tactical:shot.use", org.bukkit.SoundCategory.PLAYERS, 1f, 1f);
         Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(d.color().value()), 1.0f);
         ring(target, dust, d.ringRadius());
         // Only the ring: no trail while the effect lasts.

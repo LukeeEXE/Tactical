@@ -42,7 +42,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * Timed throwable potions ({@code type: throwable}).
  * <ul>
- *   <li>Right-click throws it like a snowball (with the elytra whoosh following it). On the first block or player it
+ *   <li>Right-click throws it like a snowball (with its flight sound following it). On the first block or player it
  *       hits it becomes a resting item there and its fuse ({@code fuse-ticks}, 2 s) starts.</li>
  *   <li>Left-click lights the fuse in your hand ({@code prime-ticks}, 5 s); the fuse keeps running when you throw it,
  *       so a primed potion can burst in the air, or in your hand if you hold it too long.</li>
@@ -54,11 +54,13 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class ThrowableService implements Listener {
 
-    /** The vanilla TNT fuse, repeated while a fuse burns (it is shorter than the fuses). */
-    private static final long FUSE_SOUND_EVERY = 30;
+    /** Mono sounds (fade with distance): 2 s / 5 s fuses (quiet), and the flight sound repeated every 10 ticks. */
+    private static final String FUSE_SHORT = "tactical:throwable.fuse_2s", FUSE_LONG = "tactical:throwable.fuse_5s",
+            TRAVEL = "tactical:throwable.travel";
+    private static final float FUSE_VOLUME = 0.3f;
+    private static final long TRAVEL_EVERY = 10;
     private static final String EXPLODE = "tactical:throwable.explode";
     private static final double THROW_SPEED = 1.5;
-    private static final String ELYTRA = "minecraft:item.elytra.flying";
 
     private final Plugin plugin;
     private final MatchService matches;
@@ -77,7 +79,8 @@ public final class ThrowableService implements Listener {
         final ItemStack look;
         Snowball flying;
         Item resting;
-        long fuseStart = -1, fuseEnd = -1;
+        long fuseStart = -1, fuseEnd = -1, thrownAt;
+        boolean shortFuse;
 
         Live(ItemDefinition def, UUID thrower, ItemStack look) {
             this.def = def;
@@ -130,7 +133,7 @@ public final class ThrowableService implements Listener {
         if (a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK) {
             if (primed.containsKey(p.getUniqueId())) return;
             primed.put(p.getUniqueId(), new Primed(d, p.getInventory().getHeldItemSlot(), now));
-            fuseSound(p);
+            fuse(p, FUSE_LONG);
             setFrame(item, 1);
         } else if (a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK) {
             throwFrom(p, d, item);
@@ -151,12 +154,14 @@ public final class ThrowableService implements Listener {
         if (item.getAmount() > 0) setFrame(item, 0);
         Live l = new Live(d, p.getUniqueId(), look);
         l.flying = ball;
+        l.thrownAt = now;
         if (pr != null) {
             l.fuseStart = pr.lit();
             l.fuseEnd = pr.lit() + d.throwable().primeTicks();
         }
         live.add(l);
-        p.getWorld().playSound(ball, Sound.ITEM_ELYTRA_FLYING, SoundCategory.PLAYERS, 0.6f, 1.4f); // follows it
+        if (pr != null) stopSound(p.getWorld(), FUSE_LONG); // the 2 s fuse takes over on the potion (see tick)
+        p.getWorld().playSound(ball, TRAVEL, SoundCategory.PLAYERS, 1f, 1f); // follows it, repeated in tick()
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 0.8f, 0.7f);
     }
 
@@ -172,7 +177,6 @@ public final class ThrowableService implements Listener {
         Vector v = ball.getVelocity();
         ball.remove();
         l.flying = null;
-        stopSound(at.getWorld(), ELYTRA);
         Vector bounce = e.getHitBlockFace() != null
                 ? reflect(v, e.getHitBlockFace().getDirection()).multiply(0.25)
                 : v.clone().multiply(-0.1).setY(0.1);
@@ -188,7 +192,8 @@ public final class ThrowableService implements Listener {
         if (l.fuseEnd < 0) {
             l.fuseStart = now;
             l.fuseEnd = now + l.def.throwable().fuseTicks();
-            fuseSound(l.resting);
+            fuse(l.resting, FUSE_SHORT);
+            l.shortFuse = true;
         }
     }
 
@@ -225,7 +230,6 @@ public final class ThrowableService implements Listener {
             if (held != null && pr.def().equals(items.definitionOf(held).orElse(null))) {
                 setFrame(held, frame(now - pr.lit(), total));
             }
-            if ((now - pr.lit()) % FUSE_SOUND_EVERY == 0) fuseSound(p);
         }
         Iterator<Live> li = live.iterator();
         while (li.hasNext()) {
@@ -236,16 +240,19 @@ public final class ThrowableService implements Listener {
                 li.remove();
                 continue;
             }
+            if (l.flying != null && (now - l.thrownAt) % TRAVEL_EVERY == 0 && now > l.thrownAt) {
+                at.getWorld().playSound(l.flying, TRAVEL, SoundCategory.PLAYERS, 1f, 1f);
+            }
             if (l.fuseEnd < 0) continue;
             if (now >= l.fuseEnd) {
                 li.remove();
                 l.remove();
-                if (l.flying != null) stopSound(at.getWorld(), ELYTRA);
                 explode(at, l.def, l.thrower);
                 continue;
             }
-            if ((now - l.fuseStart) % FUSE_SOUND_EVERY == 0) {
-                fuseSound(l.flying != null ? l.flying : l.resting);
+            if (!l.shortFuse && l.fuseEnd - now <= 40) { // a primed potion: its last 2 s get the short fuse
+                fuse(l.flying != null ? l.flying : l.resting, FUSE_SHORT);
+                l.shortFuse = true;
             }
             int f = frame(now - l.fuseStart, l.fuseEnd - l.fuseStart);
             if (frameOf(l.look) != f) {
@@ -332,9 +339,9 @@ public final class ThrowableService implements Listener {
         return false;
     }
 
-    /** The TNT fuse hiss, following the potion (or the player holding it). */
-    private static void fuseSound(org.bukkit.entity.Entity on) {
-        if (on != null && on.isValid()) on.getWorld().playSound(on, Sound.ENTITY_TNT_PRIMED, SoundCategory.PLAYERS, 1f, 1f);
+    /** A fuse sound following the potion (or the player holding it); quiet, fades with distance. */
+    private static void fuse(org.bukkit.entity.Entity on, String sound) {
+        if (on != null && on.isValid()) on.getWorld().playSound(on, sound, SoundCategory.PLAYERS, FUSE_VOLUME, 1f);
     }
 
     private static void stopSound(World w, String key) {

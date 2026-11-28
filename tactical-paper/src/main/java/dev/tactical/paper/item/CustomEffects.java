@@ -214,6 +214,22 @@ public final class CustomEffects implements Listener {
                 net.kyori.adventure.sound.Sound.Source.PLAYER, 1f, 1f));
     }
 
+    /** Latest potion effect each player got: their health bar is tinted with its colour while it lasts. */
+    private final Map<UUID, PotionEffectType> latestEffect = new HashMap<>();
+
+    public static void noteEffect(Player p, PotionEffectType type) {
+        if (instance != null && !type.isInstant()) instance.latestEffect.put(p.getUniqueId(), type);
+    }
+
+    /** Colour of the latest effect the player still has (falling back to any active one), or null. */
+    public static Color effectColor(Player p) {
+        CustomEffects fx = instance;
+        PotionEffectType t = fx == null ? null : fx.latestEffect.get(p.getUniqueId());
+        if (t != null && p.hasPotionEffect(t)) return t.getColor();
+        for (PotionEffect e : p.getActivePotionEffects()) if (!e.getType().isInstant()) return e.getType().getColor();
+        return null;
+    }
+
     /** Any vanilla effect a player gets (shots, kits, anything else) plays its sound. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEffectSound(EntityPotionEffectEvent e) {
@@ -221,6 +237,7 @@ public final class CustomEffects implements Listener {
         if (e.getAction() != EntityPotionEffectEvent.Action.ADDED && e.getAction() != EntityPotionEffectEvent.Action.CHANGED) return;
         if (e.getNewEffect() == null) return;
         playEffectSound(p, e.getNewEffect().getType().getKey().getKey());
+        noteEffect(p, e.getNewEffect().getType());
     }
 
     // ------------------------------------------------------------------ mining fatigue
@@ -267,6 +284,7 @@ public final class CustomEffects implements Listener {
     public void onQuit(PlayerQuitEvent e) {
         clearFlash(e.getPlayer());
         lastSound.remove(e.getPlayer().getUniqueId());
+        latestEffect.remove(e.getPlayer().getUniqueId());
     }
 
     @EventHandler

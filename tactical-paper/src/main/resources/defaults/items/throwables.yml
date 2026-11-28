@@ -7,7 +7,7 @@
 #
 # fuse-ticks:  fuse after the first hit (40 = 2 s)       prime-ticks: fuse when lit by left-click (100 = 5 s)
 # radius:      burst radius in blocks                    color: liquid colour and the burst's dust colour
-schema-version: 1
+schema-version: 2
 items:
   slowness_throwable:
     type: throwable
@@ -22,13 +22,14 @@ items:
     radius: 5
     effects:
       - { type: potion, effect: slowness, level: 2, duration-ticks: 80 }
-  healing_throwable:
+  regeneration_throwable:
     type: throwable
     material: potion
-    name: "<white>Timed Potion of Healing"
+    name: "<white>Timed Potion of Regeneration"
     description:
-      - "Heals teammates in <white>5 blocks</white>."
+      - "Teammates in <white>5 blocks</white> regenerate <white>4</white> hearts"
+      - "over <white><duration></white>."
     color: "#f2557a"
     radius: 5
     effects:
-      - { type: potion, effect: instant_health, level: 1, duration-ticks: 1 }
+      - { type: potion, effect: regeneration, level: 3, duration-ticks: 100 }
