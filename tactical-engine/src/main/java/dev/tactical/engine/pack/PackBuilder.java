@@ -460,6 +460,8 @@ public final class PackBuilder {
      */
     public static final char HEALTH_SEGMENT = '\uF100', HEALTH_NUMBER = '\uF110';
     public static final String HEALTH_FONT = "health";
+    /** Ping marker glyph in font {@code tactical:ping}. */
+    public static final char PING_MARKER = '\uF200';
 
     private static void addHealthFont(Map<String, byte[]> files) throws IOException {
         com.google.gson.JsonArray providers = new com.google.gson.JsonArray();
@@ -485,6 +487,10 @@ public final class PackBuilder {
         JsonObject font = new JsonObject();
         font.add("providers", providers);
         files.put("assets/tactical/font/" + HEALTH_FONT + ".json", json(font));
+        // Ping marker (font tactical:ping): ping.png at its own 26 px (pixel-exact).
+        files.put("assets/tactical/textures/ping/marker.png", bundled("pack/hud/ping.png"));
+        files.put("assets/tactical/font/ping.json", ("{\"providers\":[{\"type\":\"bitmap\",\"file\":\"tactical:ping/marker.png\","
+                + "\"ascent\":19,\"height\":26,\"chars\":[\"" + PING_MARKER + "\"]}]}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private static void generateGui(Map<String, byte[]> files) throws IOException {

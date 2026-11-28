@@ -398,7 +398,7 @@ All positions are estimates and need a client check; every value is adjustable i
 | No items during kit selection | The placeholder loadout (iron sword, bow, 16 arrows) is gone: players without a kit (kit selection) or with an empty base kit get nothing; `matches.placeholder-loadout` in config.yml is ignored | ✅ |
 | Planted bomb height | The 0.6-scale TNT is centred on its display: raised to +0.31 so it stands on the floor | 🟡 needs a client test |
 | Bomb beep | The planted-bomb beep is the new sound (`tactical:bomb.beep`, mono, fades with distance) | ✅ in the pack |
-| Pings | Removed again (no key that works with an empty hand reaches the server) | ✅ |
+| Pings | Back on the drop key (Q, needs an item in hand; Q with the bomb still drops it): your ping.png icon (white, native 26 px) on a text display (billboard, through walls), only for your team; every teammate hears the ping on themselves | 🟡 needs a client test |
 | Lit fuse moves with the potion | The 5 s fuse is played as ten 0.5 s pieces on whatever carries the fuse (hand, then the thrown potion, then where it lands); at the throw the current piece stops on the player and restarts on the potion | 🟡 needs a playtest |
 
 ### Feedback batch (beep, MVP, flash, throwables, kits, forfeit, bow, armour, weapons)
