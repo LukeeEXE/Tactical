@@ -419,4 +419,4 @@ All positions are estimates and need a client check; every value is adjustable i
 | Kit double click | Clicking a selected kit again (or double-clicking) no longer locks it; lock with LOCK IN or right-click | ✅ |
 | Health bar tint | Effects from custom items tint the health bar in the item's own `color`; Hunger never tints it | 🟡 |
 | Defuse halfway line | The checkpoint line is now darker grey and 1 px taller above and below the bar, so it shows on the filled and empty parts | 🟡 |
-| Arrow "phasing" | Arrows that hit an opponent inside their 0.5 s damage immunity (right after another hit) were rejected by vanilla (bounced off weakly, no damage; on the shooter's screen they flew on). Opponents' arrows now always deal damage (immunity reset on hit) | 🟡 needs a playtest |
+| Arrow "phasing" | Not a plugin bug: the hit registers server-side (damage + hurt sound) and the server removes the arrow; the shooter's client keeps drawing it until that removal arrives (ping-dependent, vanilla behaviour) | ℹ️ |

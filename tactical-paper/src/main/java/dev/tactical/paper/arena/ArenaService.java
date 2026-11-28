@@ -355,21 +355,6 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
     }
 
     /** Projectiles pass straight through teammates (and dead players) instead of stopping on them. */
-    /**
-     * An arrow that hits an opponent always deals its damage, even inside the half second of damage immunity after a
-     * previous hit (vanilla would bounce it off, so on the shooter's screen it seemed to fly through them).
-     */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onArrowHitPlayer(org.bukkit.event.entity.ProjectileHitEvent e) {
-        if (!(e.getEntity() instanceof org.bukkit.entity.AbstractArrow) || !(e.getHitEntity() instanceof Player hit)) return;
-        if (!(e.getEntity().getShooter() instanceof Player shooter) || hit == shooter) return;
-        GameMatch m = matches.matchOf(shooter.getUniqueId()).orElse(null);
-        if (m == null || !m.isMember(hit.getUniqueId())) return;
-        MatchMember a = m.member(shooter.getUniqueId()).orElse(null);
-        MatchMember b = m.member(hit.getUniqueId()).orElse(null);
-        if (a != null && b != null && a.team() != b.team()) hit.setNoDamageTicks(0);
-    }
-
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onProjectileHit(org.bukkit.event.entity.ProjectileHitEvent e) {
         if (!(e.getHitEntity() instanceof Player hit) || !(e.getEntity().getShooter() instanceof Player shooter)) return;
