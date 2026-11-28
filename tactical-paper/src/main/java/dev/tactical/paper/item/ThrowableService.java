@@ -412,7 +412,6 @@ public final class ThrowableService implements Listener {
         final org.bukkit.entity.AreaEffectCloud look;
         final long start, end;
         final java.util.Set<UUID> reached = new java.util.HashSet<>();
-        boolean plinged;
 
         Cloud(ItemDefinition def, UUID thrower, org.bukkit.entity.AreaEffectCloud look, long start, long end) {
             this.def = def;
@@ -490,7 +489,6 @@ public final class ThrowableService implements Listener {
         boolean positive = c.def.polarity() == ItemEffect.Polarity.POSITIVE;
         Player source = Bukkit.getPlayer(c.thrower);
         Color color = Color.fromRGB(c.def.color().value());
-        boolean any = false;
         for (MatchMember mm : m.members()) {
             Player t = Bukkit.getPlayer(mm.uuid());
             if (t == null || !t.getWorld().equals(centre.getWorld())) continue;
@@ -507,11 +505,6 @@ public final class ThrowableService implements Listener {
             });
             if (first) apply.run();
             else CustomEffects.withSoundsMuted(apply);
-            if (first) any = true;
-        }
-        if (any && !c.plinged && source != null) {
-            c.plinged = true;
-            source.playSound(source.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, SoundCategory.PLAYERS, 1f, 1f);
         }
     }
 
@@ -544,7 +537,6 @@ public final class ThrowableService implements Listener {
         final List<org.bukkit.entity.ItemDisplay> outer = new ArrayList<>();
         final java.util.Set<UUID> outerShown = new java.util.HashSet<>();
         final java.util.Set<UUID> applied = new java.util.HashSet<>();
-        boolean plinged;
 
         Smoke(ItemDefinition def, UUID thrower, Location centre, double radius, long start, long end) {
             this.def = def;
@@ -586,10 +578,14 @@ public final class ThrowableService implements Listener {
         w.playSound(centre, SMOKE_START, SoundCategory.PLAYERS, 1.5f, 1f);
         w.playSound(centre, SMOKE_LOOP, SoundCategory.PLAYERS, 1f, 1f);
         // puffs: evenly spread over the sphere's surface above the floor
-        ItemStack puff = new ItemStack(org.bukkit.Material.PAPER);
-        puff.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key("tactical", "smoke_puff"));
-        puff.setData(DataComponentTypes.CUSTOM_MODEL_DATA, CustomModelData.customModelData()
-                .addColor(Color.fromRGB(d.color().value())).build());
+        ItemStack[] puffs = new ItemStack[3]; // three animated variants, out of step
+        for (int v = 0; v < 3; v++) {
+            puffs[v] = new ItemStack(org.bukkit.Material.PAPER);
+            puffs[v].setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key("tactical", "smoke_puff_" + (v + 1)));
+            puffs[v].setData(DataComponentTypes.CUSTOM_MODEL_DATA, CustomModelData.customModelData()
+                    .addColor(Color.fromRGB(d.color().value())).build());
+        }
+        int[] nextPuff = {0};
         int total = (int) Math.round(4 * Math.PI * r * r * 1.1);
         double golden = Math.PI * (3 - Math.sqrt(5));
         List<Vector> offsets = new ArrayList<>();
@@ -601,7 +597,7 @@ public final class ThrowableService implements Listener {
         }
         for (Vector off : offsets) {
             sm.puffs.add(w.spawn(centre, org.bukkit.entity.ItemDisplay.class, disp -> {
-                disp.setItemStack(puff);
+                disp.setItemStack(puffs[nextPuff[0]++ % 3]);
                 disp.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
                 disp.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
                 disp.setPersistent(false);
@@ -631,7 +627,7 @@ public final class ThrowableService implements Listener {
             double ring = Math.sqrt(1 - y * y), a = golden * i;
             Location at2 = centre.clone().add(Math.cos(a) * ring * ro, y * ro, Math.sin(a) * ring * ro);
             sm.outer.add(w.spawn(at2, org.bukkit.entity.ItemDisplay.class, disp -> {
-                disp.setItemStack(puff);
+                disp.setItemStack(puffs[nextPuff[0]++ % 3]);
                 disp.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
                 disp.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
                 disp.setPersistent(false);
@@ -684,10 +680,6 @@ public final class ThrowableService implements Listener {
         CustomEffects.withItemColor(Color.fromRGB(sm.def.color().value()), () -> {
             for (ItemEffect e : sm.def.effects()) e.apply(p, by2);
         });
-        if (!sm.plinged && source != null) {
-            sm.plinged = true;
-            source.playSound(source.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, SoundCategory.PLAYERS, 1f, 1f);
-        }
     }
 
     /** The outer shell is shown to a player while they are inside the smoke. */
