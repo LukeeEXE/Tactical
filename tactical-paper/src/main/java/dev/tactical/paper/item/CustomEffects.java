@@ -210,9 +210,22 @@ public final class CustomEffects implements Listener {
      * Plays the effect's sound to that player only (the files are stereo: no distance falloff). {@code effect} is a
      * vanilla effect id (instant_damage plays "harming") or a custom effect sound name. Unknown names are ignored.
      */
+    /** While true, effects are applied silently (a lingering cloud re-applying them every second). */
+    private static boolean muted;
+
+    public static void withSoundsMuted(Runnable apply) {
+        boolean before = muted;
+        muted = true;
+        try {
+            apply.run();
+        } finally {
+            muted = before;
+        }
+    }
+
     public static void playEffectSound(Player p, String effect) {
         CustomEffects fx = instance;
-        if (fx == null || p == null) return;
+        if (fx == null || p == null || muted) return;
         String name = effect.equals("instant_damage") ? "harming" : effect;
         if (!SOUNDS.contains(name)) return;
         String stamp = name + "@" + Bukkit.getCurrentTick();

@@ -442,7 +442,9 @@ public final class PackBuilder {
                 {"throwable.fuse_5s_3", "throwable/fuse_5s_3"}, {"throwable.fuse_5s_4", "throwable/fuse_5s_4"},
                 {"throwable.fuse_5s_5", "throwable/fuse_5s_5"}, {"throwable.fuse_5s_6", "throwable/fuse_5s_6"},
                 {"throwable.fuse_5s_7", "throwable/fuse_5s_7"}, {"throwable.fuse_5s_8", "throwable/fuse_5s_8"},
-                {"throwable.fuse_5s_9", "throwable/fuse_5s_9"}, {"throwable.fuse_5s_10", "throwable/fuse_5s_10"}}) {
+                {"throwable.fuse_5s_9", "throwable/fuse_5s_9"}, {"throwable.fuse_5s_10", "throwable/fuse_5s_10"},
+                {"throwable.cloud_start", "throwable/cloud_start"}, {"throwable.cloud_loop", "throwable/cloud_loop"},
+                {"throwable.cloud_end", "throwable/cloud_end"}}) {
             files.put("assets/tactical/sounds/" + snd[1] + ".ogg", bundled("pack/sounds/" + snd[1] + ".ogg"));
             JsonObject entry = new JsonObject();
             com.google.gson.JsonArray list = new com.google.gson.JsonArray();
@@ -461,6 +463,8 @@ public final class PackBuilder {
      * hearts 0-20: "0.0" .. "9.5", "10").
      */
     public static final char HEALTH_SEGMENT = '\uF100', HEALTH_NUMBER = '\uF110';
+    /** Number parts in font {@code tactical:health}: digit 0-9, decimal point, 1 px background column. */
+    public static final char HEALTH_DIGIT = '\uF130', HEALTH_DOT = '\uF13A', HEALTH_BG = '\uF13B';
     public static final String HEALTH_FONT = "health";
     /** Ping marker glyph in font {@code tactical:ping}. */
     public static final char PING_MARKER = '\uF200';
@@ -486,6 +490,16 @@ public final class PackBuilder {
             files.put("assets/tactical/textures/health/num_" + h + ".png", bundled("pack/hud/health/num_" + h + ".png"));
             add.accept("num_" + h, (char) (HEALTH_NUMBER + h));
         }
+        // The number built from parts: digits 0-9 (4x7 with their dark background), the decimal point and a 1 px
+        // background column, so any value fits ("13.5" with absorption).
+        for (int dg = 0; dg <= 9; dg++) {
+            files.put("assets/tactical/textures/health/d_" + dg + ".png", bundled("pack/hud/health/d_" + dg + ".png"));
+            add.accept("d_" + dg, (char) (HEALTH_DIGIT + dg));
+        }
+        files.put("assets/tactical/textures/health/d_dot.png", bundled("pack/hud/health/d_dot.png"));
+        add.accept("d_dot", HEALTH_DOT);
+        files.put("assets/tactical/textures/health/d_bg.png", bundled("pack/hud/health/d_bg.png"));
+        add.accept("d_bg", HEALTH_BG);
         JsonObject font = new JsonObject();
         font.add("providers", providers);
         files.put("assets/tactical/font/" + HEALTH_FONT + ".json", json(font));

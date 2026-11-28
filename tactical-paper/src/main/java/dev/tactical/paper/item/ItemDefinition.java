@@ -25,7 +25,14 @@ public record ItemDefinition(String id, String type, Material material, String n
      * player it hits; left-click primes it ({@code prime-ticks}, also running after the throw); it bursts in
      * {@code radius} blocks and applies its effects to opponents (negative) or teammates (positive) in sight.
      */
-    public record Throw(int fuseTicks, int primeTicks, double radius, boolean impact) {
+    public record Throw(int fuseTicks, int primeTicks, double radius, boolean impact, Cloud cloud) {
+    }
+
+    /**
+     * {@code type: timed_lingering_potion}: a timed potion whose burst leaves a cloud ({@code cloud-radius}, default 2.5,
+     * for {@code cloud-ticks}, default 200 = 10 s) that applies the effects to everyone standing in it.
+     */
+    public record Cloud(double radius, int ticks) {
     }
 
     /** {@code type: throwable_potion}: bursts on impact with any block or player (no fuse, no priming). */
@@ -95,7 +102,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     /** Item model of potion shots unless {@code model} says otherwise: liquid tinted with the shot colour + bottle. */
     public static final String DEFAULT_SHOT_MODEL = "tactical:shot";
 
-    public static final List<String> TYPES = List.of("shot", "timed_potion", "throwable_potion");
+    public static final List<String> TYPES = List.of("shot", "timed_potion", "throwable_potion", "timed_lingering_potion");
 
     public ItemCategory category() {
         return ItemCategory.UTILITY;
@@ -120,7 +127,7 @@ public record ItemDefinition(String id, String type, Material material, String n
 
     static Optional<ItemDefinition> parse(String id, ConfigNode n) {
         n.warnUnknownKeys(List.of("type", "material", "name", "description", "color", "ring-radius", "trail",
-                "cooldown-ticks", "effects", "model", "fuse-ticks", "prime-ticks", "radius"));
+                "cooldown-ticks", "effects", "model", "fuse-ticks", "prime-ticks", "radius", "cloud-radius", "cloud-ticks"));
         if (!id.matches("[a-z0-9_]{1,32}")) {
             n.error("item id '" + id + "' must be 1-32 chars of a-z, 0-9, _");
             return Optional.empty();
@@ -157,15 +164,17 @@ public record ItemDefinition(String id, String type, Material material, String n
         return Optional.of(new ItemDefinition(id, type, material, n.string("name", id), n.stringList("description"), color,
                 n.number("ring-radius", 0.8, 0.2, 4.0), n.bool("trail", true), n.integer("cooldown-ticks", 20, 0, 20 * 60),
                 polarity, List.copyOf(effects), model(n, material, type),
-                type.equals("timed_potion") ? new Throw(n.integer("fuse-ticks", 40, 1, 20 * 30),
-                        n.integer("prime-ticks", 100, 1, 20 * 60), n.number("radius", 5.0, 0.5, 32), false)
-                        : type.equals("throwable_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true) : null));
+                type.equals("timed_potion") || type.equals("timed_lingering_potion") ? new Throw(n.integer("fuse-ticks", 40, 1, 20 * 30),
+                        n.integer("prime-ticks", 100, 1, 20 * 60), n.number("radius", 5.0, 0.5, 32), false,
+                        type.equals("timed_lingering_potion")
+                                ? new Cloud(n.number("cloud-radius", 2.5, 0.5, 16), n.integer("cloud-ticks", 200, 20, 20 * 60)) : null)
+                        : type.equals("throwable_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true, null) : null));
     }
 
     /** {@code model}: an item model id, or "none" for the material's own look; default tactical:shot for potions. */
     private static String model(ConfigNode n, Material material, String type) {
         boolean potion = material == Material.POTION || material == Material.SPLASH_POTION || material == Material.LINGERING_POTION;
-        String def = !potion ? "none" : type.equals("timed_potion") ? DEFAULT_THROWABLE_MODEL
+        String def = !potion ? "none" : type.equals("timed_potion") || type.equals("timed_lingering_potion") ? DEFAULT_THROWABLE_MODEL
                 : type.equals("throwable_potion") ? DEFAULT_IMPACT_MODEL : DEFAULT_SHOT_MODEL;
         String m = n.string("model", def).trim().toLowerCase(Locale.ROOT);
         if (m.equals("none") || m.isEmpty()) return null;

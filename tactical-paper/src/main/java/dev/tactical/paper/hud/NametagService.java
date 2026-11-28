@@ -199,28 +199,57 @@ public final class NametagService implements Service, Listener {
     }
 
     /** One 13x7 segment per 2 hearts (borders overlap by 1 px) and the health number ("6.5"), from the pack font. */
+    /** Absorption segments are gold. */
+    private static final net.kyori.adventure.text.format.TextColor ABSORPTION = net.kyori.adventure.text.format.TextColor.color(0xFFC94A);
+
+    /**
+     * Absorption first (gold segments, 2 hearts each), then health (one segment per 2 hearts of max health, tinted with
+     * the latest effect's colour), then the total in hearts ("13.5") on a dark box built from digit glyphs.
+     */
     static Component healthBar(Player p) {
         var attr = p.getAttribute(Attribute.MAX_HEALTH);
         double max = attr == null ? 20 : attr.getValue();
         int halves = (int) Math.ceil(Math.max(0, Math.min(p.getHealth(), max))); // half hearts
-        int segments = Math.max(1, (int) Math.ceil(max / 4.0));
-        // The segments take the colour of the player's latest active potion effect (white without one).
+        int absorb = (int) Math.ceil(Math.max(0, p.getAbsorptionAmount()));
+        int healthSegments = Math.max(1, (int) Math.ceil(max / 4.0));
+        int absorbSegments = (int) Math.ceil(absorb / 4.0);
         Color effect = dev.tactical.paper.item.CustomEffects.effectColor(p);
         net.kyori.adventure.text.format.TextColor barColor = effect == null
                 ? net.kyori.adventure.text.format.NamedTextColor.WHITE
                 : net.kyori.adventure.text.format.TextColor.color(effect.asRGB());
-        TextComponent.Builder bar = Component.text();
-        for (int i = 0; i < segments; i++) {
-            int fill = Math.max(0, Math.min(4, halves - 4 * i));
-            bar.append(Component.text(String.valueOf((char) (PackBuilder.HEALTH_SEGMENT + fill))).font(HEALTH_FONT));
-            if (i < segments - 1) bar.append(TextOffsets.space(-2)); // advance 14 -> 12: shared border
+        TextComponent.Builder out = Component.text();
+        int drawn = 0;
+        for (int i = 0; i < absorbSegments; i++, drawn++) {
+            if (drawn > 0) out.append(TextOffsets.space(-2)); // advance 14 -> 12: shared border
+            out.append(segment(Math.max(0, Math.min(4, absorb - 4 * i))).color(ABSORPTION));
         }
-        return Component.text()
-                .append(bar.build().color(barColor))
-                .append(TextOffsets.space(-1)) // the number box right against the bar
-                .append(Component.text(String.valueOf((char) (PackBuilder.HEALTH_NUMBER + Math.min(20, halves))))
-                        .font(HEALTH_FONT).color(net.kyori.adventure.text.format.NamedTextColor.WHITE))
-                .build().shadowColor(net.kyori.adventure.text.format.ShadowColor.none());
+        for (int i = 0; i < healthSegments; i++, drawn++) {
+            if (drawn > 0) out.append(TextOffsets.space(-2));
+            out.append(segment(Math.max(0, Math.min(4, halves - 4 * i))).color(barColor));
+        }
+        out.append(TextOffsets.space(-1)); // the number box right against the bar
+        out.append(number(halves + absorb));
+        return out.build().shadowColor(net.kyori.adventure.text.format.ShadowColor.none());
+    }
+
+    private static Component segment(int fill) {
+        return Component.text(String.valueOf((char) (PackBuilder.HEALTH_SEGMENT + fill))).font(HEALTH_FONT);
+    }
+
+    /** "6.5" as glyphs on one dark box: background column, then each character followed by a background column. */
+    private static Component number(int halfHearts) {
+        String text = (halfHearts / 2) + "." + (halfHearts % 2 == 0 ? "0" : "5");
+        StringBuilder glyphs = new StringBuilder().append(PackBuilder.HEALTH_BG);
+        for (char c : text.toCharArray()) {
+            glyphs.append(c == '.' ? PackBuilder.HEALTH_DOT : (char) (PackBuilder.HEALTH_DIGIT + (c - '0')));
+            glyphs.append(PackBuilder.HEALTH_BG);
+        }
+        TextComponent.Builder b = Component.text();
+        for (int i = 0; i < glyphs.length(); i++) {
+            if (i > 0) b.append(TextOffsets.space(-1)); // glyph advance = width + 1: no gaps inside the box
+            b.append(Component.text(String.valueOf(glyphs.charAt(i))).font(HEALTH_FONT));
+        }
+        return b.build().color(net.kyori.adventure.text.format.NamedTextColor.WHITE);
     }
 
     @EventHandler

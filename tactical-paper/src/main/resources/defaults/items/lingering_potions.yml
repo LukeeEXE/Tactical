@@ -1,0 +1,30 @@
+# Timed lingering potions (type: timed_lingering_potion): thrown, lit and timed exactly like a timed potion
+# (fuse-ticks after the first hit, left-click lights prime-ticks). Its burst leaves a cloud of 'cloud-radius' blocks
+# (default 2.5) for 'cloud-ticks' (default 200 = 10 s) that applies the effects every second to everyone standing in
+# it: OPPONENTS (and you) for a negative item, TEAMMATES (and you) for a positive one. Same effect types as shots.
+schema-version: 3
+items:
+  poison_lingering_potion:
+    type: timed_lingering_potion
+    material: potion
+    name: "<white>Timed Lingering Potion of Poison"
+    description:
+      - "Leaves a poison cloud of <white>2.5 blocks</white>"
+      - "for <white>10s</white>."
+    color: "#4e9331"
+    cloud-radius: 2.5
+    cloud-ticks: 200
+    effects:
+      - { type: potion, effect: poison, level: 1, duration-ticks: 40 }
+  regeneration_lingering_potion:
+    type: timed_lingering_potion
+    material: potion
+    name: "<white>Timed Lingering Potion of Regeneration"
+    description:
+      - "Leaves a healing cloud of <white>2.5 blocks</white>"
+      - "for <white>10s</white>."
+    color: "#f2557a"
+    cloud-radius: 2.5
+    cloud-ticks: 200
+    effects:
+      - { type: potion, effect: regeneration, level: 2, duration-ticks: 40 }

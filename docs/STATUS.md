@@ -420,3 +420,5 @@ All positions are estimates and need a client check; every value is adjustable i
 | Health bar tint | Effects from custom items tint the health bar in the item's own `color`; Hunger never tints it | 🟡 |
 | Defuse halfway line | The checkpoint line is now darker grey and 1 px taller above and below the bar, so it shows on the filled and empty parts | 🟡 |
 | Arrow "phasing" | Not a plugin bug: the hit registers server-side (damage + hurt sound) and the server removes the arrow; the shooter's client keeps drawing it until that removal arrives (ping-dependent, vanilla behaviour) | ℹ️ |
+| Absorption on health bars | Gold absorption segments (2 hearts each) come first, then the health segments; the number is built from digit glyphs, so it shows the real total ("13.5") | 🟡 needs a client test |
+| Timed lingering potion | `timed_lingering_potion`: timed potion whose burst leaves a 2.5-block cloud for 10 s (vanilla area-effect cloud for the look, in the item colour, spreading out over 0.5 s); effects applied every second to players in it by the usual rules; start / loop / end sounds (mono); examples in items/lingering_potions.yml | 🟡 needs a playtest |

@@ -52,6 +52,13 @@ Thrown like a timed potion, but bursts the moment it hits a block or any player 
 4 by default. No fuse and no priming (left-click does nothing). Item model `tactical:throwable_potion` (liquid tinted
 with `color` + bottle). Examples: `items/throwable_potions.yml`.
 
+## Timed lingering potions (`type: timed_lingering_potion`)
+Thrown, lit and timed exactly like a timed potion. Its burst leaves a cloud (`cloud-radius`, default 2.5, for
+`cloud-ticks`, default 200 = 10 s) that spreads out from the burst like a vanilla cloud and applies the effects every
+second to everyone standing in it (opponents and the thrower for a negative item, teammates and the thrower for a
+positive one); the effect sound only plays on a player's first application. Sounds: `tactical:throwable.cloud_start`
+(burst), `cloud_loop` (repeats every 4 s), `cloud_end`. Examples: `items/lingering_potions.yml`.
+
 ## Effects
 Every effect has a `type`. Available now:
 

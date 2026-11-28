@@ -119,6 +119,8 @@ public final class ThrowableService implements Listener {
         if (task != null) task.cancel();
         for (Live l : live) l.remove();
         live.clear();
+        for (Cloud c : clouds) c.remove();
+        clouds.clear();
         primed.clear();
     }
 
@@ -266,6 +268,7 @@ public final class ThrowableService implements Listener {
                 primedPiece.put(p.getUniqueId(), pc);
             }
         }
+        tickClouds();
         Iterator<Live> li = live.iterator();
         while (li.hasNext()) {
             Live l = li.next();
@@ -325,6 +328,10 @@ public final class ThrowableService implements Listener {
     // ------------------------------------------------------------------ burst
 
     private void explode(Location at, ItemDefinition d, UUID thrower) {
+        if (d.throwable().cloud() != null) {
+            startCloud(at, d, thrower);
+            return;
+        }
         World w = at.getWorld();
         double r = d.throwable().radius();
         // Mono: fades with distance (audible up to 32 blocks at volume 2); the client picks one of three variants.
@@ -379,6 +386,127 @@ public final class ThrowableService implements Listener {
         MatchMember b = m.member(p.getUniqueId()).orElse(null);
         return a != null && b != null && a.team() != b.team()
                 && m.flow().participant(p.getUniqueId()).map(Participant::active).orElse(false);
+    }
+
+    // ------------------------------------------------------------------ lingering cloud
+
+    private static final String CLOUD_START = "tactical:throwable.cloud_start", CLOUD_LOOP = "tactical:throwable.cloud_loop",
+            CLOUD_END = "tactical:throwable.cloud_end";
+    private static final long CLOUD_LOOP_TICKS = 80, CLOUD_GROW_TICKS = 10, CLOUD_APPLY_EVERY = 20;
+
+    /**
+     * A lingering cloud: a vanilla area-effect cloud for the look (particles in the item's colour, no vanilla
+     * effects), growing to its radius over half a second like a vanilla one; the plugin applies the item's effects
+     * every second to players standing in it (same who-is-affected rules as the burst). The first application per
+     * player plays the effect sound, later ones are silent.
+     */
+    private static final class Cloud {
+        final ItemDefinition def;
+        final UUID thrower;
+        final org.bukkit.entity.AreaEffectCloud look;
+        final long start, end;
+        final java.util.Set<UUID> reached = new java.util.HashSet<>();
+        boolean plinged;
+
+        Cloud(ItemDefinition def, UUID thrower, org.bukkit.entity.AreaEffectCloud look, long start, long end) {
+            this.def = def;
+            this.thrower = thrower;
+            this.look = look;
+            this.start = start;
+            this.end = end;
+        }
+
+        void remove() {
+            if (look.isValid()) look.remove();
+        }
+    }
+
+    private final List<Cloud> clouds = new ArrayList<>();
+
+    private void startCloud(Location at, ItemDefinition d, UUID thrower) {
+        World w = at.getWorld();
+        ItemDefinition.Cloud spec = d.throwable().cloud();
+        w.playSound(at, CLOUD_START, SoundCategory.PLAYERS, 1.5f, 1f);
+        Location ground = at.clone();
+        for (int i = 0; i < 4 && ground.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN).isPassable(); i++) {
+            ground.subtract(0, 1, 0);
+        }
+        ground.setY(Math.floor(ground.getY()));
+        org.bukkit.entity.AreaEffectCloud look = w.spawn(ground, org.bukkit.entity.AreaEffectCloud.class, c -> {
+            c.setColor(Color.fromRGB(d.color().value()));
+            c.setRadius(0.5f);
+            c.setRadiusPerTick(0f);
+            c.setRadiusOnUse(0f);
+            c.setDurationOnUse(0);
+            c.setWaitTime(0);
+            c.setDuration(spec.ticks() + 5);
+            c.setReapplicationDelay(Integer.MAX_VALUE);
+            c.setPersistent(false);
+        });
+        Cloud cloud = new Cloud(d, thrower, look, now, now + spec.ticks());
+        clouds.add(cloud);
+        w.playSound(look, CLOUD_LOOP, SoundCategory.PLAYERS, 1f, 1f);
+    }
+
+    private void tickClouds() {
+        Iterator<Cloud> it = clouds.iterator();
+        while (it.hasNext()) {
+            Cloud c = it.next();
+            ItemDefinition.Cloud spec = c.def.throwable().cloud();
+            if (!c.look.isValid() || now >= c.end || matches.matchOf(c.thrower).isEmpty()) {
+                it.remove();
+                Location at = c.look.isValid() ? c.look.getLocation() : null;
+                c.remove();
+                if (at != null) {
+                    stopSound(at.getWorld(), CLOUD_LOOP);
+                    at.getWorld().playSound(at, CLOUD_END, SoundCategory.PLAYERS, 1.5f, 1f);
+                }
+                continue;
+            }
+            long age = now - c.start;
+            if (age <= CLOUD_GROW_TICKS) { // spreads out from the burst, like a vanilla cloud
+                c.look.setRadius((float) (0.5 + (spec.radius() - 0.5) * age / CLOUD_GROW_TICKS));
+            }
+            if (age > 0 && age % CLOUD_LOOP_TICKS == 0 && c.end - now > 20) {
+                c.look.getWorld().playSound(c.look, CLOUD_LOOP, SoundCategory.PLAYERS, 1f, 1f);
+            }
+            if (age % CLOUD_APPLY_EVERY == 0) applyCloud(c, spec);
+        }
+    }
+
+    /** Effects to everyone in the cloud: within its radius around the centre, standing in its few blocks of height. */
+    private void applyCloud(Cloud c, ItemDefinition.Cloud spec) {
+        GameMatch m = matches.matchOf(c.thrower).orElse(null);
+        MatchMember by = m == null ? null : m.member(c.thrower).orElse(null);
+        if (by == null) return;
+        Location centre = c.look.getLocation();
+        double r = Math.min(spec.radius(), c.look.getRadius());
+        boolean positive = c.def.polarity() == ItemEffect.Polarity.POSITIVE;
+        Player source = Bukkit.getPlayer(c.thrower);
+        Color color = Color.fromRGB(c.def.color().value());
+        boolean any = false;
+        for (MatchMember mm : m.members()) {
+            Player t = Bukkit.getPlayer(mm.uuid());
+            if (t == null || !t.getWorld().equals(centre.getWorld())) continue;
+            if (!m.flow().participant(mm.uuid()).map(Participant::active).orElse(false)) continue;
+            boolean self = mm.uuid().equals(c.thrower);
+            if (!self && positive != (mm.team() == by.team())) continue;
+            Location l = t.getLocation();
+            double dx = l.getX() - centre.getX(), dz = l.getZ() - centre.getZ();
+            if (dx * dx + dz * dz > r * r || l.getY() < centre.getY() - 0.5 || l.getY() > centre.getY() + 2.5) continue;
+            Player by2 = source != null ? source : t;
+            boolean first = c.reached.add(mm.uuid());
+            Runnable apply = () -> CustomEffects.withItemColor(color, () -> {
+                for (ItemEffect e : c.def.effects()) e.apply(t, by2);
+            });
+            if (first) apply.run();
+            else CustomEffects.withSoundsMuted(apply);
+            if (first) any = true;
+        }
+        if (any && !c.plinged && source != null) {
+            c.plinged = true;
+            source.playSound(source.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, SoundCategory.PLAYERS, 1f, 1f);
+        }
     }
 
     /** Free line from the burst to the player's eyes or feet. */
