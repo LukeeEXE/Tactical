@@ -79,3 +79,11 @@ The kit selection screen is drawn like the shop (title glyphs + slots on the fra
 
 All use the same placeholder base kit and shop for now. Kit files from older versions (schema 3) are replaced; the
 retired kits (vanguard, sentinel, phantom, warden, striker) are removed after a backup to `backups/config/`.
+
+## Shop rules
+
+`shop.rules: { single-melee: true, single-ranged: true }` (both default to true): a player holds at most one melee
+weapon (swords, axes, spears, mace, trident) and one ranged weapon (bow, crossbow). Buying one replaces the one they
+have, in the same slot: a weapon bought this round is sold back (refunded), an older purchase or the base kit's weapon is
+just removed. At the next round start a kept weapon replaces the base kit's one. Enchantments bought for the replaced
+weapon are lost with it.

@@ -263,7 +263,24 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
         boolean alive = m != null && arenas.get(m.id()) == a
                 && m.flow().participant(p.getUniqueId()).map(dev.tactical.engine.match.Participant::active).orElse(false);
-        if (!alive) e.setCancelled(true);
+        if (!alive) {
+            e.setCancelled(true);
+            return;
+        }
+        // Armour is put on straight away; what was worn in that slot goes into the inventory.
+        org.bukkit.inventory.ItemStack stack = e.getItem().getItemStack();
+        org.bukkit.inventory.EquipmentSlot slot = stack.getType().getEquipmentSlot();
+        if (slot.isArmor() && stack.getType() != org.bukkit.Material.CARVED_PUMPKIN) {
+            e.setCancelled(true);
+            org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+            org.bukkit.inventory.ItemStack old = inv.getItem(slot);
+            inv.setItem(slot, stack.clone());
+            if (old != null && !old.getType().isAir()) {
+                inv.addItem(old).values().forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
+            }
+            e.getItem().remove();
+            p.playSound(p.getLocation(), org.bukkit.Sound.ITEM_ARMOR_EQUIP_GENERIC, 1f, 1f);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -294,8 +311,26 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         if (m != null && (!m.state().isRoundActive() || m.flow().isPaused())) {
             e.setConsumeItem(false); // no arrow is fired, so none may be used up
             e.setCancelled(true);
-            Bukkit.getScheduler().runTask(plugin, p::updateInventory); // undo the client's predicted arrow use
+            // The bow already took the arrow out of the inventory before this event (and a cancelled shot does not put
+            // it back): return it next tick unless it came back by itself. Infinity bows never use one.
+            org.bukkit.inventory.ItemStack ammo = e.getConsumable() == null ? null : e.getConsumable().clone();
+            boolean infinite = e.getBow() != null && e.getBow().containsEnchantment(org.bukkit.enchantments.Enchantment.INFINITY)
+                    && ammo != null && ammo.getType() == org.bukkit.Material.ARROW;
+            int before = ammo == null ? 0 : count(p, ammo);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (ammo != null && !infinite && p.getGameMode() != org.bukkit.GameMode.CREATIVE && count(p, ammo) <= before) {
+                    ammo.setAmount(1);
+                    p.getInventory().addItem(ammo).values().forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
+                }
+                p.updateInventory(); // undo the client's predicted arrow use
+            });
         }
+    }
+
+    private static int count(Player p, org.bukkit.inventory.ItemStack like) {
+        int n = 0;
+        for (org.bukkit.inventory.ItemStack it : p.getInventory().getContents()) if (it != null && it.isSimilar(like)) n += it.getAmount();
+        return n;
     }
 
     /** Thrown items (snowballs, pearls...) outside a live round: not thrown and not used up. */

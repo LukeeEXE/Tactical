@@ -18,7 +18,15 @@ import java.util.Optional;
  * map, with three fixed categories laid out in the shop screen: {@code melee} (up to 5 entries), {@code utility}
  * (up to 3) and {@code ranged} (up to 5). Prices are read at purchase time (hot reload).
  */
-public record ShopDefinition(String id, Map<String, String> categories, Map<String, ShopEntry> entries) {
+public record ShopDefinition(String id, Map<String, String> categories, Map<String, ShopEntry> entries, Rules rules) {
+
+    /**
+     * {@code shop.rules}: {@code single-melee} = a player holds at most one melee weapon (buying one replaces the one
+     * they have, refunding it if it was bought this round), {@code single-ranged} = the same for bows and crossbows.
+     */
+    public record Rules(boolean singleMelee, boolean singleRanged) {
+        public static final Rules DEFAULT = new Rules(true, true);
+    }
 
     /** Category id, display name and how many slots the shop screen has for it. */
     public enum Category {
@@ -37,7 +45,7 @@ public record ShopDefinition(String id, Map<String, String> categories, Map<Stri
     }
 
     public static ShopDefinition empty(String id) {
-        return new ShopDefinition(id, categoryNames(), Map.of());
+        return new ShopDefinition(id, categoryNames(), Map.of(), Rules.DEFAULT);
     }
 
     private static Map<String, String> categoryNames() {
@@ -59,7 +67,7 @@ public record ShopDefinition(String id, Map<String, String> categories, Map<Stri
      * {@code enchant: { enchantment, level, applies-to }}.
      */
     public static ShopDefinition parseKitShop(ConfigNode shop, String kitId) {
-        shop.warnUnknownKeys(List.of("melee", "utility", "ranged", "absorption", "arrows"));
+        shop.warnUnknownKeys(List.of("melee", "utility", "ranged", "absorption", "arrows", "rules"));
         Map<String, ShopEntry> entries = new LinkedHashMap<>();
         for (Category cat : Category.values()) {
             ConfigNode c = shop.child(cat.id);
@@ -76,7 +84,10 @@ public record ShopDefinition(String id, Map<String, String> categories, Map<Stri
                 parseEntry(e.getKey(), cat.id, e.getValue()).ifPresent(x -> entries.put(x.id(), x));
             }
         }
-        return new ShopDefinition(kitId, categoryNames(), entries);
+        ConfigNode r = shop.child("rules");
+        r.warnUnknownKeys(List.of("single-melee", "single-ranged"));
+        Rules rules = new Rules(r.bool("single-melee", true), r.bool("single-ranged", true));
+        return new ShopDefinition(kitId, categoryNames(), entries, rules);
     }
 
     private static Optional<ShopEntry> parseEntry(String id, String category, ConfigNode n) {

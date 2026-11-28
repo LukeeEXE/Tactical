@@ -27,7 +27,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * {@code /forfeit}: a team vote to give up the match, allowed once half of the first half has been played. Every connected (real) teammate must accept within 20 seconds;
+ * {@code /forfeit}: a team vote to give up the match, allowed once half of the first half has been played; each player
+ * may start one vote per half. Every connected (real) teammate must accept within 20 seconds;
  * a single REJECT cancels it. Teammates get clickable ACCEPT / REJECT buttons in chat; accepts are announced without
  * names. When everyone accepted, the other team wins (end reason FORFEIT).
  */
@@ -38,6 +39,9 @@ public final class ForfeitService {
 
     private final Plugin plugin;
     private final MatchService matches;
+
+    /** Half (1, 2, 3 = sudden death) in which each player (match/uuid) last started a vote. */
+    private final Map<String, Integer> startedIn = new HashMap<>();
 
     /** One open vote per (match, team). */
     private final Map<String, Vote> votes = new HashMap<>();
@@ -82,6 +86,13 @@ public final class ForfeitService {
         }
         String key = key(match, me.team());
         if (votes.containsKey(key)) return answer(p, true);
+        // each player may start one forfeit vote per half (sudden death counts as its own half)
+        int half = flow.isSuddenDeathRound() ? 3 : flow.round() <= match.rules().halftimeAfterRound() ? 1 : 2;
+        String starter = match.id() + "/" + p.getUniqueId();
+        if (Integer.valueOf(half).equals(startedIn.get(starter))) {
+            return fail(p, "You already started a forfeit vote this half.");
+        }
+        startedIn.put(starter, half);
         Vote v = new Vote(match, me.team());
         v.yes.add(p.getUniqueId());
         votes.put(key, v);

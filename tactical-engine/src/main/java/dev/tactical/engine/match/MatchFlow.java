@@ -424,11 +424,14 @@ public final class MatchFlow {
     }
 
     private void checkSelectionComplete() {
-        if (kitSelection == null || !kitSelection.allLocked()) return;
-        boolean needsSkip = skipVoteAvailable(); // all locked AND both teams agree to skip
-        if (needsSkip && !(teamAgreesToSkip(TeamId.A) && teamAgreesToSkip(TeamId.B))) return;
+        if (kitSelection == null) return;
+        // Ends early once everyone on both teams locked a kit, or once both teams voted to skip (anyone still unlocked
+        // gets a kit automatically when the timer runs out, as usual).
+        boolean allLocked = kitSelection.allLocked();
+        boolean skipped = skipVoteAvailable() && teamAgreesToSkip(TeamId.A) && teamAgreesToSkip(TeamId.B);
+        if (!allLocked && !skipped) return;
         if (stateTicksRemaining > LOCKED_GRACE_TICKS) {
-            setStateTimer(LOCKED_GRACE_TICKS, "all-locked");
+            setStateTimer(LOCKED_GRACE_TICKS, allLocked ? "all-locked" : "skip-vote");
         }
     }
 

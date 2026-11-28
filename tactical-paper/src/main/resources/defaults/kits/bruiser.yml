@@ -21,6 +21,9 @@ base-kit:
   - { slot: 0, material: wooden_sword }
   - { slot: 1, material: wooden_pickaxe }
 shop:
+  # single-melee / single-ranged: hold at most one melee weapon / one bow or crossbow. Buying another replaces it
+  # (refunded if it was bought this round; the base kit's weapon is simply swapped out).
+  rules: { single-melee: true, single-ranged: true }
   melee:
     stone_sword: { name: "Stone Sword", price: 300, max: 1, give: { material: stone_sword } }
     iron_sword: { name: "Iron Sword", price: 750, max: 1, give: { material: iron_sword } }

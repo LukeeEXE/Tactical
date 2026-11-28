@@ -232,19 +232,28 @@ class MatchFlowTest {
     }
 
     @Test
-    void halftimeSkipNeedsBothTeamsAndAllLocks() {
+    void halftimeEndsEarlyWhenAllLockedOrBothTeamsSkip() {
         ModeRules longHalftime = new ModeRules("t", "T", 5, 5, 4, 4, 10, 10, 40, 30, 5, 10, 5, 5, 1200, 10, 5,
                 SuddenDeathSides.KEEP, dev.tactical.engine.mode.SkipVoteRule.MAJORITY, false);
+        // everyone locked: ends early without any vote
         TestMatches m = new TestMatches(longHalftime, 1);
         m.start();
         m.runUntilState(MatchState.HALFTIME);
         int before = m.flow.stateTicksRemaining();
         assertTrue(m.flow.lockKit(m.teamA.getFirst().id(), "k1").name().equals("OK"));
+        assertEquals(before, m.flow.stateTicksRemaining(), "one team locked is not enough");
         assertTrue(m.flow.lockKit(m.teamB.getFirst().id(), "k1").name().equals("OK"), "opponents may share kits");
-        assertTrue(m.flow.voteSkip(m.teamA.getFirst().id()));
-        assertEquals(before, m.flow.stateTicksRemaining(), "one team is not enough");
-        assertTrue(m.flow.voteSkip(m.teamB.getFirst().id()));
         assertEquals(MatchFlow.LOCKED_GRACE_TICKS, m.flow.stateTicksRemaining());
+
+        // nobody locked, both teams vote to skip: also ends early
+        TestMatches v = new TestMatches(longHalftime, 1);
+        v.start();
+        v.runUntilState(MatchState.HALFTIME);
+        int start = v.flow.stateTicksRemaining();
+        assertTrue(v.flow.voteSkip(v.teamA.getFirst().id()));
+        assertEquals(start, v.flow.stateTicksRemaining(), "one team voting is not enough");
+        assertTrue(v.flow.voteSkip(v.teamB.getFirst().id()));
+        assertEquals(MatchFlow.LOCKED_GRACE_TICKS, v.flow.stateTicksRemaining());
     }
 
     @Test

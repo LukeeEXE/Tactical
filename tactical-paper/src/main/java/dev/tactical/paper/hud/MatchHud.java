@@ -552,8 +552,8 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
         b.append(Component.text(" " + m.name(), color));
         x += HudText.vanillaWidth(" " + m.name());
         if (mvp) {
-            b.append(Component.text(" ")).append(ChatStyle.icon(HudGlyphs.CHAT_MVP));
-            x += 4 + ChatStyle.advance(HudGlyphs.CHAT_MVP);
+            b.append(Component.text(" MVP", NamedTextColor.GOLD));
+            x += HudText.vanillaWidth(" MVP");
         }
         // dotted leader up to the stat columns
         b.append(Component.text(" ", NamedTextColor.DARK_GRAY));

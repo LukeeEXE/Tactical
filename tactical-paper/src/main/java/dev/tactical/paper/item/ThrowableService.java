@@ -48,8 +48,8 @@ import java.util.concurrent.ThreadLocalRandom;
  *       so a primed potion can burst in the air, or in your hand if you hold it too long.</li>
  *   <li>While the fuse burns the item shows fuse frames 1-5 (custom_model_data float 0) over the fuse's length.</li>
  *   <li>The burst: one of three explosion sounds, a dust cloud in the item's colour, and the effects on every player
- *       in {@code radius} blocks in line of sight: opponents of the thrower for a negative item, teammates (and the
- *       thrower) for a positive one. The thrower hears one "pling" if it hit anyone.</li>
+ *       in {@code radius} blocks in line of sight: opponents (and the thrower) for a negative item, teammates (and
+ *       the thrower) for a positive one. A direct hit on an opponent deals half a heart. The thrower hears one "pling" if it hit anyone.</li>
  * </ul>
  */
 public final class ThrowableService implements Listener {
@@ -190,15 +190,23 @@ public final class ThrowableService implements Listener {
         Vector v = ball.getVelocity();
         ball.remove();
         l.flying = null;
+        // A direct hit on an opponent deals half a heart (credited to the thrower).
+        if (e.getHitEntity() instanceof Player victim && isOpponent(l.thrower, victim)) {
+            Player thrower = Bukkit.getPlayer(l.thrower);
+            victim.damage(1.0, thrower);
+        }
         if (impact) {
             live.remove(l);
             Location burst = v.lengthSquared() > 1e-6 ? at.clone().subtract(v.clone().normalize().multiply(0.2)) : at;
             explode(burst, l.def, l.thrower);
             return;
         }
-        Vector bounce = e.getHitBlockFace() != null
-                ? reflect(v, e.getHitBlockFace().getDirection()).multiply(0.25)
-                : v.clone().multiply(-0.1).setY(0.1);
+        // Bounces off blocks AND players the same way (a player's "surface" faces from their body towards the potion).
+        Vector normal = e.getHitBlockFace() != null ? e.getHitBlockFace().getDirection()
+                : e.getHitEntity() != null ? at.toVector().subtract(e.getHitEntity().getBoundingBox().getCenter()).setY(0) : null;
+        Vector bounce = normal != null && normal.lengthSquared() > 1e-6
+                ? reflect(v, normal).multiply(0.25)
+                : v.clone().multiply(-0.25).setY(0.1);
         Location drop = at.clone().subtract(v.clone().normalize().multiply(0.15)); // a little back from the surface
         l.resting = at.getWorld().dropItem(drop, l.look.clone(), i -> {
             i.setPickupDelay(Integer.MAX_VALUE);
@@ -322,15 +330,18 @@ public final class ThrowableService implements Listener {
         // Mono: fades with distance (audible up to 32 blocks at volume 2); the client picks one of three variants.
         w.playSound(at, EXPLODE, SoundCategory.PLAYERS, 2f, 1f);
         Color c = Color.fromRGB(d.color().value());
-        Particle.DustOptions big = new Particle.DustOptions(c, 2.0f);
-        Particle.DustOptions small = new Particle.DustOptions(c, 1.2f);
-        ThreadLocalRandom rnd = ThreadLocalRandom.current();
-        for (int i = 0; i < 220; i++) { // a cloud filling the radius, denser in the middle
-            double u = Math.cbrt(rnd.nextDouble()) * r * (i < 70 ? 0.4 : 1.0);
-            Vector dir = new Vector(rnd.nextGaussian(), rnd.nextGaussian() * 0.6, rnd.nextGaussian()).normalize().multiply(u);
-            w.spawnParticle(Particle.DUST, at.clone().add(dir), 1, 0, 0, 0, 0, i < 70 ? big : small, true);
+        // The burst shows its radius: a sphere of small dust points (evenly spread), briefly. Small dust dies quickly.
+        Particle.DustOptions dot = new Particle.DustOptions(c, 0.9f);
+        int points = (int) Math.max(120, Math.round(4 * Math.PI * r * r * 3)); // ~3 points per square block
+        double golden = Math.PI * (3 - Math.sqrt(5));
+        for (int i = 0; i < points; i++) {
+            double y = 1 - 2.0 * (i + 0.5) / points;
+            double ring = Math.sqrt(1 - y * y);
+            double a = golden * i;
+            w.spawnParticle(Particle.DUST, at.getX() + Math.cos(a) * ring * r, at.getY() + y * r, at.getZ() + Math.sin(a) * ring * r,
+                    1, 0, 0, 0, 0, dot, true);
         }
-        w.spawnParticle(Particle.EXPLOSION, at, 1, 0, 0, 0, 0, null, true);
+        w.spawnParticle(Particle.DUST, at, 12, 0.25, 0.25, 0.25, 0, new Particle.DustOptions(c, 1.6f), true);
 
         GameMatch m = matches.matchOf(thrower).orElse(null);
         if (m == null) return;
@@ -344,7 +355,9 @@ public final class ThrowableService implements Listener {
             if (t == null || !t.getWorld().equals(w)) continue;
             if (!m.flow().participant(mm.uuid()).map(Participant::active).orElse(false)) continue;
             boolean teammate = mm.team() == by.team();
-            if (positive != teammate) continue;
+            boolean self = mm.uuid().equals(thrower);
+            // positive: teammates and the thrower; negative: opponents and the thrower (never teammates)
+            if (!self && positive != teammate) continue;
             Location body = t.getLocation().add(0, 0.9, 0);
             if (body.distance(at) > r + 0.3 || !inSight(at, t)) continue;
             for (ItemEffect e : d.effects()) e.apply(t, source != null ? source : t);
@@ -354,6 +367,15 @@ public final class ThrowableService implements Listener {
             // one "pling" for the thrower, however many players it hit
             source.playSound(source.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, SoundCategory.PLAYERS, 1f, 1f);
         }
+    }
+
+    private boolean isOpponent(UUID thrower, Player p) {
+        GameMatch m = matches.matchOf(thrower).orElse(null);
+        if (m == null) return false;
+        MatchMember a = m.member(thrower).orElse(null);
+        MatchMember b = m.member(p.getUniqueId()).orElse(null);
+        return a != null && b != null && a.team() != b.team()
+                && m.flow().participant(p.getUniqueId()).map(Participant::active).orElse(false);
     }
 
     /** Free line from the burst to the player's eyes or feet. */

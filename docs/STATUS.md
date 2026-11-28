@@ -400,3 +400,18 @@ All positions are estimates and need a client check; every value is adjustable i
 | Bomb beep | The planted-bomb beep is the new sound (`tactical:bomb.beep`, mono, fades with distance) | ✅ in the pack |
 | Pings | Removed again (no key that works with an empty hand reaches the server) | ✅ |
 | Lit fuse moves with the potion | The 5 s fuse is played as ten 0.5 s pieces on whatever carries the fuse (hand, then the thrown potion, then where it lands); at the throw the current piece stops on the player and restarts on the potion | 🟡 needs a playtest |
+
+### Feedback batch (beep, MVP, flash, throwables, kits, forfeit, bow, armour, weapons)
+| Request | Change | Status |
+|---|---|---|
+| Bomb beep | Volume 0.6 (was 1.5); in the last 5 s it beeps every 3 ticks (~7/s) | 🟡 |
+| MVP | Results show the letters "MVP" (gold) instead of the star | 🟡 |
+| Flash colour | Cream (#F4EACF) instead of pure white | 🟡 |
+| Defuse message | "Defuse interrupted (released sneak)" -> "Defuse interrupted" (+ "checkpoint kept") | ✅ |
+| Throwable burst | A short-lived sphere of small dust points at the burst radius (plus a small core) instead of a cloud | 🟡 |
+| Kit selection | Ends early as soon as everyone on both teams locked a kit (no vote needed), or when both teams vote to skip | ✅ engine test |
+| Forfeit | Each player may start one forfeit vote per half (sudden death counts as its own) | 🟡 |
+| Bow before the round | A cancelled pre-round shot gives the arrow back (unless it came back by itself; not for infinity bows) | 🟡 needs a playtest |
+| Armour pickups | Map pickups that are armour are worn right away (what was in that slot goes into the inventory) | 🟡 |
+| Throwable hits | Direct hit on an opponent: 0.5 hearts (credited to the thrower). Throwable potion bursts on the player it hits; timed potion bounces off players like off walls. Negative bursts also hit the thrower, never teammates | 🟡 |
+| One melee / one ranged | Kit shop rules `single-melee` / `single-ranged` (default on): buying a weapon replaces the current one in the same slot (refund if bought this round); kept weapons replace the base kit's at round start | 🟡 needs a playtest |

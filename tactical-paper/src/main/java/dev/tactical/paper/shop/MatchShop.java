@@ -135,11 +135,14 @@ public final class MatchShop {
         List<EconomyChange> changes = new ArrayList<>();
         if (!economy.trySpend(p.getUniqueId(), e.price(), changes, "purchase:" + e.id())) return fail(p, entryId, BuyResult.TOO_POOR);
         Purchase purchase = new Purchase(e.id(), match.flow().round(), e.amount());
+        WeaponClass cls = weaponClass(e);
+        int weaponSlot = cls != null && singleRule(p.getUniqueId(), cls) ? replaceWeapons(p, cls, e.id()) : -1;
         if (!apply(p, e, purchase.amount())) {
             economy.credit(p.getUniqueId(), e.price(), "refund:" + e.id()); // all-or-nothing
             return fail(p, entryId, e.kind() == ShopEntry.Kind.ENCHANT ? BuyResult.NOTHING_TO_ENCHANT : BuyResult.INVENTORY_FULL);
         }
         ledger.computeIfAbsent(p.getUniqueId(), k -> new ArrayList<>()).add(purchase);
+        if (weaponSlot >= 0) moveInto(p.getInventory(), e.material(), weaponSlot);
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("entry", e.id());
         d.put("price", e.price());
@@ -194,6 +197,15 @@ public final class MatchShop {
         int keep = economy.rules().retentionRounds();
         List<Purchase> kept = new ArrayList<>();
         List<Purchase> enchants = new ArrayList<>();
+        // A kept melee/ranged purchase replaces the base kit's weapon of that kind (single-weapon rules).
+        Map<WeaponClass, Integer> freed = new java.util.EnumMap<>(WeaponClass.class);
+        for (Purchase pu : list) {
+            ShopEntry e = entry(p.getUniqueId(), pu.entryId());
+            WeaponClass cls = e == null || pu.amount() <= 0 || round - pu.round() > keep ? null : weaponClass(e);
+            if (cls != null && singleRule(p.getUniqueId(), cls) && !freed.containsKey(cls)) {
+                freed.put(cls, removeClass(p.getInventory(), cls));
+            }
+        }
         for (Purchase pu : list) {
             ShopEntry e = entry(p.getUniqueId(), pu.entryId());
             if (e == null || pu.amount() <= 0) continue;
@@ -204,7 +216,12 @@ public final class MatchShop {
             }
             if (e.kind() == ShopEntry.Kind.ABSORPTION) continue; // hearts last one round
             if (e.kind() == ShopEntry.Kind.ENCHANT) enchants.add(pu);
-            else if (apply(p, e, pu.amount())) kept.add(pu);
+            else if (apply(p, e, pu.amount())) {
+                kept.add(pu);
+                WeaponClass cls = weaponClass(e);
+                Integer slot = cls == null ? null : freed.remove(cls);
+                if (slot != null && slot >= 0) moveInto(p.getInventory(), e.material(), slot);
+            }
         }
         // Enchantments after items, so they land on the re-delivered armor/weapons.
         for (Purchase pu : enchants) {
@@ -259,6 +276,82 @@ public final class MatchShop {
     static int absorptionLevel(Player p) {
         var effect = p.getPotionEffect(org.bukkit.potion.PotionEffectType.ABSORPTION);
         return effect == null ? -1 : effect.getAmplifier();
+    }
+
+    // ------------------------------------------------------------------ single melee / ranged weapon
+
+    enum WeaponClass { MELEE, RANGED }
+
+    static WeaponClass weaponClass(org.bukkit.Material m) {
+        if (m == null) return null;
+        String n = m.name();
+        if (m == org.bukkit.Material.BOW || m == org.bukkit.Material.CROSSBOW) return WeaponClass.RANGED;
+        if (n.endsWith("_SWORD") || n.endsWith("_AXE") || n.endsWith("_SPEAR") || m == org.bukkit.Material.MACE
+                || m == org.bukkit.Material.TRIDENT) return WeaponClass.MELEE;
+        return null;
+    }
+
+    private static WeaponClass weaponClass(ShopEntry e) {
+        if (e.kind() != ShopEntry.Kind.ITEM || e.material() == null) return null;
+        return weaponClass(org.bukkit.Material.matchMaterial(e.material()));
+    }
+
+    private boolean singleRule(UUID player, WeaponClass cls) {
+        ShopDefinition.Rules r = shopOf.apply(player).rules();
+        return r == null || (cls == WeaponClass.MELEE ? r.singleMelee() : r.singleRanged());
+    }
+
+    /**
+     * Before buying a weapon of {@code cls}: weapons of that kind bought this round are sold back (refunded), older
+     * purchases and the base kit's weapon are removed. Returns the hotbar/inventory slot the first one was in (-1).
+     */
+    private int replaceWeapons(Player p, WeaponClass cls, String buying) {
+        int slot = firstSlot(p.getInventory(), cls);
+        List<Purchase> list = ledger.getOrDefault(p.getUniqueId(), List.of());
+        for (Purchase pu : new ArrayList<>(list)) {
+            ShopEntry old = entry(p.getUniqueId(), pu.entryId());
+            if (old == null || old.id().equals(buying) || weaponClass(old) != cls) continue;
+            if (pu.round() == match.flow().round() && sellBack(p, old.id())) continue; // refunded and removed
+            remove(p.getInventory(), old.itemKey(), pu.amount());
+            List<Purchase> l = ledger.get(p.getUniqueId());
+            if (l != null) l.remove(pu);
+        }
+        removeClass(p.getInventory(), cls); // whatever is left (the base kit's weapon)
+        return slot;
+    }
+
+    private static int firstSlot(PlayerInventory inv, WeaponClass cls) {
+        for (int i = 0; i < 36; i++) {
+            ItemStack it = inv.getItem(i);
+            if (it != null && weaponClass(it.getType()) == cls) return i;
+        }
+        return -1;
+    }
+
+    /** Removes every weapon of that kind from the inventory; returns the slot of the first one (-1 if none). */
+    private static int removeClass(PlayerInventory inv, WeaponClass cls) {
+        int first = -1;
+        for (int i = 0; i < 36; i++) {
+            ItemStack it = inv.getItem(i);
+            if (it == null || weaponClass(it.getType()) != cls) continue;
+            if (first < 0) first = i;
+            inv.setItem(i, null);
+        }
+        return first;
+    }
+
+    /** Puts the (just given) weapon into {@code slot}, swapping with whatever is there. */
+    private static void moveInto(PlayerInventory inv, String material, int slot) {
+        org.bukkit.Material m = material == null ? null : org.bukkit.Material.matchMaterial(material);
+        if (m == null || slot < 0) return;
+        for (int i = 0; i < 36; i++) {
+            ItemStack it = inv.getItem(i);
+            if (it == null || it.getType() != m || i == slot) continue;
+            ItemStack there = inv.getItem(slot);
+            inv.setItem(slot, it);
+            inv.setItem(i, there);
+            return;
+        }
     }
 
     private boolean apply(Player p, ShopEntry e, int amount) {

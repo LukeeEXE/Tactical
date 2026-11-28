@@ -51,6 +51,9 @@ public final class CustomEffects implements Listener {
     private final NamespacedKey noMiningKey;
     private final NamespacedKey attackSpeedKey;
 
+    /** Flash colour: cream rather than pure white, so white HUD details stay readable. */
+    static final int FLASH_R = 0xF4, FLASH_G = 0xEA, FLASH_B = 0xCF;
+
     /** Fade-out at the end of a flash. */
     static final int FADE_TICKS = 20;
 
@@ -96,7 +99,7 @@ public final class CustomEffects implements Listener {
     private TextDisplay screen(Player p, float z) {
         TextDisplay d = p.getWorld().spawn(p.getEyeLocation(), TextDisplay.class, t -> {
             t.text(Component.text(" "));
-            t.setBackgroundColor(Color.fromARGB(255, 255, 255, 255));
+            t.setBackgroundColor(Color.fromARGB(255, FLASH_R, FLASH_G, FLASH_B));
             t.setDefaultBackground(false);
             t.setSeeThrough(true);
             t.setShadowed(false);
@@ -138,7 +141,7 @@ public final class CustomEffects implements Listener {
             // Fully opaque until the last second; a new flash during the fade makes it opaque again.
             int alpha = f.ticksLeft <= FADE_TICKS ? Math.max(0, Math.min(255, 255 * f.ticksLeft / FADE_TICKS)) : 255;
             if (alpha != f.alpha) {
-                for (TextDisplay d : f.screens) d.setBackgroundColor(Color.fromARGB(alpha, 255, 255, 255));
+                for (TextDisplay d : f.screens) d.setBackgroundColor(Color.fromARGB(alpha, FLASH_R, FLASH_G, FLASH_B));
                 f.alpha = alpha;
             }
         }

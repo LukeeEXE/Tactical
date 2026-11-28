@@ -436,7 +436,7 @@ public final class BombController {
             tickDefuse();
             if (ticks % 10 == 0) drawRing();
             if (ticks % beepInterval() == 0) {
-                world.playSound(planted, "tactical:bomb.beep", org.bukkit.SoundCategory.BLOCKS, 1.5f, 1f);
+                world.playSound(planted, "tactical:bomb.beep", org.bukkit.SoundCategory.BLOCKS, 0.6f, 1f);
                 match.bus().publish(new dev.tactical.paper.match.MatchEvents.BombBeep());
             }
         }
@@ -548,7 +548,7 @@ public final class BombController {
                 d.put("checkpoint_reached", defuse.checkpointReached());
                 match.recorder().record(EventTypes.DEFUSE_CANCEL, List.of(current.get()), team(current.get()), d);
                 Player p = Bukkit.getPlayer(current.get());
-                if (p != null) dev.tactical.paper.hud.ActionBars.status(p, Component.text("Defuse interrupted (" + stop.get().name().toLowerCase().replace('_', ' ') + ")"
+                if (p != null) dev.tactical.paper.hud.ActionBars.status(p, Component.text("Defuse interrupted"
                         + (defuse.checkpointReached() ? " - checkpoint kept" : ""), NamedTextColor.GRAY));
             }
         }
@@ -642,6 +642,8 @@ public final class BombController {
     }
 
     private int beepInterval() {
+        // every second, twice a second under half the time, 4x under 20 %, and 6-7x a second in the last 5 seconds
+        if (flow.stateTicksRemaining() <= 5 * 20) return 3;
         double left = flow.stateTicksRemaining() / (double) Math.max(1, mode.bombTicks());
         return left > 0.5 ? 20 : left > 0.2 ? 10 : 5;
     }
