@@ -60,6 +60,17 @@ second to everyone standing in it (opponents and the thrower for a negative item
 positive one); the effect sound only plays on a player's first application. Sounds: `tactical:throwable.cloud_start`
 (burst), `cloud_loop` (repeats every 4 s), `cloud_end`. Examples: `items/lingering_potions.yml`.
 
+## Timed smoke potions (`type: timed_smoke_potion`)
+Thrown and timed like a timed potion, no priming. The burst leaves a smoke sphere (`cloud-radius`, default 3, for
+`cloud-ticks`, default 300 = 15 s): big puffs of the dust sprite in the item's `color` on the sphere's surface only
+(item displays facing the viewer, spreading out from the burst and shrinking away at the end), so the inside stays
+clear. Entering it gives the effects once per player (not again on re-entry), by the usual rules (opponents and the
+thrower for negative, teammates and the thrower for positive). Name tags (and health bars) only show between players on
+the same side of the smoke. Players inside get invisible barrier blocks along the shell (sent only to them, never
+placed; the ones within ~2 blocks of them are left out so they can walk out), which keeps the third-person camera
+inside the smoke. Sounds: `tactical:throwable.smoke_start` / `smoke_loop` (every 4 s) / `smoke_end` (mono). Item model
+`tactical:timed_smoke`. Examples: `items/smoke_potions.yml`.
+
 ## Effects
 Every effect has a `type`. Available now:
 

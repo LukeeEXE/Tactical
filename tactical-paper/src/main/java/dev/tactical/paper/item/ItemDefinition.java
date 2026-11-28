@@ -38,8 +38,14 @@ public record ItemDefinition(String id, String type, Material material, String n
      * {@code type: timed_lingering_potion}: a timed potion whose burst leaves a cloud ({@code cloud-radius}, default 2.5,
      * for {@code cloud-ticks}, default 200 = 10 s) that applies the effects to everyone standing in it.
      */
-    public record Cloud(double radius, int ticks) {
+    public record Cloud(double radius, int ticks, boolean smoke) {
     }
+
+    /**
+     * {@code type: timed_smoke_potion}: a timed potion whose burst leaves a smoke sphere ({@code cloud-radius}, default
+     * 3, for {@code cloud-ticks}, default 300 = 15 s); entering it gives the effects once per player.
+     */
+    public static final String DEFAULT_SMOKE_MODEL = "tactical:timed_smoke";
 
     /** {@code type: throwable_potion}: bursts on impact with any block or player (no fuse, no priming). */
     public static final String DEFAULT_IMPACT_MODEL = "tactical:throwable_potion";
@@ -108,7 +114,8 @@ public record ItemDefinition(String id, String type, Material material, String n
     /** Item model of potion shots unless {@code model} says otherwise: liquid tinted with the shot colour + bottle. */
     public static final String DEFAULT_SHOT_MODEL = "tactical:shot";
 
-    public static final List<String> TYPES = List.of("shot", "timed_potion", "throwable_potion", "timed_lingering_potion");
+    public static final List<String> TYPES = List.of("shot", "timed_potion", "throwable_potion", "timed_lingering_potion",
+            "timed_smoke_potion");
 
     public ItemCategory category() {
         return ItemCategory.UTILITY;
@@ -170,10 +177,14 @@ public record ItemDefinition(String id, String type, Material material, String n
         return Optional.of(new ItemDefinition(id, type, material, n.string("name", id), n.stringList("description"), color,
                 n.number("ring-radius", 0.8, 0.2, 4.0), n.bool("trail", true), n.integer("cooldown-ticks", 20, 0, 20 * 60),
                 polarity, List.copyOf(effects), model(n, material, type),
-                type.equals("timed_potion") || type.equals("timed_lingering_potion") ? new Throw(n.integer("fuse-ticks", 40, 1, 20 * 30),
+                type.equals("timed_potion") || type.equals("timed_lingering_potion") || type.equals("timed_smoke_potion")
+                        ? new Throw(n.integer("fuse-ticks", 40, 1, 20 * 30),
                         n.integer("prime-ticks", 100, 1, 20 * 60), n.number("radius", 5.0, 0.5, 32), false,
                         type.equals("timed_lingering_potion")
-                                ? new Cloud(n.number("cloud-radius", 2.5, 0.5, 16), n.integer("cloud-ticks", 200, 20, 20 * 60)) : null)
+                                ? new Cloud(n.number("cloud-radius", 2.5, 0.5, 16), n.integer("cloud-ticks", 200, 20, 20 * 60), false)
+                                : type.equals("timed_smoke_potion")
+                                ? new Cloud(n.number("cloud-radius", 3.0, 1.0, 8), n.integer("cloud-ticks", 300, 20, 20 * 60), true)
+                                : null)
                         : type.equals("throwable_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true, null) : null));
     }
 
@@ -182,6 +193,7 @@ public record ItemDefinition(String id, String type, Material material, String n
         boolean potion = material == Material.POTION || material == Material.SPLASH_POTION || material == Material.LINGERING_POTION;
         String def = !potion ? "none" : type.equals("timed_potion") ? DEFAULT_THROWABLE_MODEL
                 : type.equals("timed_lingering_potion") ? DEFAULT_LINGERING_MODEL
+                : type.equals("timed_smoke_potion") ? DEFAULT_SMOKE_MODEL
                 : type.equals("throwable_potion") ? DEFAULT_IMPACT_MODEL : DEFAULT_SHOT_MODEL;
         String m = n.string("model", def).trim().toLowerCase(Locale.ROOT);
         if (m.equals("none") || m.isEmpty()) return null;

@@ -188,8 +188,10 @@ public final class NametagService implements Service, Listener {
         }
         for (Player viewer : owner.getWorld().getPlayers()) {
             boolean self = viewer.equals(owner);
-            show(viewer, tag.name, !self);
-            show(viewer, tag.health, !self && damage.canSeeHealth(match, viewer.getUniqueId(), owner.getUniqueId()));
+            // smoke hides name tags across its edge: both outside all smoke, or inside the same one
+            boolean seen = !self && dev.tactical.paper.item.ThrowableService.sameSmoke(viewer.getUniqueId(), owner.getUniqueId());
+            show(viewer, tag.name, seen);
+            show(viewer, tag.health, seen && damage.canSeeHealth(match, viewer.getUniqueId(), owner.getUniqueId()));
         }
     }
 

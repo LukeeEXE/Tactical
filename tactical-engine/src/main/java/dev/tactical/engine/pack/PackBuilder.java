@@ -444,7 +444,8 @@ public final class PackBuilder {
                 {"throwable.fuse_5s_7", "throwable/fuse_5s_7"}, {"throwable.fuse_5s_8", "throwable/fuse_5s_8"},
                 {"throwable.fuse_5s_9", "throwable/fuse_5s_9"}, {"throwable.fuse_5s_10", "throwable/fuse_5s_10"},
                 {"throwable.cloud_start", "throwable/cloud_start"}, {"throwable.cloud_loop", "throwable/cloud_loop"},
-                {"throwable.cloud_end", "throwable/cloud_end"}}) {
+                {"throwable.cloud_end", "throwable/cloud_end"}, {"throwable.smoke_start", "throwable/smoke_start"},
+                {"throwable.smoke_loop", "throwable/smoke_loop"}, {"throwable.smoke_end", "throwable/smoke_end"}}) {
             files.put("assets/tactical/sounds/" + snd[1] + ".ogg", bundled("pack/sounds/" + snd[1] + ".ogg"));
             JsonObject entry = new JsonObject();
             com.google.gson.JsonArray list = new com.google.gson.JsonArray();
@@ -576,6 +577,14 @@ public final class PackBuilder {
         // liquid + its own bottle texture. tactical:timed_throwable and tactical:timed_lingering.
         fusedPotionModel(files, "timed_throwable", "throwable");
         fusedPotionModel(files, "timed_lingering", "lingering");
+        fusedPotionModel(files, "timed_smoke", "smoke");
+        // Smoke puff (tactical:smoke_puff): the big dust particle as a flat item, tinted with custom_model_data colour 0.
+        files.put("assets/tactical/textures/item/smoke_puff.png", bundled("pack/particle/dust_big.png"));
+        files.put("assets/tactical/models/item/smoke_puff.json", ("{\"parent\":\"minecraft:item/generated\",\"textures\":{"
+                + "\"layer0\":\"tactical:item/smoke_puff\"}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        files.put("assets/tactical/items/smoke_puff.json", ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"tactical:item/smoke_puff\","
+                + "\"tints\":[{\"type\":\"minecraft:custom_model_data\",\"index\":0,\"default\":-1}]}}")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         // Throwable potion (bursts on impact, tactical:throwable_potion): tinted liquid + bottle, like shots.
         files.put("assets/tactical/textures/item/throwable_potion_overlay.png", bundled("pack/gui/throwable_potion_overlay.png"));
         files.put("assets/tactical/textures/item/throwable_potion.png", bundled("pack/gui/throwable_potion.png"));
