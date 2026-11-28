@@ -22,7 +22,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerSwapHandItemsEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.RayTraceResult;
@@ -37,8 +37,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Pings: in a match, the swap-hands key (F by default) marks the block you are looking at (up to 120 blocks) for your
- * team. The marker is a text display with the marker icon in your team colour, always facing the viewer and drawn
+ * Pings: in a match, the drop key (Q by default) marks the block you are looking at (up to 120 blocks) for your team,
+ * unless you hold the bomb (then Q drops it). Dropping is blocked in matches anyway, so Q is free; it needs an item in
+ * hand (the client only sends the key then). Most keys (social interactions, tab, advancements, save hotbar) never
+ * reach the server. The marker is a text display with the white marker icon, always facing the viewer and drawn
  * through walls, visible only to your teammates (and you); they hear a short ping from its position. One ping per
  * player at a time (a new one replaces it); it lasts 4 s.
  */
@@ -58,9 +60,13 @@ public final class PingService implements Service, Listener {
     private record Ping(TextDisplay marker, long expires) {
     }
 
+    /** The arena's item id key: the bomb carries "bomb". */
+    private final org.bukkit.NamespacedKey bombKey;
+
     public PingService(Plugin plugin, MatchService matches) {
         this.plugin = plugin;
         this.matches = matches;
+        this.bombKey = new org.bukkit.NamespacedKey(plugin, "item_id");
     }
 
     @Override
@@ -77,13 +83,18 @@ public final class PingService implements Service, Listener {
         pings.clear();
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
-    public void onSwap(PlayerSwapHandItemsEvent e) {
+    /** Runs after the arena cancelled the drop (items never leave a participant); the bomb keeps its own Q. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDrop(PlayerDropItemEvent e) {
         Player p = e.getPlayer();
         GameMatch match = matches.matchOf(p.getUniqueId()).orElse(null);
         MatchMember me = match == null ? null : match.member(p.getUniqueId()).orElse(null);
         if (me == null) return;
-        e.setCancelled(true); // in a match the key pings instead of swapping hands
+        String id = e.getItemDrop().getItemStack().getPersistentDataContainer()
+                .get(bombKey, org.bukkit.persistence.PersistentDataType.STRING);
+        if ("bomb".equals(id)) return;
+        // a drop out of an open menu (shop, kit selection, ...) is not a ping
+        if (p.getOpenInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) return;
         if (!match.flow().participant(p.getUniqueId()).map(Participant::active).orElse(false)) return;
         if (now - lastPing.getOrDefault(p.getUniqueId(), -COOLDOWN) < COOLDOWN) return;
         RayTraceResult hit = p.getWorld().rayTraceBlocks(p.getEyeLocation(), p.getEyeLocation().getDirection(), RANGE,
@@ -95,7 +106,7 @@ public final class PingService implements Service, Listener {
         Ping old = pings.remove(p.getUniqueId());
         if (old != null && old.marker().isValid()) old.marker().remove();
         TextDisplay marker = p.getWorld().spawn(at, TextDisplay.class, t -> {
-            t.text(Component.text(String.valueOf(PackBuilder.PING_MARKER)).font(FONT).color(TeamStyle.color(me.team())));
+            t.text(Component.text(String.valueOf(PackBuilder.PING_MARKER)).font(FONT).color(net.kyori.adventure.text.format.NamedTextColor.WHITE));
             t.setBillboard(Display.Billboard.CENTER);
             t.setSeeThrough(true);
             t.setShadowed(false);
