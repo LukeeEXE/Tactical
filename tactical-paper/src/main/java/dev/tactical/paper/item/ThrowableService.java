@@ -54,7 +54,8 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class ThrowableService implements Listener {
 
-    private static final String FUSE_SHORT = "tactical:throwable.fuse_2s", FUSE_LONG = "tactical:throwable.fuse_5s";
+    /** The vanilla TNT fuse, repeated while a fuse burns (it is shorter than the fuses). */
+    private static final long FUSE_SOUND_EVERY = 30;
     private static final String EXPLODE = "tactical:throwable.explode";
     private static final double THROW_SPEED = 1.5;
     private static final String ELYTRA = "minecraft:item.elytra.flying";
@@ -129,7 +130,7 @@ public final class ThrowableService implements Listener {
         if (a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK) {
             if (primed.containsKey(p.getUniqueId())) return;
             primed.put(p.getUniqueId(), new Primed(d, p.getInventory().getHeldItemSlot(), now));
-            p.getWorld().playSound(p, FUSE_LONG, SoundCategory.PLAYERS, 1f, 1f);
+            fuseSound(p);
             setFrame(item, 1);
         } else if (a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK) {
             throwFrom(p, d, item);
@@ -138,7 +139,6 @@ public final class ThrowableService implements Listener {
 
     private void throwFrom(Player p, ItemDefinition d, ItemStack item) {
         Primed pr = primed.remove(p.getUniqueId());
-        if (pr != null) stopSound(p.getWorld(), FUSE_LONG); // the lit fuse now burns on the thrown potion
         ItemStack look = item.clone();
         look.setAmount(1);
         Snowball ball = p.launchProjectile(Snowball.class, p.getLocation().getDirection().multiply(THROW_SPEED));
@@ -188,7 +188,7 @@ public final class ThrowableService implements Listener {
         if (l.fuseEnd < 0) {
             l.fuseStart = now;
             l.fuseEnd = now + l.def.throwable().fuseTicks();
-            at.getWorld().playSound(l.resting, FUSE_SHORT, SoundCategory.PLAYERS, 1f, 1f);
+            fuseSound(l.resting);
         }
     }
 
@@ -225,6 +225,7 @@ public final class ThrowableService implements Listener {
             if (held != null && pr.def().equals(items.definitionOf(held).orElse(null))) {
                 setFrame(held, frame(now - pr.lit(), total));
             }
+            if ((now - pr.lit()) % FUSE_SOUND_EVERY == 0) fuseSound(p);
         }
         Iterator<Live> li = live.iterator();
         while (li.hasNext()) {
@@ -242,6 +243,9 @@ public final class ThrowableService implements Listener {
                 if (l.flying != null) stopSound(at.getWorld(), ELYTRA);
                 explode(at, l.def, l.thrower);
                 continue;
+            }
+            if ((now - l.fuseStart) % FUSE_SOUND_EVERY == 0) {
+                fuseSound(l.flying != null ? l.flying : l.resting);
             }
             int f = frame(now - l.fuseStart, l.fuseEnd - l.fuseStart);
             if (frameOf(l.look) != f) {
@@ -278,7 +282,8 @@ public final class ThrowableService implements Listener {
     private void explode(Location at, ItemDefinition d, UUID thrower) {
         World w = at.getWorld();
         double r = d.throwable().radius();
-        w.playSound(at, EXPLODE, SoundCategory.PLAYERS, 2f, 1f); // the client picks one of the three variants
+        // Stereo: heard at full volume by everyone within 16 blocks (volume 1); the client picks one of three variants.
+        w.playSound(at, EXPLODE, SoundCategory.PLAYERS, 1f, 1f);
         Color c = Color.fromRGB(d.color().value());
         Particle.DustOptions big = new Particle.DustOptions(c, 2.0f);
         Particle.DustOptions small = new Particle.DustOptions(c, 1.2f);
@@ -325,6 +330,11 @@ public final class ThrowableService implements Listener {
             if (hit == null) return true;
         }
         return false;
+    }
+
+    /** The TNT fuse hiss, following the potion (or the player holding it). */
+    private static void fuseSound(org.bukkit.entity.Entity on) {
+        if (on != null && on.isValid()) on.getWorld().playSound(on, Sound.ENTITY_TNT_PRIMED, SoundCategory.PLAYERS, 1f, 1f);
     }
 
     private static void stopSound(World w, String key) {

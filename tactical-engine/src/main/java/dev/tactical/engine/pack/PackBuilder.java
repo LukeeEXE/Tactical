@@ -421,7 +421,8 @@ public final class PackBuilder {
             entry.add("sounds", list);
             sounds.add("effect." + n, entry);
         }
-        // Timed throwable potion: 3 explosion variants (the client picks one at random each time) and the fuses.
+        // Timed throwable potion: 3 stereo explosion variants (the client picks one at random each time). The fuse is
+        // the vanilla TNT fuse (entity.tnt.primed), played by the plugin.
         com.google.gson.JsonArray explode = new com.google.gson.JsonArray();
         for (int i = 1; i <= 3; i++) {
             files.put("assets/tactical/sounds/throwable/explode" + i + ".ogg", bundled("pack/sounds/throwable/explode" + i + ".ogg"));
@@ -432,16 +433,6 @@ public final class PackBuilder {
         JsonObject ex = new JsonObject();
         ex.add("sounds", explode);
         sounds.add("throwable.explode", ex);
-        for (String fuse : List.of("fuse_2s", "fuse_5s")) {
-            files.put("assets/tactical/sounds/throwable/" + fuse + ".ogg", bundled("pack/sounds/throwable/" + fuse + ".ogg"));
-            JsonObject entry = new JsonObject();
-            com.google.gson.JsonArray list = new com.google.gson.JsonArray();
-            JsonObject snd = new JsonObject();
-            snd.addProperty("name", "tactical:throwable/" + fuse);
-            list.add(snd);
-            entry.add("sounds", list);
-            sounds.add("throwable." + fuse, entry);
-        }
         files.put("assets/tactical/sounds.json", json(sounds));
     }
 
