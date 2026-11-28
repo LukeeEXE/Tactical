@@ -434,7 +434,7 @@ public final class PackBuilder {
         sounds.add("throwable.explode", ex);
         // Mono (positional, fade with distance): throwable flight + fuses, shot use.
         for (String[] snd : new String[][]{{"throwable.travel", "throwable/travel"}, {"throwable.fuse_2s", "throwable/fuse_2s"},
-                {"throwable.fuse_5s", "throwable/fuse_5s"}, {"shot.use", "shot/use"}}) {
+                {"throwable.fuse_5s", "throwable/fuse_5s"}, {"shot.use", "shot/use"}, {"bomb.beep", "bomb/beep"}}) {
             files.put("assets/tactical/sounds/" + snd[1] + ".ogg", bundled("pack/sounds/" + snd[1] + ".ogg"));
             JsonObject entry = new JsonObject();
             com.google.gson.JsonArray list = new com.google.gson.JsonArray();
@@ -454,6 +454,8 @@ public final class PackBuilder {
      */
     public static final char HEALTH_SEGMENT = '\uF100', HEALTH_NUMBER = '\uF110';
     public static final String HEALTH_FONT = "health";
+    /** Ping marker glyph in font {@code tactical:ping}. */
+    public static final char PING_MARKER = '\uF200';
 
     private static void addHealthFont(Map<String, byte[]> files) throws IOException {
         com.google.gson.JsonArray providers = new com.google.gson.JsonArray();
@@ -479,6 +481,10 @@ public final class PackBuilder {
         JsonObject font = new JsonObject();
         font.add("providers", providers);
         files.put("assets/tactical/font/" + HEALTH_FONT + ".json", json(font));
+        // Ping marker (font tactical:ping): the square marker icon, 16 px.
+        files.put("assets/tactical/textures/ping/marker.png", bundled("pack/hud/bomb.png"));
+        files.put("assets/tactical/font/ping.json", ("{\"providers\":[{\"type\":\"bitmap\",\"file\":\"tactical:ping/marker.png\","
+                + "\"ascent\":12,\"height\":16,\"chars\":[\"" + PING_MARKER + "\"]}]}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private static void generateGui(Map<String, byte[]> files) throws IOException {

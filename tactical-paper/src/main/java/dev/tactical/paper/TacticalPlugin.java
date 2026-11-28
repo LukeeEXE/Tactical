@@ -70,6 +70,7 @@ public final class TacticalPlugin extends JavaPlugin {
         StatsTracker statsTracker = services.register(StatsTracker.class, new StatsTracker(this, matches));
         dev.tactical.paper.hud.DamageMemory damageMemory = new dev.tactical.paper.hud.DamageMemory(matches);
         services.register(dev.tactical.paper.hud.NametagService.class, new dev.tactical.paper.hud.NametagService(this, matches, damageMemory));
+        services.register(dev.tactical.paper.hud.PingService.class, new dev.tactical.paper.hud.PingService(this, matches));
         services.register(MatchHud.class, new MatchHud(this, matches, statsTracker, config, hudText)).setArenas(arena);
         KitSelectService kitSelect = services.register(KitSelectService.class, new KitSelectService(this, config, matches, menus, icons, hotbar));
         dev.tactical.paper.item.ItemService items = services.register(dev.tactical.paper.item.ItemService.class,

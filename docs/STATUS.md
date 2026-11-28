@@ -396,3 +396,6 @@ All positions are estimates and need a client check; every value is adjustable i
 | Flash in F5 / re-flash | The flash screens are now ~200 x 125 blocks so they cover the view in third person too; a new flash during the fade-out makes the screen fully opaque again | 🟡 needs a client test |
 | Mono explosion | Throwable explosion variants back to mono (fade with distance, volume 2 = audible up to 32 blocks) | ✅ files checked |
 | No items during kit selection | The placeholder loadout (iron sword, bow, 16 arrows) is gone: players without a kit (kit selection) or with an empty base kit get nothing; `matches.placeholder-loadout` in config.yml is ignored | ✅ |
+| Planted bomb height | The 0.6-scale TNT is centred on its display: raised to +0.31 so it stands on the floor | 🟡 needs a client test |
+| Bomb beep | The planted-bomb beep is the new sound (`tactical:bomb.beep`, mono, fades with distance) | ✅ in the pack |
+| Pings | Swap-hands key (F) in a match marks the block you look at (up to 120 blocks): marker icon in your team colour on a text display (billboard, drawn through walls, full bright), only for your team, bell ping from its position; one ping per player, 4 s, 0.5 s cooldown. ("Save hotbar" never reaches the server, and middle-click only works within reach.) | 🟡 needs a client test |

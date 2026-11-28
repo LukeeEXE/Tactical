@@ -436,7 +436,7 @@ public final class BombController {
             tickDefuse();
             if (ticks % 10 == 0) drawRing();
             if (ticks % beepInterval() == 0) {
-                world.playSound(planted, Sound.BLOCK_NOTE_BLOCK_HAT, 1.5f, 1.6f);
+                world.playSound(planted, "tactical:bomb.beep", org.bukkit.SoundCategory.BLOCKS, 1.5f, 1f);
                 match.bus().publish(new dev.tactical.paper.match.MatchEvents.BombBeep());
             }
         }
@@ -501,8 +501,9 @@ public final class BombController {
         planted = at.clone().add(0, 0, 0);
         defuse = new DefuseProgress(mode.defuseTicks(), mode.defuseCheckpointTicks());
         removePlanted();
-        plantedDisplay = bombDisplay(at.clone().add(0, 0.2, 0), 0.6f, false);
-        plantedGlow = bombDisplay(at.clone().add(0, 0.2, 0), 0.6f, true);
+        // The 0.6-scale block is centred on the display: half its height (0.3) up so it stands on the floor.
+        plantedDisplay = bombDisplay(at.clone().add(0, 0.31, 0), 0.6f, false);
+        plantedGlow = bombDisplay(at.clone().add(0, 0.31, 0), 0.6f, true);
         syncGlow();
         Map<String, Object> d = loc(at);
         d.put("site", site.id());
