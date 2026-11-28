@@ -55,7 +55,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class ThrowableService implements Listener {
 
     /** Mono sounds (fade with distance): 2 s / 5 s fuses (quiet), and the flight sound repeated every 10 ticks. */
-    private static final String FUSE_SHORT = "tactical:throwable.fuse_2s", FUSE_LONG = "tactical:throwable.fuse_5s",
+    private static final String FUSE_SHORT = "tactical:throwable.fuse_2s",
             TRAVEL = "tactical:throwable.travel";
     private static final float FUSE_VOLUME = 0.3f;
     private static final long TRAVEL_EVERY = 10;
@@ -81,6 +81,8 @@ public final class ThrowableService implements Listener {
         Item resting;
         long fuseStart = -1, fuseEnd = -1, thrownAt;
         boolean shortFuse;
+        /** Lit in the hand: the last 0.5 s piece of the 5 s fuse played (0 = not lit in the hand). */
+        int lastPiece;
 
         Live(ItemDefinition def, UUID thrower, ItemStack look) {
             this.def = def;
@@ -99,6 +101,8 @@ public final class ThrowableService implements Listener {
     }
 
     private final Map<UUID, Primed> primed = new HashMap<>();
+    /** Last 0.5 s piece of the 5 s fuse played on a player holding a lit potion. */
+    private final Map<UUID, Integer> primedPiece = new HashMap<>();
     private final List<Live> live = new ArrayList<>();
 
     ThrowableService(Plugin plugin, MatchService matches, ItemService items) {
@@ -133,7 +137,8 @@ public final class ThrowableService implements Listener {
         if (a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK) {
             if (d.throwable().impact() || primed.containsKey(p.getUniqueId())) return; // impact potions have no fuse
             primed.put(p.getUniqueId(), new Primed(d, p.getInventory().getHeldItemSlot(), now));
-            fuse(p, FUSE_LONG);
+            primedPiece.put(p.getUniqueId(), 1);
+            fuse(p, piece(1));
             setFrame(item, 1);
         } else if (a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK) {
             throwFrom(p, d, item);
@@ -141,14 +146,13 @@ public final class ThrowableService implements Listener {
     }
 
     private void throwFrom(Player p, ItemDefinition d, ItemStack item) {
-        Primed pr = primed.remove(p.getUniqueId());
+        Primed pr = primed.get(p.getUniqueId());
         ItemStack look = item.clone();
         look.setAmount(1);
         Snowball ball = p.launchProjectile(Snowball.class, p.getLocation().getDirection().multiply(THROW_SPEED));
-        if (!ball.isValid()) { // launch cancelled (e.g. outside a live round)
-            if (pr != null) primed.put(p.getUniqueId(), pr);
-            return;
-        }
+        if (!ball.isValid()) return; // launch cancelled (e.g. outside a live round): stays lit in the hand
+        primed.remove(p.getUniqueId());
+        Integer heldPiece = primedPiece.remove(p.getUniqueId());
         ball.setItem(look);
         item.setAmount(item.getAmount() - 1);
         if (item.getAmount() > 0) setFrame(item, 0);
@@ -158,9 +162,13 @@ public final class ThrowableService implements Listener {
         if (pr != null) {
             l.fuseStart = pr.lit();
             l.fuseEnd = pr.lit() + d.throwable().primeTicks();
+            // the fuse leaves the hand: stop its current piece on the player and restart it on the potion
+            int pc = heldPiece == null ? pieceAt(now - pr.lit(), d.throwable().primeTicks()) : heldPiece;
+            stopSound(p.getWorld(), piece(pc));
+            fuse(ball, piece(pc));
+            l.lastPiece = pc;
         }
         live.add(l);
-        if (pr != null) stopSound(p.getWorld(), FUSE_LONG); // the 2 s fuse takes over on the potion (see tick)
         p.getWorld().playSound(ball, TRAVEL, SoundCategory.PLAYERS, 1f, 1f); // follows it, repeated in tick()
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 0.8f, 0.7f);
     }
@@ -200,6 +208,7 @@ public final class ThrowableService implements Listener {
             i.setUnlimitedLifetime(true);
             i.setVelocity(bounce);
         });
+        if (l.lastPiece > 0) fuse(l.resting, piece(l.lastPiece)); // the piece playing on the snowball moves down too
         if (l.fuseEnd < 0) {
             l.fuseStart = now;
             l.fuseEnd = now + l.def.throwable().fuseTicks();
@@ -225,12 +234,14 @@ public final class ThrowableService implements Listener {
             if (p == null || liveMatchOf(p) == null) {
                 if (p != null) resetFrame(p, pr);
                 it.remove();
+                primedPiece.remove(e.getKey());
                 continue;
             }
             long total = pr.def().throwable().primeTicks();
             ItemStack held = p.getInventory().getItem(pr.slot());
             if (now - pr.lit() >= total) { // held too long: it bursts in the hand
                 it.remove();
+                primedPiece.remove(e.getKey());
                 if (held != null && pr.def().equals(items.definitionOf(held).orElse(null))) {
                     held.setAmount(held.getAmount() - 1);
                     if (held.getAmount() > 0) setFrame(held, 0);
@@ -240,6 +251,11 @@ public final class ThrowableService implements Listener {
             }
             if (held != null && pr.def().equals(items.definitionOf(held).orElse(null))) {
                 setFrame(held, frame(now - pr.lit(), total));
+            }
+            int pc = pieceAt(now - pr.lit(), total);
+            if (pc > primedPiece.getOrDefault(p.getUniqueId(), 0)) {
+                fuse(p, piece(pc));
+                primedPiece.put(p.getUniqueId(), pc);
             }
         }
         Iterator<Live> li = live.iterator();
@@ -261,9 +277,12 @@ public final class ThrowableService implements Listener {
                 explode(at, l.def, l.thrower);
                 continue;
             }
-            if (!l.shortFuse && l.fuseEnd - now <= 40) { // a primed potion: its last 2 s get the short fuse
-                fuse(l.flying != null ? l.flying : l.resting, FUSE_SHORT);
-                l.shortFuse = true;
+            if (l.lastPiece > 0) { // a lit (primed) fuse: the next 0.5 s piece plays on the potion, wherever it is now
+                int pc = pieceAt(now - l.fuseStart, l.fuseEnd - l.fuseStart);
+                if (pc > l.lastPiece) {
+                    fuse(l.flying != null ? l.flying : l.resting, piece(pc));
+                    l.lastPiece = pc;
+                }
             }
             int f = frame(now - l.fuseStart, l.fuseEnd - l.fuseStart);
             if (frameOf(l.look) != f) {
@@ -350,6 +369,19 @@ public final class ThrowableService implements Listener {
         return false;
     }
 
+    /**
+     * The lit (5 s) fuse is played as ten 0.5 s pieces, each on whatever carries the fuse at that moment (the player's
+     * hand, the potion in the air, the potion on the ground), so the sound moves with the potion when thrown.
+     */
+    private static String piece(int n) {
+        return "tactical:throwable.fuse_5s_" + n;
+    }
+
+    /** Piece 1-10 for this point of the fuse (spread over its length). */
+    private static int pieceAt(long elapsed, long total) {
+        return (int) Math.max(1, Math.min(10, 1 + elapsed * 10 / Math.max(1, total)));
+    }
+
     /** A fuse sound following the potion (or the player holding it); quiet, fades with distance. */
     private static void fuse(org.bukkit.entity.Entity on, String sound) {
         if (on != null && on.isValid()) on.getWorld().playSound(on, sound, SoundCategory.PLAYERS, FUSE_VOLUME, 1f);
@@ -369,5 +401,6 @@ public final class ThrowableService implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         primed.remove(e.getPlayer().getUniqueId());
+        primedPiece.remove(e.getPlayer().getUniqueId());
     }
 }

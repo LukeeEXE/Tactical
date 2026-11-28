@@ -42,8 +42,9 @@ one. The thrower hears one "pling" if it hit anyone. While the fuse burns, the i
 fuse's length (item model `tactical:timed_throwable`, liquid tinted with `color`). Examples: `items/throwables.yml`.
 
 Sounds: `tactical:throwable.explode` (3 mono variants, fading with distance, audible up to 32 blocks),
-`tactical:throwable.travel` (repeated while it flies) and `tactical:throwable.fuse_5s` (lit in hand) /
-`tactical:throwable.fuse_2s` (after landing, or the last 2 s of a primed one), all mono at low volume so they fade with
+`tactical:throwable.travel` (repeated while it flies), `tactical:throwable.fuse_5s_1..10` (a lit fuse in ten 0.5 s
+pieces, each played on whatever carries it: the hand, then the potion in the air or on the ground) and
+`tactical:throwable.fuse_2s` (after landing, if it was not lit), all mono at low volume so they fade with
 distance. Shots play `tactical:shot.use` (mono) on the target.
 
 ## Throwable potions (`type: throwable_potion`)
