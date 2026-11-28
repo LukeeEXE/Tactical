@@ -57,6 +57,7 @@ public final class CustomEffects implements Listener {
     private static final class Flash {
         final TextDisplay[] screens;
         int ticksLeft;
+        int alpha = 255;
 
         Flash(TextDisplay[] screens, int ticks) {
             this.screens = screens;
@@ -104,10 +105,11 @@ public final class CustomEffects implements Listener {
             t.setPersistent(false);
             t.setVisibleByDefault(false);
             t.setViewRange(4f);
-            // A " " background is about 0.1 x 0.25 blocks; x60 covers any field of view at half a block. Shifted down
-            // by half its height so it is centred on the camera (text grows upwards from its origin).
-            t.setTransformation(new Transformation(new Vector3f(0f, -7.5f, z), new AxisAngle4f(),
-                    new Vector3f(60f, 60f, 1f), new AxisAngle4f()));
+            // A " " background is about 0.1 x 0.25 blocks. Scaled to ~200 x 125 blocks: it fills the whole view in first
+            // person (half a block away) AND in third person (the camera is ~4.5 blocks away), at any field of view and
+            // aspect ratio. Shifted down by half its height so it is centred (text grows upwards from its origin).
+            t.setTransformation(new Transformation(new Vector3f(0f, -62.5f, z), new AxisAngle4f(),
+                    new Vector3f(2000f, 500f, 1f), new AxisAngle4f()));
         });
         p.showEntity(plugin, d);
         p.addPassenger(d);
@@ -133,9 +135,11 @@ public final class CustomEffects implements Listener {
             for (TextDisplay d : f.screens) {
                 if (!p.getPassengers().contains(d)) p.addPassenger(d); // e.g. after a teleport ejected it
             }
-            if (f.ticksLeft <= FADE_TICKS) {
-                int alpha = Math.max(0, Math.min(255, 255 * f.ticksLeft / FADE_TICKS));
+            // Fully opaque until the last second; a new flash during the fade makes it opaque again.
+            int alpha = f.ticksLeft <= FADE_TICKS ? Math.max(0, Math.min(255, 255 * f.ticksLeft / FADE_TICKS)) : 255;
+            if (alpha != f.alpha) {
                 for (TextDisplay d : f.screens) d.setBackgroundColor(Color.fromARGB(alpha, 255, 255, 255));
+                f.alpha = alpha;
             }
         }
     }

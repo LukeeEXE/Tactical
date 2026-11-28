@@ -238,7 +238,8 @@ public final class ItemService implements Service, Listener {
         }
         if (d.model() != null) item.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key(d.model()));
         item.lore(ItemLore.lines(d.category(), description(d), d.throwable() != null
-                ? List.of(ItemLore.Usage.RIGHT_CLICK_THROW, ItemLore.Usage.LEFT_CLICK_PRIME)
+                ? (d.throwable().impact() ? List.of(ItemLore.Usage.RIGHT_CLICK_THROW)
+                        : List.of(ItemLore.Usage.RIGHT_CLICK_THROW, ItemLore.Usage.LEFT_CLICK_PRIME))
                 : List.of(ItemLore.Usage.RIGHT_CLICK_USE, ItemLore.Usage.LEFT_CLICK_APPLY)));
         ItemLore.hideVanillaLines(item);
         return item;

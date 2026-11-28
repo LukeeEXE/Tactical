@@ -21,20 +21,39 @@ public record ItemDefinition(String id, String type, Material material, String n
                              ItemEffect.Polarity polarity, List<ItemEffect> effects, String model, Throw throwable) {
 
     /**
-     * {@code type: throwable}: thrown like a snowball; the fuse ({@code fuse-ticks}) starts on the first surface or
+     * {@code type: timed_potion} (formerly throwable): thrown like a snowball; the fuse ({@code fuse-ticks}) starts on the first surface or
      * player it hits; left-click primes it ({@code prime-ticks}, also running after the throw); it bursts in
      * {@code radius} blocks and applies its effects to opponents (negative) or teammates (positive) in sight.
      */
-    public record Throw(int fuseTicks, int primeTicks, double radius) {
+    public record Throw(int fuseTicks, int primeTicks, double radius, boolean impact) {
     }
+
+    /** {@code type: throwable_potion}: bursts on impact with any block or player (no fuse, no priming). */
+    public static final String DEFAULT_IMPACT_MODEL = "tactical:throwable_potion";
 
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
-    /** 2: healing items use regeneration instead of instant health. */
-    public static final int SCHEMA_VERSION = 2;
+    /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
+    public static final int SCHEMA_VERSION = 3;
 
     /** items/*.yml 1 -> 2: every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts). */
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 2;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> items)) return;
+            for (Object o : items.values()) {
+                if (o instanceof java.util.Map<?, ?> item && "throwable".equals(String.valueOf(item.get("type")))) {
+                    ((java.util.Map<String, Object>) item).put("type", "timed_potion");
+                }
+            }
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 1;
@@ -76,7 +95,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     /** Item model of potion shots unless {@code model} says otherwise: liquid tinted with the shot colour + bottle. */
     public static final String DEFAULT_SHOT_MODEL = "tactical:shot";
 
-    public static final List<String> TYPES = List.of("shot", "throwable");
+    public static final List<String> TYPES = List.of("shot", "timed_potion", "throwable_potion");
 
     public ItemCategory category() {
         return ItemCategory.UTILITY;
@@ -107,6 +126,7 @@ public record ItemDefinition(String id, String type, Material material, String n
             return Optional.empty();
         }
         String type = n.string("type", "shot").toLowerCase(Locale.ROOT);
+        if (type.equals("throwable")) type = "timed_potion"; // its old name
         if (!TYPES.contains(type)) {
             n.child("type").error("unknown item type '" + type + "' (known: " + String.join(", ", TYPES) + ")");
             return Optional.empty();
@@ -137,14 +157,16 @@ public record ItemDefinition(String id, String type, Material material, String n
         return Optional.of(new ItemDefinition(id, type, material, n.string("name", id), n.stringList("description"), color,
                 n.number("ring-radius", 0.8, 0.2, 4.0), n.bool("trail", true), n.integer("cooldown-ticks", 20, 0, 20 * 60),
                 polarity, List.copyOf(effects), model(n, material, type),
-                type.equals("throwable") ? new Throw(n.integer("fuse-ticks", 40, 1, 20 * 30),
-                        n.integer("prime-ticks", 100, 1, 20 * 60), n.number("radius", 5.0, 0.5, 32)) : null));
+                type.equals("timed_potion") ? new Throw(n.integer("fuse-ticks", 40, 1, 20 * 30),
+                        n.integer("prime-ticks", 100, 1, 20 * 60), n.number("radius", 5.0, 0.5, 32), false)
+                        : type.equals("throwable_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true) : null));
     }
 
     /** {@code model}: an item model id, or "none" for the material's own look; default tactical:shot for potions. */
     private static String model(ConfigNode n, Material material, String type) {
         boolean potion = material == Material.POTION || material == Material.SPLASH_POTION || material == Material.LINGERING_POTION;
-        String def = !potion ? "none" : type.equals("throwable") ? DEFAULT_THROWABLE_MODEL : DEFAULT_SHOT_MODEL;
+        String def = !potion ? "none" : type.equals("timed_potion") ? DEFAULT_THROWABLE_MODEL
+                : type.equals("throwable_potion") ? DEFAULT_IMPACT_MODEL : DEFAULT_SHOT_MODEL;
         String m = n.string("model", def).trim().toLowerCase(Locale.ROOT);
         if (m.equals("none") || m.isEmpty()) return null;
         if (net.kyori.adventure.key.Key.parseable(m)) return m;

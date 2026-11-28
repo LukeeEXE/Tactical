@@ -21,7 +21,7 @@
 #   { type: knockback, distance: 7.5, lift: 0.42 }  launches the target backwards (away from where they look), ~distance blocks
 #   { type: flash, duration-ticks: 60 }        white screen (they can still move), fades out over the last second
 #   Mining fatigue (type: potion, effect: mining_fatigue) only stops mining: no attack-speed penalty.
-schema-version: 2
+schema-version: 3
 items:
   speed_shot:
     type: shot

@@ -568,6 +568,15 @@ public final class PackBuilder {
         JsonObject throwDef = new JsonObject();
         throwDef.add("model", range);
         files.put("assets/tactical/items/timed_throwable.json", json(throwDef));
+        // Throwable potion (bursts on impact, tactical:throwable_potion): tinted liquid + bottle, like shots.
+        files.put("assets/tactical/textures/item/throwable_potion_overlay.png", bundled("pack/gui/throwable_potion_overlay.png"));
+        files.put("assets/tactical/textures/item/throwable_potion.png", bundled("pack/gui/throwable_potion.png"));
+        files.put("assets/tactical/models/item/throwable_potion.json", ("{\"parent\":\"minecraft:item/generated\",\"textures\":{"
+                + "\"layer0\":\"tactical:item/throwable_potion_overlay\",\"layer1\":\"tactical:item/throwable_potion\"}}")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        files.put("assets/tactical/items/throwable_potion.json", ("{\"model\":{\"type\":\"minecraft:model\","
+                + "\"model\":\"tactical:item/throwable_potion\",\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]}}")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         // Shots (tactical:shot): liquid layer tinted with the item's potion colour (like vanilla potions), bottle on top.
         files.put("assets/tactical/textures/item/shot_overlay.png", bundled("pack/gui/shot_overlay.png"));
         files.put("assets/tactical/textures/item/shot_bottle.png", bundled("pack/gui/shot_bottle.png"));

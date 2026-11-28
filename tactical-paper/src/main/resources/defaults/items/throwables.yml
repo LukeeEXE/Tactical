@@ -1,4 +1,4 @@
-# Timed throwable potions. Right-click: throw it (snowball physics). It drops where it first hits a block or player
+# Timed potions (type: timed_potion, formerly "throwable"). For potions that burst on impact see throwable_potions.yml. Right-click: throw it (snowball physics). It drops where it first hits a block or player
 # and bursts fuse-ticks later. Left-click: light the fuse in your hand (prime-ticks); it keeps burning when thrown,
 # so you can time a burst in the air - or in your hand if you hold it too long.
 # The burst applies the effects to every player in 'radius' blocks in line of sight: OPPONENTS for a negative item,
@@ -7,10 +7,10 @@
 #
 # fuse-ticks:  fuse after the first hit (40 = 2 s)       prime-ticks: fuse when lit by left-click (100 = 5 s)
 # radius:      burst radius in blocks                    color: liquid colour and the burst's dust colour
-schema-version: 2
+schema-version: 3
 items:
-  slowness_throwable:
-    type: throwable
+  slowness_timed_potion:
+    type: timed_potion
     material: potion
     name: "<white>Timed Potion of Slowness"
     description:
@@ -22,8 +22,8 @@ items:
     radius: 5
     effects:
       - { type: potion, effect: slowness, level: 2, duration-ticks: 80 }
-  regeneration_throwable:
-    type: throwable
+  regeneration_timed_potion:
+    type: timed_potion
     material: potion
     name: "<white>Timed Potion of Regeneration"
     description:

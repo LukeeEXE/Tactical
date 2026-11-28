@@ -32,7 +32,7 @@ items:
       - { type: potion, effect: speed, level: 2, duration-ticks: 36 }
 ```
 
-## Timed throwable potions (`type: throwable`)
+## Timed potions (`type: timed_potion`, formerly `throwable`)
 Right-click throws it with snowball physics (the elytra whoosh follows it). It drops where it first hits a block or a
 player and bursts `fuse-ticks` later (default 40 = 2 s). Left-click lights the fuse in your hand (`prime-ticks`,
 default 100 = 5 s); the fuse keeps burning when thrown, so it can burst in the air, or in your hand if held too long.
@@ -45,6 +45,11 @@ Sounds: `tactical:throwable.explode` (3 stereo variants; stereo sounds play at f
 `tactical:throwable.travel` (repeated while it flies) and `tactical:throwable.fuse_5s` (lit in hand) /
 `tactical:throwable.fuse_2s` (after landing, or the last 2 s of a primed one), all mono at low volume so they fade with
 distance. Shots play `tactical:shot.use` (mono) on the target.
+
+## Throwable potions (`type: throwable_potion`)
+Thrown like a timed potion, but bursts the moment it hits a block or any player (teammates included), with `radius`
+4 by default. No fuse and no priming (left-click does nothing). Item model `tactical:throwable_potion` (liquid tinted
+with `color` + bottle). Examples: `items/throwable_potions.yml`.
 
 ## Effects
 Every effect has a `type`. Available now:

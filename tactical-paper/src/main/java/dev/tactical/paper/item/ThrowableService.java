@@ -131,7 +131,7 @@ public final class ThrowableService implements Listener {
         if (liveMatchOf(p) == null) return;
         Action a = e.getAction();
         if (a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK) {
-            if (primed.containsKey(p.getUniqueId())) return;
+            if (d.throwable().impact() || primed.containsKey(p.getUniqueId())) return; // impact potions have no fuse
             primed.put(p.getUniqueId(), new Primed(d, p.getInventory().getHeldItemSlot(), now));
             fuse(p, FUSE_LONG);
             setFrame(item, 1);
@@ -165,18 +165,29 @@ public final class ThrowableService implements Listener {
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 0.8f, 0.7f);
     }
 
-    /** First block or (non-teammate) player hit: the potion drops there and, if not lit yet, its fuse starts. */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    /**
+     * Timed potion: the first block or (non-teammate) player hit, it drops there and, if not lit yet, its fuse starts.
+     * Throwable potion: bursts right there on any block or player, teammates included.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onHit(ProjectileHitEvent e) {
         if (!(e.getEntity() instanceof Snowball ball)) return;
         Live l = null;
         for (Live x : live) if (x.flying == ball) l = x;
         if (l == null) return;
+        boolean impact = l.def.throwable().impact();
+        if (e.isCancelled() && !impact) return; // passed through a teammate: keeps flying
         e.setCancelled(true); // no snowball knockback
         Location at = ball.getLocation();
         Vector v = ball.getVelocity();
         ball.remove();
         l.flying = null;
+        if (impact) {
+            live.remove(l);
+            Location burst = v.lengthSquared() > 1e-6 ? at.clone().subtract(v.clone().normalize().multiply(0.2)) : at;
+            explode(burst, l.def, l.thrower);
+            return;
+        }
         Vector bounce = e.getHitBlockFace() != null
                 ? reflect(v, e.getHitBlockFace().getDirection()).multiply(0.25)
                 : v.clone().multiply(-0.1).setY(0.1);
