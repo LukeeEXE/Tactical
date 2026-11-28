@@ -137,7 +137,7 @@ public final class ThrowableService implements Listener {
         if (liveMatchOf(p) == null) return;
         Action a = e.getAction();
         if (a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK) {
-            if (d.throwable().impact() || primed.containsKey(p.getUniqueId())) return; // impact potions have no fuse
+            if (!d.throwable().primable() || primed.containsKey(p.getUniqueId())) return; // impact / lingering: no priming
             primed.put(p.getUniqueId(), new Primed(d, p.getInventory().getHeldItemSlot(), now));
             primedPiece.put(p.getUniqueId(), 1);
             fuse(p, piece(1));

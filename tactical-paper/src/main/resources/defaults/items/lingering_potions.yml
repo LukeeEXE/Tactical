@@ -1,5 +1,5 @@
-# Timed lingering potions (type: timed_lingering_potion): thrown, lit and timed exactly like a timed potion
-# (fuse-ticks after the first hit, left-click lights prime-ticks). Its burst leaves a cloud of 'cloud-radius' blocks
+# Timed lingering potions (type: timed_lingering_potion): thrown and timed like a timed potion (no left-click priming:
+# the fuse-ticks fuse starts on the first hit). Its burst leaves a cloud of 'cloud-radius' blocks
 # (default 2.5) for 'cloud-ticks' (default 200 = 10 s) that applies the effects every second to everyone standing in
 # it: OPPONENTS (and you) for a negative item, TEAMMATES (and you) for a positive one. Same effect types as shots.
 schema-version: 3

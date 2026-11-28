@@ -26,7 +26,13 @@ public record ItemDefinition(String id, String type, Material material, String n
      * {@code radius} blocks and applies its effects to opponents (negative) or teammates (positive) in sight.
      */
     public record Throw(int fuseTicks, int primeTicks, double radius, boolean impact, Cloud cloud) {
+        /** Left-click lights the fuse: timed potions only (not impact potions, not lingering ones). */
+        public boolean primable() {
+            return !impact && cloud == null;
+        }
     }
+
+    public static final String DEFAULT_LINGERING_MODEL = "tactical:timed_lingering";
 
     /**
      * {@code type: timed_lingering_potion}: a timed potion whose burst leaves a cloud ({@code cloud-radius}, default 2.5,
@@ -174,7 +180,8 @@ public record ItemDefinition(String id, String type, Material material, String n
     /** {@code model}: an item model id, or "none" for the material's own look; default tactical:shot for potions. */
     private static String model(ConfigNode n, Material material, String type) {
         boolean potion = material == Material.POTION || material == Material.SPLASH_POTION || material == Material.LINGERING_POTION;
-        String def = !potion ? "none" : type.equals("timed_potion") || type.equals("timed_lingering_potion") ? DEFAULT_THROWABLE_MODEL
+        String def = !potion ? "none" : type.equals("timed_potion") ? DEFAULT_THROWABLE_MODEL
+                : type.equals("timed_lingering_potion") ? DEFAULT_LINGERING_MODEL
                 : type.equals("throwable_potion") ? DEFAULT_IMPACT_MODEL : DEFAULT_SHOT_MODEL;
         String m = n.string("model", def).trim().toLowerCase(Locale.ROOT);
         if (m.equals("none") || m.isEmpty()) return null;

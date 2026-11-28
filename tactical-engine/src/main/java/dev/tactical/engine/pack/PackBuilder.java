@@ -572,30 +572,10 @@ public final class PackBuilder {
         menuItem(files, "kit_skip_pressed", bundled("pack/gui/kit_skip_pressed.png"), drop, true);
         menuItem(files, "blank", HudGlyphs.png(new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB)), null);
         generateMoneyItem(files);
-        // Timed throwable potion (tactical:timed_throwable): tinted liquid + bottle; custom_model_data float 0 = fuse
-        // frame 1-5 (0 = unlit), each frame also liquid + its own bottle texture.
-        files.put("assets/tactical/textures/item/throwable_overlay.png", bundled("pack/gui/throwable_overlay.png"));
-        com.google.gson.JsonArray frames = new com.google.gson.JsonArray();
-        for (int f = 0; f <= 5; f++) {
-            String tex = f == 0 ? "throwable" : "throwable_f" + f;
-            files.put("assets/tactical/textures/item/" + tex + ".png", bundled("pack/gui/" + tex + ".png"));
-            files.put("assets/tactical/models/item/" + tex + ".json", ("{\"parent\":\"minecraft:item/generated\",\"textures\":{"
-                    + "\"layer0\":\"tactical:item/throwable_overlay\",\"layer1\":\"tactical:item/" + tex + "\"}}")
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            if (f == 0) continue;
-            frames.add(com.google.gson.JsonParser.parseString("{\"threshold\":" + (f - 0.5) + ",\"model\":{\"type\":\"minecraft:model\","
-                    + "\"model\":\"tactical:item/" + tex + "\",\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]}}"));
-        }
-        JsonObject range = new JsonObject();
-        range.addProperty("type", "minecraft:range_dispatch");
-        range.addProperty("property", "minecraft:custom_model_data");
-        range.addProperty("index", 0);
-        range.add("entries", frames);
-        range.add("fallback", com.google.gson.JsonParser.parseString("{\"type\":\"minecraft:model\",\"model\":\"tactical:item/throwable\","
-                + "\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]}"));
-        JsonObject throwDef = new JsonObject();
-        throwDef.add("model", range);
-        files.put("assets/tactical/items/timed_throwable.json", json(throwDef));
+        // Timed potions: tinted liquid + bottle; custom_model_data float 0 = fuse frame 1-5 (0 = unlit), each frame also
+        // liquid + its own bottle texture. tactical:timed_throwable and tactical:timed_lingering.
+        fusedPotionModel(files, "timed_throwable", "throwable");
+        fusedPotionModel(files, "timed_lingering", "lingering");
         // Throwable potion (bursts on impact, tactical:throwable_potion): tinted liquid + bottle, like shots.
         files.put("assets/tactical/textures/item/throwable_potion_overlay.png", bundled("pack/gui/throwable_potion_overlay.png"));
         files.put("assets/tactical/textures/item/throwable_potion.png", bundled("pack/gui/throwable_potion.png"));
@@ -716,6 +696,32 @@ public final class PackBuilder {
      * A big flat menu icon as ONE item: a single plane 48x48 model units (from -16 to 32) scaled 1.333 in the GUI, so its
      * 64x64 texture maps 1:1 to GUI pixels over x/y -24..39 around the slot's top-left (the Blockbench "54x18 icon" parent).
      */
+    /** Item {@code tactical:<id>} from {@code pack/gui/<tex>.png}, {@code <tex>_overlay.png} and {@code <tex>_f1..5.png}. */
+    private static void fusedPotionModel(Map<String, byte[]> files, String id, String tex) throws IOException {
+        files.put("assets/tactical/textures/item/" + tex + "_overlay.png", bundled("pack/gui/" + tex + "_overlay.png"));
+        com.google.gson.JsonArray frames = new com.google.gson.JsonArray();
+        for (int f = 0; f <= 5; f++) {
+            String name = f == 0 ? tex : tex + "_f" + f;
+            files.put("assets/tactical/textures/item/" + name + ".png", bundled("pack/gui/" + name + ".png"));
+            files.put("assets/tactical/models/item/" + name + ".json", ("{\"parent\":\"minecraft:item/generated\",\"textures\":{"
+                    + "\"layer0\":\"tactical:item/" + tex + "_overlay\",\"layer1\":\"tactical:item/" + name + "\"}}")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            if (f == 0) continue;
+            frames.add(com.google.gson.JsonParser.parseString("{\"threshold\":" + (f - 0.5) + ",\"model\":{\"type\":\"minecraft:model\","
+                    + "\"model\":\"tactical:item/" + name + "\",\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]}}"));
+        }
+        JsonObject range = new JsonObject();
+        range.addProperty("type", "minecraft:range_dispatch");
+        range.addProperty("property", "minecraft:custom_model_data");
+        range.addProperty("index", 0);
+        range.add("entries", frames);
+        range.add("fallback", com.google.gson.JsonParser.parseString("{\"type\":\"minecraft:model\",\"model\":\"tactical:item/" + tex + "\","
+                + "\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]}"));
+        JsonObject def = new JsonObject();
+        def.add("model", range);
+        files.put("assets/tactical/items/" + id + ".json", json(def));
+    }
+
     private static void flatIcon(Map<String, byte[]> files, String id, byte[] texture) {
         flatIcon(files, id, texture, 0);
     }
