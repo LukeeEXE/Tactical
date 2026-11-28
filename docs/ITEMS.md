@@ -66,9 +66,8 @@ Thrown and timed like a timed potion, no priming. The burst leaves a smoke spher
 (item displays facing the viewer, spreading out from the burst and shrinking away at the end), so the inside stays
 clear. Entering it gives the effects once per player (not again on re-entry), by the usual rules (opponents and the
 thrower for negative, teammates and the thrower for positive). Name tags (and health bars) only show between players on
-the same side of the smoke. Players inside get invisible barrier blocks along the shell (sent only to them, never
-placed; the ones within ~2 blocks of them are left out so they can walk out), which keeps the third-person camera
-inside the smoke. Sounds: `tactical:throwable.smoke_start` / `smoke_loop` (every 4 s) / `smoke_end` (mono). Item model
+the same side of the smoke. Players inside also see an outer shell of bigger puffs (radius + 4.5 blocks, shown only to
+them): the third-person camera never gets further than ~4 blocks from their head, so it only sees smoke. Sounds: `tactical:throwable.smoke_start` / `smoke_loop` (every 4 s) / `smoke_end` (mono). Item model
 `tactical:timed_smoke`. Examples: `items/smoke_potions.yml`.
 
 ## Effects

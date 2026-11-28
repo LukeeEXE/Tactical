@@ -522,14 +522,15 @@ public final class ThrowableService implements Listener {
             SMOKE_END = "tactical:throwable.smoke_end";
     private static final long SMOKE_LOOP_TICKS = 80, SMOKE_GROW_TICKS = 12, SMOKE_FADE_TICKS = 16;
     private static final float PUFF_SCALE = 1.7f;
-    /** Fake barrier blocks of the shell are left out this close to a player inside, so they can walk out freely. */
-    private static final double SHELL_GAP = 1.9;
+    /** Outer shell for players inside: beyond the furthest third-person camera distance (4 blocks). */
+    private static final double OUTER_EXTRA = 4.5;
+    private static final float OUTER_PUFF_SCALE = 4.2f;
 
     /**
      * A smoke sphere: puffs (the big dust sprite as flat item displays, facing the viewer, in the item's colour) only
      * on its surface, so the inside stays clear. Entering it gives the effects ONCE per player (not again on
-     * re-entry). Players inside get invisible barrier blocks along the shell (sent to them only, never placed), so the
-     * third-person camera stays inside the smoke; the ones right around them are left out so they can walk out.
+     * re-entry). Players inside also see an outer shell of bigger puffs (radius + 4.5 blocks, only shown to them):
+     * their third-person camera never gets further than ~4 blocks from their head, so it always looks at smoke.
      * Name tags are hidden between players on different sides of the smoke (see {@link #sameSmoke}).
      */
     private static final class Smoke {
@@ -539,9 +540,10 @@ public final class ThrowableService implements Listener {
         final double radius;
         final long start, end;
         final List<org.bukkit.entity.ItemDisplay> puffs = new ArrayList<>();
-        final List<org.bukkit.block.Block> shell = new ArrayList<>();
+        /** Only shown to players inside the smoke. */
+        final List<org.bukkit.entity.ItemDisplay> outer = new ArrayList<>();
+        final java.util.Set<UUID> outerShown = new java.util.HashSet<>();
         final java.util.Set<UUID> applied = new java.util.HashSet<>();
-        final Map<UUID, java.util.Set<org.bukkit.block.Block>> sent = new HashMap<>();
         boolean plinged;
 
         Smoke(ItemDefinition def, UUID thrower, Location centre, double radius, long start, long end) {
@@ -620,16 +622,24 @@ public final class ThrowableService implements Listener {
                         new org.joml.AxisAngle4f(), new org.joml.Vector3f(PUFF_SCALE), new org.joml.AxisAngle4f()));
             }
         }, 2L);
-        // the shell of fake barriers: air blocks within about a block of the sphere's surface, above the floor
-        int ri = (int) Math.ceil(r + 1);
-        for (int x = -ri; x <= ri; x++) {
-            for (int y = 0; y <= ri; y++) {
-                for (int z = -ri; z <= ri; z++) {
-                    org.bukkit.block.Block b = w.getBlockAt(centre.getBlockX() + x, centre.getBlockY() + y, centre.getBlockZ() + z);
-                    double dist = b.getLocation().add(0.5, 0.5, 0.5).distance(centre);
-                    if (dist >= r - 0.6 && dist <= r + 0.6 && b.getType().isAir()) sm.shell.add(b);
-                }
-            }
+        // the outer shell, only for players inside (see Smoke)
+        double ro = r + OUTER_EXTRA;
+        int outerTotal = (int) Math.round(4 * Math.PI * ro * ro / (OUTER_PUFF_SCALE * OUTER_PUFF_SCALE * 0.55));
+        for (int i = 0; i < outerTotal; i++) {
+            double y = 1 - 2.0 * (i + 0.5) / outerTotal;
+            if (y * ro < -1.0) continue;
+            double ring = Math.sqrt(1 - y * y), a = golden * i;
+            Location at2 = centre.clone().add(Math.cos(a) * ring * ro, y * ro, Math.sin(a) * ring * ro);
+            sm.outer.add(w.spawn(at2, org.bukkit.entity.ItemDisplay.class, disp -> {
+                disp.setItemStack(puff);
+                disp.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+                disp.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+                disp.setPersistent(false);
+                disp.setVisibleByDefault(false);
+                disp.setViewRange(2f);
+                disp.setTransformation(new Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(),
+                        new org.joml.Vector3f(OUTER_PUFF_SCALE), new org.joml.AxisAngle4f()));
+            }));
         }
         smokes.add(sm);
     }
@@ -653,7 +663,7 @@ public final class ThrowableService implements Listener {
                 boolean in = sm.contains(p.getLocation().add(0, 0.9, 0));
                 if (in) inside.put(p.getUniqueId(), sm);
                 else if (inside.get(p.getUniqueId()) == sm) inside.remove(p.getUniqueId());
-                updateShell(sm, p, in);
+                showOuter(sm, p, in);
                 if (in && m != null) enterSmoke(sm, m, p);
             }
         }
@@ -680,40 +690,24 @@ public final class ThrowableService implements Listener {
         }
     }
 
-    /** Sends / takes back the fake barrier shell for one player (inside: all of it except right around them). */
-    private void updateShell(Smoke sm, Player p, boolean in) {
-        java.util.Set<org.bukkit.block.Block> had = sm.sent.getOrDefault(p.getUniqueId(), java.util.Set.of());
-        java.util.Set<org.bukkit.block.Block> want = new java.util.HashSet<>();
-        if (in && p.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
-            Location body = p.getLocation().add(0, 0.9, 0);
-            for (org.bukkit.block.Block b : sm.shell) {
-                if (b.getLocation().add(0.5, 0.5, 0.5).distanceSquared(body) > SHELL_GAP * SHELL_GAP && b.getType().isAir()) want.add(b);
-            }
+    /** The outer shell is shown to a player while they are inside the smoke. */
+    private void showOuter(Smoke sm, Player p, boolean in) {
+        boolean shown = sm.outerShown.contains(p.getUniqueId());
+        if (in == shown) return;
+        for (org.bukkit.entity.ItemDisplay d : sm.outer) {
+            if (!d.isValid()) continue;
+            if (in) p.showEntity(plugin, d);
+            else p.hideEntity(plugin, d);
         }
-        if (want.equals(had)) return;
-        List<org.bukkit.block.BlockState> changes = new ArrayList<>();
-        for (org.bukkit.block.Block b : had) if (!want.contains(b)) changes.add(b.getState());
-        for (org.bukkit.block.Block b : want) {
-            if (had.contains(b)) continue;
-            org.bukkit.block.BlockState st = b.getState();
-            st.setType(org.bukkit.Material.BARRIER);
-            changes.add(st);
-        }
-        if (!changes.isEmpty()) p.sendBlockChanges(changes);
-        if (want.isEmpty()) sm.sent.remove(p.getUniqueId());
-        else sm.sent.put(p.getUniqueId(), want);
+        if (in) sm.outerShown.add(p.getUniqueId());
+        else sm.outerShown.remove(p.getUniqueId());
     }
 
-    /** Takes the shells back, shrinks the puffs into the centre, plays the end sound. */
+    /** Removes the outer shell, shrinks the puffs into the centre, plays the end sound. */
     private void endSmoke(Smoke sm, boolean animate) {
-        for (Map.Entry<UUID, java.util.Set<org.bukkit.block.Block>> e : sm.sent.entrySet()) {
-            Player p = Bukkit.getPlayer(e.getKey());
-            if (p == null) continue;
-            List<org.bukkit.block.BlockState> back = new ArrayList<>();
-            for (org.bukkit.block.Block b : e.getValue()) back.add(b.getState());
-            p.sendBlockChanges(back);
-        }
-        sm.sent.clear();
+        for (org.bukkit.entity.ItemDisplay d : sm.outer) if (d.isValid()) d.remove();
+        sm.outer.clear();
+        sm.outerShown.clear();
         inside.values().removeIf(x -> x == sm);
         stopSound(sm.centre.getWorld(), SMOKE_LOOP);
         if (!animate) {
@@ -779,7 +773,7 @@ public final class ThrowableService implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         inside.remove(e.getPlayer().getUniqueId());
-        for (Smoke sm : smokes) sm.sent.remove(e.getPlayer().getUniqueId());
+        for (Smoke sm : smokes) sm.outerShown.remove(e.getPlayer().getUniqueId());
         primed.remove(e.getPlayer().getUniqueId());
         primedPiece.remove(e.getPlayer().getUniqueId());
     }
