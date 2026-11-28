@@ -41,7 +41,7 @@ The burst (one of three explosion sounds, a dust cloud in the item's `color`) ap
 one. The thrower hears one "pling" if it hit anyone. While the fuse burns, the item shows fuse frames 1-5 over the
 fuse's length (item model `tactical:timed_throwable`, liquid tinted with `color`). Examples: `items/throwables.yml`.
 
-Sounds: `tactical:throwable.explode` (3 stereo variants; stereo sounds play at full volume within 16 blocks),
+Sounds: `tactical:throwable.explode` (3 mono variants, fading with distance, audible up to 32 blocks),
 `tactical:throwable.travel` (repeated while it flies) and `tactical:throwable.fuse_5s` (lit in hand) /
 `tactical:throwable.fuse_2s` (after landing, or the last 2 s of a primed one), all mono at low volume so they fade with
 distance. Shots play `tactical:shot.use` (mono) on the target.

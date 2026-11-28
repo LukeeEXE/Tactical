@@ -146,19 +146,13 @@ public final class ItemService implements Service, Listener {
     // ------------------------------------------------------------------ base kits
 
     /**
-     * Clears nothing; gives the player's kit base kit (or the config's placeholder loadout for kits without one).
+     * Clears nothing; gives the player's kit base kit (nothing before a kit is picked).
      * Custom items come from items/*.yml; vanilla items are prepared (unbreakable, lore). Armor slots are worn.
      */
     public void equipBaseKit(Player p, String kitId) {
         dev.tactical.paper.config.KitDefinition kit = kitId == null ? null : config.kits().get(kitId);
         org.bukkit.inventory.PlayerInventory inv = p.getInventory();
-        if (kit == null || kit.baseKit().isEmpty()) {
-            for (String spec : config.general().placeholderLoadout()) {
-                ItemStack item = dev.tactical.paper.arena.MatchArena.parseItem(spec);
-                if (item != null) inv.addItem(dev.tactical.paper.shop.MatchShop.prepare(item));
-            }
-            return;
-        }
+        if (kit == null || kit.baseKit().isEmpty()) return; // no kit yet (kit selection) or a kit without items
         for (dev.tactical.paper.config.KitDefinition.KitItem ki : kit.baseKit()) {
             ItemStack item = stack(ki);
             if (item == null) continue;
@@ -182,13 +176,7 @@ public final class ItemService implements Service, Listener {
     public int baseCount(String kitId, String key) {
         dev.tactical.paper.config.KitDefinition kit = kitId == null ? null : config.kits().get(kitId);
         int n = 0;
-        if (kit == null || kit.baseKit().isEmpty()) {
-            for (String spec : config.general().placeholderLoadout()) {
-                ItemStack i = dev.tactical.paper.arena.MatchArena.parseItem(spec);
-                if (i != null && i.getType().getKey().asString().equals(key)) n += i.getAmount();
-            }
-            return n;
-        }
+        if (kit == null) return 0;
         for (var ki : kit.baseKit()) {
             String k = ki.item() != null ? "tactical:" + ki.item() : ki.material();
             if (k.equals(key)) n += ki.amount();

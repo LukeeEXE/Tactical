@@ -300,8 +300,8 @@ public final class ThrowableService implements Listener {
     private void explode(Location at, ItemDefinition d, UUID thrower) {
         World w = at.getWorld();
         double r = d.throwable().radius();
-        // Stereo: heard at full volume by everyone within 16 blocks (volume 1); the client picks one of three variants.
-        w.playSound(at, EXPLODE, SoundCategory.PLAYERS, 1f, 1f);
+        // Mono: fades with distance (audible up to 32 blocks at volume 2); the client picks one of three variants.
+        w.playSound(at, EXPLODE, SoundCategory.PLAYERS, 2f, 1f);
         Color c = Color.fromRGB(d.color().value());
         Particle.DustOptions big = new Particle.DustOptions(c, 2.0f);
         Particle.DustOptions small = new Particle.DustOptions(c, 1.2f);

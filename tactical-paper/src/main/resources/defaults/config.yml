@@ -26,12 +26,6 @@ matches:
   rejoin-window-seconds: 180
   # Countdown before a paused match resumes (seconds, 0 = immediate).
   resume-countdown-seconds: 3
-  # TEMPORARY until kits arrive (Phase 3): items every player receives at round start.
-  # Format: <item id>[:<amount>]
-  placeholder-loadout:
-    - iron_sword
-    - bow
-    - arrow:16
   # Invisible box around each buyer during the buy phase: any right-click inside it opens the shop.
   # Bigger = more forgiving while sprinting/jumping. Height must keep the eyes inside (>= 2.2).
   shop-hitbox:

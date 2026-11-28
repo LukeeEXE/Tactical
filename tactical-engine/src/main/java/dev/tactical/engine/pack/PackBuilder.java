@@ -421,7 +421,7 @@ public final class PackBuilder {
             entry.add("sounds", list);
             sounds.add("effect." + n, entry);
         }
-        // Timed throwable potion: 3 stereo explosion variants (the client picks one at random each time).
+        // Throwable potions: 3 mono explosion variants (the client picks one at random each time).
         com.google.gson.JsonArray explode = new com.google.gson.JsonArray();
         for (int i = 1; i <= 3; i++) {
             files.put("assets/tactical/sounds/throwable/explode" + i + ".ogg", bundled("pack/sounds/throwable/explode" + i + ".ogg"));
