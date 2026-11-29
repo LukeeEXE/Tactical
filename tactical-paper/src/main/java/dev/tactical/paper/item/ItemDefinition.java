@@ -71,7 +71,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 6;
+    public static final int SCHEMA_VERSION = 7;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -90,6 +90,36 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 6;
+        }
+
+        /**
+         * items/*.yml 6 -> 7: the Speed / Jump Boost potions are real drinkable potions (type potion, vanilla bottle);
+         * the Stone Great Sword deals 4.5 and blocks 33% of melee damage.
+         */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> items)) return;
+            for (String id : List.of("speed_potion", "jump_boost_potion")) {
+                if (items.get(id) instanceof java.util.Map<?, ?> m && "shot".equals(String.valueOf(m.get("type")))) {
+                    java.util.Map<String, Object> it = (java.util.Map<String, Object>) m;
+                    it.put("type", "potion");
+                    it.remove("trail");
+                    it.remove("model");
+                }
+            }
+            if (items.get("stone_great_sword") instanceof java.util.Map<?, ?> gs) {
+                java.util.Map<String, Object> it = (java.util.Map<String, Object>) gs;
+                it.put("attack-damage", 4.5);
+                if (it.get("block") instanceof java.util.Map<?, ?> b) ((java.util.Map<String, Object>) b).put("melee", 0.33);
+                it.put("description", List.of("Right-click to block: <white>33%</white> less melee and",
+                        "<white>33%</white> less arrow damage, <white>75%</white> less knockback."));
+            }
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 5;
@@ -197,7 +227,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_SHOT_MODEL = "tactical:shot";
 
     public static final List<String> TYPES = List.of("shot", "timed_potion", "throwable_potion", "timed_lingering_potion",
-            "timed_smoke_potion", "weapon");
+            "timed_smoke_potion", "weapon", "potion");
 
     public ItemCategory category() {
         return weapon != null ? ItemCategory.WEAPON : ItemCategory.UTILITY;
@@ -292,7 +322,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     /** {@code model}: an item model id, or "none" for the material's own look; default tactical:shot for potions. */
     private static String model(ConfigNode n, Material material, String type) {
         boolean potion = material == Material.POTION || material == Material.SPLASH_POTION || material == Material.LINGERING_POTION;
-        String def = !potion ? "none" : type.equals("timed_potion") ? DEFAULT_THROWABLE_MODEL
+        String def = !potion || type.equals("potion") ? "none" : type.equals("timed_potion") ? DEFAULT_THROWABLE_MODEL
                 : type.equals("timed_lingering_potion") ? DEFAULT_LINGERING_MODEL
                 : type.equals("timed_smoke_potion") ? DEFAULT_SMOKE_MODEL
                 : type.equals("throwable_potion") ? DEFAULT_IMPACT_MODEL : DEFAULT_SHOT_MODEL;

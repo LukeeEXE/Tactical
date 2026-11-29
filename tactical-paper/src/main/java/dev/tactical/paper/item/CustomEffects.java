@@ -52,7 +52,7 @@ public final class CustomEffects implements Listener {
     private final NamespacedKey attackSpeedKey;
 
     /** Flash colour: cream rather than pure white, so white HUD details stay readable. */
-    static final int FLASH_R = 0xF4, FLASH_G = 0xEA, FLASH_B = 0xCF;
+    static final int FLASH_R = 0xFF, FLASH_G = 0xF8, FLASH_B = 0xE6; // bright cream
 
     /** Fade-out at the end of a flash. */
     static final int FADE_TICKS = 20;

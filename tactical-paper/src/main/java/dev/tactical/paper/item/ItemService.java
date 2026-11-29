@@ -230,7 +230,7 @@ public final class ItemService implements Service, Listener {
             meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, d.id());
             meta.displayName(MM.deserialize(d.name()).decoration(TextDecoration.ITALIC, false));
         });
-        item.unsetData(DataComponentTypes.CONSUMABLE); // a potion-looking shot must not be drunk
+        if (!d.type().equals("potion")) item.unsetData(DataComponentTypes.CONSUMABLE); // a potion-looking shot must not be drunk
         item.setData(DataComponentTypes.MAX_STACK_SIZE, 16);
         item.setData(DataComponentTypes.USE_COOLDOWN, UseCooldown.useCooldown(Math.max(0.05f, d.cooldownTicks() / 20f))
                 .cooldownGroup(SHOT_COOLDOWN_GROUP).build());
@@ -243,6 +243,7 @@ public final class ItemService implements Service, Listener {
         item.lore(ItemLore.lines(d.category(), description(d), d.throwable() != null
                 ? (!d.throwable().primable() ? List.of(ItemLore.Usage.RIGHT_CLICK_THROW)
                         : List.of(ItemLore.Usage.RIGHT_CLICK_THROW, ItemLore.Usage.LEFT_CLICK_PRIME))
+                : d.type().equals("potion") ? List.of(ItemLore.Usage.RIGHT_CLICK_DRINK)
                 : List.of(ItemLore.Usage.RIGHT_CLICK_USE, ItemLore.Usage.LEFT_CLICK_APPLY)));
         ItemLore.hideVanillaLines(item);
         dev.tactical.paper.arena.Placeables.decorate(item); // adventure mode: may break player blocks
@@ -263,6 +264,20 @@ public final class ItemService implements Service, Listener {
     static String seconds(int ticks) {
         double s = ticks / 20.0;
         return (s == Math.floor(s) ? String.valueOf((long) s) : String.format(Locale.ROOT, "%.1f", s)) + "s";
+    }
+
+    // ------------------------------------------------------------------ drinkable potions
+
+    /** A {@code type: potion} item was drunk: its effects (with sound and colour), and no empty bottle left over. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDrink(org.bukkit.event.player.PlayerItemConsumeEvent e) {
+        ItemDefinition d = definitionOf(e.getItem()).orElse(null);
+        if (d == null || !d.type().equals("potion")) return;
+        Player p = e.getPlayer();
+        CustomEffects.withItemColor(Color.fromRGB(d.color().value()), () -> {
+            for (ItemEffect effect : d.effects()) effect.apply(p, p);
+        });
+        e.setReplacement(ItemStack.empty());
     }
 
     // ------------------------------------------------------------------ shots

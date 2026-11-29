@@ -124,5 +124,17 @@ with its own `model` and stats: `attack-damage` / `attack-speed` (tooltip totals
 per arrow, 1 = half a heart), `offhand: false` (F, clicks and drags into the offhand are refused) and `block`
 (right-click raises it like a 1.8 sword; while blocking: `melee` / `projectiles` less damage, `knockback` less
 knockback). Bundled: Longbow (+0.5 hearts per arrow, main hand only), Compound Crossbow (main hand only, no extra damage;
-items schema 6 removes its old bonus), Stone Great Sword (6
-damage, 1.2 attack speed, blocks 50% melee / 33% arrows / 75% knockback).
+items schema 6 removes its old bonus), Stone Great Sword (4.5
+damage, between the wooden and the stone sword; 1.2 attack speed; blocks 33% melee / 33% arrows / 75% knockback).
+
+## Drinkable potions (`type: potion`)
+A real potion in the vanilla bottle (liquid in the effect colour): right-click to drink; its effects are applied when
+drunk and no empty bottle is left. Bundled: Potion of Speed, Potion of Jump Boost (30 s).
+
+## Flash
+A flash effect in a burst (throwable / timed potion) blinds whoever LOOKS at the burst: within max(16, 3 x radius)
+blocks, the burst within 60 degrees of their view and no block in between (other effects of the same item still use
+the radius). The flash screen is a bright cream (#fff8e6).
+
+Lingering clouds vary their particle colour a little (like vanilla dust); their particles use unmarked copies of the
+dust textures, so the particle shader does not even them out.

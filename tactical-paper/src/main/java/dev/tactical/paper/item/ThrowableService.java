@@ -360,6 +360,21 @@ public final class ThrowableService implements Listener {
 
     // ------------------------------------------------------------------ burst
 
+    /** Half the angle of view that counts as "looking at" a flash burst (degrees). */
+    private static final double FLASH_VIEW_ANGLE = 60;
+
+    /** Within {@code range}, the burst within the view cone and no block between the eyes and the burst. */
+    private static boolean looksAt(Player p, Location at, double range) {
+        Location eye = p.getEyeLocation();
+        Vector to = at.toVector().subtract(eye.toVector());
+        double dist = to.length();
+        if (dist > range) return false;
+        if (dist < 0.5) return true;
+        if (Math.toDegrees(eye.getDirection().angle(to)) > FLASH_VIEW_ANGLE) return false;
+        return at.getWorld().rayTraceBlocks(eye, to.clone().normalize(), dist - 0.3,
+                org.bukkit.FluidCollisionMode.NEVER, true) == null;
+    }
+
     private void explode(Location at, ItemDefinition d, UUID thrower) {
         if (d.throwable().cloud() != null) {
             if (d.throwable().cloud().smoke()) startSmoke(at, d, thrower);
@@ -400,10 +415,15 @@ public final class ThrowableService implements Listener {
             // positive: teammates and the thrower; negative: opponents and the thrower (never teammates)
             if (!self && positive != teammate) continue;
             Location body = t.getLocation().add(0, 0.9, 0);
-            if (body.distance(at) > r + 0.3) continue; // everyone in the radius, walls or not
+            boolean inRadius = body.distance(at) <= r + 0.3; // everyone in the radius, walls or not
+            // a flash blinds whoever LOOKS at the burst (in range, facing it, nothing in between)
+            boolean sees = d.effects().stream().anyMatch(x -> x instanceof FlashItemEffect) && looksAt(t, at, Math.max(16, r * 3));
+            if (!inRadius && !sees) continue;
             Player by2 = source != null ? source : t;
             CustomEffects.withItemColor(c, () -> {
-                for (ItemEffect e : d.effects()) e.apply(t, by2);
+                for (ItemEffect e : d.effects()) {
+                    if (e instanceof FlashItemEffect ? sees : inRadius) e.apply(t, by2);
+                }
             });
             hit++;
         }
@@ -504,7 +524,18 @@ public final class ThrowableService implements Listener {
             if (age > 0 && age % CLOUD_LOOP_TICKS == 0 && c.end - now > 20) {
                 c.look.getWorld().playSound(c.look, CLOUD_LOOP, SoundCategory.PLAYERS, 1f, 1f);
             }
+            if (age % 2 == 0) c.look.setColor(vary(Color.fromRGB(c.def.color().value()))); // colour variation
         }
+    }
+
+    /** Like vanilla dust: a bit darker (up to 25%) and each channel shifted a little, per spawn. */
+    private static Color vary(Color c) {
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        double f = 0.75 + r.nextDouble() * 0.25;
+        int red = (int) Math.min(255, c.getRed() * f * (0.9 + r.nextDouble() * 0.1));
+        int green = (int) Math.min(255, c.getGreen() * f * (0.9 + r.nextDouble() * 0.1));
+        int blue = (int) Math.min(255, c.getBlue() * f * (0.9 + r.nextDouble() * 0.1));
+        return Color.fromRGB(red, green, blue);
     }
 
     /** The vanilla cloud found who stands in it: vanilla gives nothing, allowed players get the item's effects. */

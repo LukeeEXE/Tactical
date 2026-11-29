@@ -99,6 +99,23 @@ public final class MatchShop {
         return entryId == null ? null : shopOf.apply(player).entries().get(entryId);
     }
 
+    /** The player's online teammates in this match (the player included). */
+    public List<Player> teammates(Player p) {
+        dev.tactical.engine.team.TeamId team = team(p.getUniqueId());
+        List<Player> out = new ArrayList<>();
+        for (dev.tactical.paper.match.MatchMember m : match.members()) {
+            if (m.team() != team || m.virtual()) continue;
+            Player t = org.bukkit.Bukkit.getPlayer(m.uuid());
+            if (t != null && t.isOnline()) out.add(t);
+        }
+        return out;
+    }
+
+    public net.kyori.adventure.text.format.TextColor teamColor(Player p) {
+        dev.tactical.engine.team.TeamId team = team(p.getUniqueId());
+        return team == null ? net.kyori.adventure.text.format.NamedTextColor.WHITE : dev.tactical.paper.hud.TeamStyle.color(team);
+    }
+
     /** Number of purchases of this entry the player still holds (for the max-carry limit). */
     public int carried(UUID player, String entryId) {
         int n = 0;

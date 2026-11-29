@@ -75,7 +75,11 @@ Every kit's base kit is a wooden sword and pickaxe plus the items below; its UTI
 (melee, ranged, absorption and arrows are shared: melee is Stone Sword $300 -> Stone Great Sword $600 -> Wooden Axe
 $750 plus Sharpness I $800 / Knockback II $600; ranged is Bow $500, Crossbow $700, Punch II $600, Longbow $650,
 Compound Crossbow $600; Arrows x6 $100. Weapons: `items/weapons.yml`). The Marksman's shop has
-`bow-and-crossbow: true`: one bow (or Longbow) AND one crossbow (or Compound Crossbow). Items are in `items/kit_items.yml` (plus the
+`bow-and-crossbow: true`: one bow (or Longbow) AND one crossbow (or Compound Crossbow).
+
+Buy requests: in the melee and ranged rows, right-click REQUESTS the item: your teammates get "<name> requests
+<item> ($price)" in chat, hovering the item name shows its tooltip (2 s cooldown). Shift-right-click sells back there;
+in the other rows right-click still sells back. Items are in `items/kit_items.yml` (plus the
 older shots in `shots.yml` / `healing.yml` / `utility.yml`); every item uses its effect's vanilla colour.
 
 | Kit | Category | Base kit | Utility shop (max buys) |

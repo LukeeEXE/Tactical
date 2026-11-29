@@ -809,9 +809,15 @@ public final class PackBuilder {
                 + "\"tactical:dust_big\",\"tactical:dust_big\",\"tactical:dust_small\",\"tactical:dust_small\","
                 + "\"tactical:dust_small\",\"tactical:dust_small\"]}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
         files.put("assets/minecraft/particles/dust.json", dustLook);
-        // Potion swirls (active effects) and splash-potion effect particles use the same square dust look (still tinted).
-        files.put("assets/minecraft/particles/entity_effect.json", dustLook);
-        files.put("assets/minecraft/particles/effect.json", dustLook);
+        // Potion swirls (active effects), lingering clouds and splash-potion effect particles use the same square dust
+        // look (still tinted), from UNMARKED copies: the particle shader leaves their colour (and its variation) alone.
+        files.put("assets/tactical/textures/particle/dust_big_plain.png", bundled("pack/particle/dust_big.png"));
+        files.put("assets/tactical/textures/particle/dust_small_plain.png", bundled("pack/particle/dust_small.png"));
+        byte[] plainLook = ("{\"textures\":[\"tactical:dust_big_plain\",\"tactical:dust_big_plain\","
+                + "\"tactical:dust_big_plain\",\"tactical:dust_big_plain\",\"tactical:dust_small_plain\",\"tactical:dust_small_plain\","
+                + "\"tactical:dust_small_plain\",\"tactical:dust_small_plain\"]}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        files.put("assets/minecraft/particles/entity_effect.json", plainLook);
+        files.put("assets/minecraft/particles/effect.json", plainLook);
         if (!smoothGlow) return;
         // "Smoother Glowing" v1.5.1 (the 26.3 variant, supplied by the server owner): smoother entity glow outlines.
         files.put("assets/minecraft/post_effect/entity_outline.json", bundled("pack/glow/entity_outline.json"));
