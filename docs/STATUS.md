@@ -133,7 +133,7 @@ See `docs/PLAYTEST-PHASE2.md` for the client checklist.
 | Kit editor and shop price editor menus (`/game kits`) | 🟡 | Enabled, category, base kit from your hotbar; price / max buys / enabled per shop entry; Save writes `kits/<id>.yml` (comments kept) and reloads. **Needs a client test** |
 | Construction zones | ➖ | Scrapped: construction blocks, cobwebs and TNT can be placed anywhere |
 | Bomb sites as drawn outlines (any shape, no height limit) with glowing edge displays | 🟡 | **Needs a client test** (see MAPS.md) |
-| Match tab list | Header scoreboard: two team columns (yours left): team score, side and money, then per player head (skull when dead), name (grey when dead), kills, deaths, assists, money (opponents' money hidden); footer `<mode>  Round <n>  <score>`; vanilla rows unlisted for match players and restored after | 🟡 **Needs a client test** (alignment) |
+| Match tab list | Header scoreboard: two team columns (yours left): team score, side and money, then per player head (skull when dead), name (grey when dead), kills, deaths, assists, money (both teams); footer `<mode>  Round <n>  [W] [L] ...` (your team's round breakdown); vanilla rows unlisted for match players and restored after | 🟡 **Needs a client test** (alignment) |
 
 ### Playtest feedback round 1 (fixed)
 | # | Report | Fix |

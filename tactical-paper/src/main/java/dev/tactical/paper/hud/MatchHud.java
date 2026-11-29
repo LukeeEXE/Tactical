@@ -486,7 +486,7 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
      * {@code [shield] [W] [L] [W] | [W] ... | [W]}: one box per round from this team's point of view, with a divider
      * after the first half and before the sudden-death round.
      */
-    private static Component roundHistory(GameMatch match, TeamId team) {
+    static Component roundHistory(GameMatch match, TeamId team) {
         List<TeamId> winners = match.flow().roundWinners();
         int half = match.rules().halftimeAfterRound();
         int regular = 2 * match.rules().suddenDeathAt();

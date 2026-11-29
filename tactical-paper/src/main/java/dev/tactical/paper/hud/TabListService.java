@@ -35,8 +35,8 @@ import java.util.function.ToIntFunction;
 /**
  * The tab list of match players: a scoreboard in the tab list header, two team columns side by side (the viewer's team
  * on the left): the team header (score, name, stat legend, team money), then one row per player (head, or a skull when
- * dead; name, greyed when dead; kills, deaths, assists, money). Opponents' money is hidden. The footer reads
- * {@code <mode>  Round <n>  <score>}. The usual player rows are hidden (unlisted) for match players and come back
+ * dead; name, greyed when dead; kills, deaths, assists, money), both teams' money included. The footer reads
+ * {@code <mode>  Round <n>  [W] [L] ...} (the round breakdown of the viewer's team). The usual player rows are hidden (unlisted) for match players and come back
  * when they leave the match. Rows are pixel-aligned with negative-space advances, every line padded to one width
  * (the client centres each header line).
  */
@@ -163,7 +163,7 @@ public final class TabListService implements Service {
         TeamId right = left.other();
         Map<UUID, MatchStats> st = stats.stats(m.id());
         List<Row> a = column(m, left, st, true);
-        List<Row> b = column(m, right, st, me == null); // spectators of no team see both teams' money
+        List<Row> b = column(m, right, st, true); // both teams' money is public
         Component nl = Component.newline();
         TextComponent.Builder header = Component.text();
         header.append(Component.text(" ")).append(nl);
@@ -227,19 +227,23 @@ public final class TabListService implements Service {
         return rows;
     }
 
-    /** {@code <mode>  Round 7  3 - 5} (the viewer's team first). */
+    /**
+     * {@code <mode>   Round 7   [shield] [W] [L] [W] | [W]}: the round breakdown from the viewer's team's point of view,
+     * as in the end-of-match results.
+     */
     private Component footer(GameMatch m, TeamId first) {
         MatchFlow f = m.flow();
         Component mode = MiniMessage.miniMessage().deserialize(m.rules().displayName());
         if (mode.color() == null) mode = mode.color(NamedTextColor.YELLOW);
         String round = f.isSuddenDeathRound() ? "Sudden Death" : "Round " + Math.max(1, f.round());
+        Component score = f.roundWinners().isEmpty()
+                ? Component.text("no rounds played yet", NamedTextColor.GRAY)
+                : MatchHud.roundHistory(m, first);
         return Component.text()
                 .append(Component.newline())
                 .append(mode)
                 .append(Component.text("   " + round + "   ", NamedTextColor.WHITE))
-                .append(Component.text(String.valueOf(f.scoreOf(first)), TeamStyle.color(first)).decorate(TextDecoration.BOLD))
-                .append(Component.text(" - ", NamedTextColor.GRAY))
-                .append(Component.text(String.valueOf(f.scoreOf(first.other())), TeamStyle.color(first.other())).decorate(TextDecoration.BOLD))
+                .append(score)
                 .append(Component.newline())
                 .build();
     }
