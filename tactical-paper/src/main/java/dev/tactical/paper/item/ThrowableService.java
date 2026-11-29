@@ -575,6 +575,8 @@ public final class ThrowableService implements Listener {
     private final Map<UUID, Smoke> inside = new HashMap<>();
     /** Players this service made invisible (and whose equipment it hides from others). */
     private final java.util.Set<UUID> veiled = new java.util.HashSet<>();
+    /** Viewer inside a smoke -> players outside it that are hidden from that viewer. */
+    private final Map<UUID, java.util.Set<UUID>> blinded = new HashMap<>();
 
     /**
      * Whether two players are on the same side of every smoke: both outside all smoke, or inside the same one.
@@ -662,7 +664,58 @@ public final class ThrowableService implements Listener {
      * Players inside a smoke: invisible (no particles, no icon) and their armour / held items sent as empty to every
      * non-spectator (re-sent now and then, as the server sends real equipment on changes). Leaving: all back.
      */
+    /**
+     * Players inside a smoke do not see anyone outside it (hidden entities; back as soon as either side changes).
+     * Spectators are never hidden from anyone nor blinded, so spectating someone stays intact.
+     */
+    private void syncBlinds() {
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            Smoke sm = inside.get(viewer.getUniqueId());
+            java.util.Set<UUID> was = blinded.getOrDefault(viewer.getUniqueId(), java.util.Set.of());
+            java.util.Set<UUID> want = new java.util.HashSet<>();
+            if (sm != null && viewer.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
+                for (Player other : viewer.getWorld().getPlayers()) {
+                    if (other != viewer && other.getGameMode() != org.bukkit.GameMode.SPECTATOR
+                            && inside.get(other.getUniqueId()) != sm) {
+                        want.add(other.getUniqueId());
+                    }
+                }
+            }
+            if (want.equals(was)) continue;
+            for (UUID id : was) {
+                Player o = Bukkit.getPlayer(id);
+                if (o != null && !want.contains(id)) viewer.showEntity(plugin, o);
+            }
+            for (UUID id : want) {
+                Player o = Bukkit.getPlayer(id);
+                if (o != null && !was.contains(id)) viewer.hideEntity(plugin, o);
+            }
+            if (want.isEmpty()) blinded.remove(viewer.getUniqueId());
+            else blinded.put(viewer.getUniqueId(), want);
+        }
+    }
+
+    /** Becoming a spectator (e.g. dying in the smoke): everything shown again before the camera picks a target. */
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onGameMode(org.bukkit.event.player.PlayerGameModeChangeEvent e) {
+        if (e.getNewGameMode() != org.bukkit.GameMode.SPECTATOR) return;
+        UUID me = e.getPlayer().getUniqueId();
+        java.util.Set<UUID> was = blinded.remove(me);
+        if (was != null) {
+            for (UUID id : was) {
+                Player o = Bukkit.getPlayer(id);
+                if (o != null) e.getPlayer().showEntity(plugin, o);
+            }
+        }
+        for (Map.Entry<UUID, java.util.Set<UUID>> b : blinded.entrySet()) {
+            if (!b.getValue().remove(me)) continue;
+            Player v = Bukkit.getPlayer(b.getKey());
+            if (v != null) v.showEntity(plugin, e.getPlayer());
+        }
+    }
+
     private void syncVeils() {
+        syncBlinds();
         java.util.Map<org.bukkit.inventory.EquipmentSlot, ItemStack> none = new java.util.EnumMap<>(org.bukkit.inventory.EquipmentSlot.class);
         for (org.bukkit.inventory.EquipmentSlot slot : new org.bukkit.inventory.EquipmentSlot[]{
                 org.bukkit.inventory.EquipmentSlot.HEAD, org.bukkit.inventory.EquipmentSlot.CHEST,
@@ -771,5 +824,7 @@ public final class ThrowableService implements Listener {
         }
         primed.remove(e.getPlayer().getUniqueId());
         primedPiece.remove(e.getPlayer().getUniqueId());
+        blinded.remove(e.getPlayer().getUniqueId());
+        for (java.util.Set<UUID> b : blinded.values()) b.remove(e.getPlayer().getUniqueId());
     }
 }
