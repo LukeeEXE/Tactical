@@ -73,7 +73,7 @@ positive one); the effect sound only plays on a player's first application. Soun
 ## Timed smoke potions (`type: timed_smoke_potion`)
 Thrown and timed like a timed potion, no priming. The burst leaves a smoke (`cloud-radius`, default 3, for
 `cloud-ticks`, default 300 = 15 s): a hollow shell of big dust particles in the item's `color` (you can see inside
-it from inside, not out), sent with the
+it from inside, not out; players inside also get a second, slightly smaller layer so it has no holes from inside), sent with the
 "force" flag so they show even with particles set to minimal (kept to a few hundred at a time for slow PCs).
 Entering the smoke (a sphere of `cloud-radius`) gives the effects once per player (not again on re-entry), by the usual
 rules. Players inside are invisible (armour and held items included) to everyone outside that smoke, but can still be hit;

@@ -570,6 +570,7 @@ public final class ThrowableService implements Listener {
         final long start, end;
         final java.util.Set<UUID> applied = new java.util.HashSet<>();
         long spawned; // dust spawned so far: walks the shell evenly
+        long spawnedInner; // same for the inner layer only players inside receive
 
         Smoke(ItemDefinition def, UUID thrower, Location centre, double radius, long start, long end) {
             this.def = def;
@@ -647,7 +648,29 @@ public final class ThrowableService implements Listener {
             w.spawnParticle(Particle.DUST, sm.centre.getX() + Math.cos(phi) * ring * rr, sm.centre.getY() + y * rr,
                     sm.centre.getZ() + Math.sin(phi) * ring * rr, 1, 0, 0, 0, 0, dust, true); // force: shown with particles minimal
         }
+        // from inside the shell looks thinner: a second, slightly smaller layer only for the players inside this smoke
+        List<Player> insiders = new ArrayList<>();
+        for (Map.Entry<UUID, Smoke> en : inside.entrySet()) {
+            if (en.getValue() != sm) continue;
+            Player p = Bukkit.getPlayer(en.getKey());
+            if (p != null) insiders.add(p);
+        }
+        if (insiders.isEmpty()) return;
+        for (int i = 0; i < n; i++) {
+            double f = (sm.spawnedInner++ * GOLDEN + 0.5) % 1.0;
+            int k = (int) (f * points);
+            double y = 1 - (k + 0.5) / points * 1.08;
+            double ring = Math.sqrt(Math.max(0, 1 - y * y));
+            double phi = k * GOLDEN_ANGLE + GOLDEN_ANGLE / 2; // between the outer layer's points
+            double rr = r * (SMOKE_INNER + rnd.nextDouble(-0.03, 0.03));
+            double x = sm.centre.getX() + Math.cos(phi) * ring * rr, yy = sm.centre.getY() + y * rr,
+                    z = sm.centre.getZ() + Math.sin(phi) * ring * rr;
+            for (Player p : insiders) p.spawnParticle(Particle.DUST, x, yy, z, 1, 0, 0, 0, 0, dust, true);
+        }
     }
+
+    /** The inner layer's radius, as a part of the smoke's radius. */
+    private static final double SMOKE_INNER = 0.85;
 
     private void tickSmokes() {
         Iterator<Smoke> it = smokes.iterator();
