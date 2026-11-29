@@ -171,6 +171,7 @@ final class KitSelectMenu extends Menu {
                         TextColor.color(cat.color())));
                 lore.add(Component.empty());
                 if (!def.description().isEmpty()) lore.add(Component.text(def.description(), NamedTextColor.GRAY));
+                lore.addAll(utilityLore(def));
                 String state;
                 boolean glow = false;
                 KitSelectionResult can = sel.canLock(me, kitId);
@@ -343,5 +344,74 @@ final class KitSelectMenu extends Menu {
             case SECOND_HALF -> "HALFTIME KIT";
             case SUDDEN_DEATH -> "SUDDEN DEATH KIT";
         };
+    }
+
+    /**
+     * "Starting utility" (the base kit's items, weapons and tools left out) and "Buyable utility" (the kit shop's
+     * utility row, with how many times each can be bought): one line per item with its small icon and amount.
+     */
+    private List<Component> utilityLore(KitDefinition def) {
+        List<Component> out = new ArrayList<>();
+        List<Component> start = new ArrayList<>();
+        for (KitDefinition.KitItem ki : def.baseKit()) {
+            Component line = itemLine(ki.item(), ki.material(), ki.amount(), null, 0);
+            if (line != null) start.add(line);
+        }
+        List<Component> buy = new ArrayList<>();
+        for (dev.tactical.paper.shop.ShopEntry e : def.shop().entries(dev.tactical.paper.shop.ShopDefinition.Category.UTILITY)) {
+            if (e.kind() != dev.tactical.paper.shop.ShopEntry.Kind.ITEM || !e.enabled()) continue;
+            Component line = itemLine(e.customItem(), e.material(), e.amount(), e.name(), e.maxCarry());
+            if (line != null) buy.add(line);
+        }
+        if (!start.isEmpty()) {
+            out.add(Component.empty());
+            out.add(Component.text("Starting utility", NamedTextColor.WHITE));
+            out.addAll(start);
+        }
+        if (!buy.isEmpty()) {
+            out.add(Component.empty());
+            out.add(Component.text("Buyable utility", NamedTextColor.WHITE));
+            out.addAll(buy);
+        }
+        return out.stream().map(c -> c.decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)).toList();
+    }
+
+    /** " [icon] Name  x2"; weapons, tools and armour are not utility (null). */
+    private Component itemLine(String customId, String material, int amount, String nameOverride, int maxBuys) {
+        Component icon;
+        String name;
+        if (customId != null) {
+            dev.tactical.paper.item.ItemDefinition d = config.items().get(dev.tactical.paper.item.ItemDefinition.renamedId(customId));
+            if (d == null) d = config.items().get(customId);
+            if (d == null || d.isWeapon()) return null;
+            icon = dev.tactical.paper.item.LoreIcons.icon(d, amount);
+            name = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                    .serialize(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(d.name()));
+        } else {
+            org.bukkit.Material m = material == null ? null : org.bukkit.Material.matchMaterial(material);
+            if (m == null) return null;
+            dev.tactical.paper.item.ItemCategory c = dev.tactical.paper.item.ItemCategory.of(m);
+            String n = m.name();
+            if (c == dev.tactical.paper.item.ItemCategory.WEAPON || c == dev.tactical.paper.item.ItemCategory.ARMOR
+                    || n.endsWith("_PICKAXE") || n.endsWith("_SHOVEL") || n.endsWith("_HOE")) return null;
+            icon = dev.tactical.paper.item.LoreIcons.icon(m, amount);
+            name = m == org.bukkit.Material.INFESTED_STONE ? "Construction Block" : pretty(m);
+        }
+        if (nameOverride != null) name = nameOverride.replaceAll("\\s*x\\d+$", ""); // the amount is on the icon
+        var b = Component.text().append(Component.text(" "));
+        if (icon != null) b.append(icon).append(Component.text(" "));
+        else if (amount > 1) b.append(Component.text(amount + "x ", NamedTextColor.WHITE));
+        b.append(Component.text(name, dev.tactical.paper.item.ItemLore.DESCRIPTION));
+        if (maxBuys > 0) b.append(Component.text("  x" + maxBuys, NamedTextColor.GRAY));
+        return b.build();
+    }
+
+    private static String pretty(org.bukkit.Material m) {
+        StringBuilder sb = new StringBuilder();
+        for (String w : m.name().toLowerCase(java.util.Locale.ROOT).split("_")) {
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
+        }
+        return sb.toString();
     }
 }

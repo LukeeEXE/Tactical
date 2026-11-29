@@ -93,13 +93,19 @@ public final class ItemLore {
 
     /** Full lore: tag, blank, description, blank, usage lines (sections left out when empty). */
     public static List<Component> lines(ItemCategory category, List<Component> description, List<Usage> usages) {
+        return lines(category, description, usages, List.of());
+    }
+
+    /** As above, with extra usage-style lines (e.g. a weapon's damage) after the usage lines. */
+    public static List<Component> lines(ItemCategory category, List<Component> description, List<Usage> usages,
+                                        List<Component> extraUsage) {
         List<Component> out = new ArrayList<>();
         out.add(tag(category));
         if (!description.isEmpty()) {
             out.add(Component.empty());
             out.addAll(description);
         }
-        if (!usages.isEmpty()) {
+        if (!usages.isEmpty() || !extraUsage.isEmpty()) {
             out.add(Component.empty());
             for (Usage u : usages) {
                 out.add(Component.text()
@@ -107,6 +113,7 @@ public final class ItemLore {
                         .append(Component.text(" > ", NamedTextColor.GRAY))
                         .append(Component.text(u.text, USAGE)).build());
             }
+            out.addAll(extraUsage);
         }
         return out.stream().map(c -> c.decoration(TextDecoration.ITALIC, false)).toList();
     }
@@ -115,7 +122,11 @@ public final class ItemLore {
     public static ItemStack decorate(ItemStack item) {
         ItemCategory c = ItemCategory.of(item.getType());
         if (c != ItemCategory.WEAPON && c != ItemCategory.ARMOR) return item; // ammo stays plain so picked-up arrows stack
-        item.lore(lines(c, List.of(), List.of()));
+        List<Component> damage = new ArrayList<>();
+        double melee = LoreIcons.meleeDamage(item.getType()), arrow = LoreIcons.arrowDamage(item.getType());
+        if (melee > 0) damage.add(LoreIcons.damageLine(false, melee));
+        if (arrow > 0) damage.add(LoreIcons.damageLine(true, arrow));
+        item.lore(lines(c, List.of(), List.of(), damage));
         hideVanillaLines(item);
         return item;
     }

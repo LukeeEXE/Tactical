@@ -94,9 +94,10 @@ public final class Icons {
     }
 
     public ItemStack kit(KitDefinition kit, String state, Component name, List<Component> lore, boolean glow) {
-        Material m = material(kit.iconMaterial(), Material.IRON_SWORD);
         String model = kit.iconModel();
         boolean logo = model != null && !model.isBlank();
+        // with a logo the material only shows in the tooltip (weapons add attack damage, food its nutrition): paper
+        Material m = logo ? Material.PAPER : material(kit.iconMaterial(), Material.IRON_SWORD);
         // Bundled logos have variants: the locked art when a teammate locked it, generated grey when not available, an animated grey shine when picked
         // (instead of the enchantment glint).
         boolean variants = logo && model.startsWith("tactical:kit_icon_");

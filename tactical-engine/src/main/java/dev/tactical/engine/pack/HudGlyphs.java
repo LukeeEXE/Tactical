@@ -54,6 +54,16 @@ public final class HudGlyphs {
     public static final char BAR_SKULL = '\uE223';
     /** Mouse icons for item lore usage lines ("Right-Click to Use"). */
     public static final char MOUSE_LEFT = '\uE224', MOUSE_RIGHT = '\uE225';
+    /**
+     * 8 px item icons for lore (kit utility lists), same line as text. Potions: the bottle, then its liquid overlay
+     * (white, tinted with the potion colour) drawn over it.
+     */
+    public static final char LORE_COBWEB = '\uE250', LORE_TNT = '\uE251', LORE_SPECTRAL_ARROW = '\uE252',
+            LORE_GOLDEN_APPLE = '\uE253', LORE_CONSTRUCTION = '\uE254', LORE_SHOT = '\uE255', LORE_SHOT_OVERLAY = '\uE256',
+            LORE_POTION = '\uE257', LORE_POTION_OVERLAY = '\uE258', LORE_SPLASH = '\uE259', LORE_SPLASH_OVERLAY = '\uE25A',
+            LORE_THROWABLE = '\uE25B', LORE_THROWABLE_OVERLAY = '\uE25C', LORE_TIMED = '\uE25D', LORE_TIMED_OVERLAY = '\uE25E',
+            LORE_LINGERING = '\uE25F', LORE_LINGERING_OVERLAY = '\uE260', LORE_SMOKE = '\uE261', LORE_SMOKE_OVERLAY = '\uE262',
+            LORE_HEART = '\uE263';
     /** Mouse icons on the second line of the spectator panel (action bar). */
     public static final char SPEC_MOUSE_LEFT = '\uE230', SPEC_MOUSE_RIGHT = '\uE231';
     /** Clickable 49x7 chat buttons (forfeit vote). */
@@ -159,6 +169,27 @@ public final class HudGlyphs {
                 rect("money_panel", MONEY_PANEL, Slot.MONEY_PANEL, MONEY_PANEL_WIDTH, MONEY_PANEL_HEIGHT, 0x8C000000),
                 image("mouse_left", MOUSE_LEFT, Slot.CHAT, "pack/hud/mouse_left.png"),
                 image("mouse_right", MOUSE_RIGHT, Slot.CHAT, "pack/hud/mouse_right.png"),
+                image("lore_cobweb", LORE_COBWEB, Slot.CHAT, "pack/hud/lore/cobweb.png"),
+                image("lore_tnt", LORE_TNT, Slot.CHAT, "pack/hud/lore/tnt.png"),
+                image("lore_spectral_arrow", LORE_SPECTRAL_ARROW, Slot.CHAT, "pack/hud/lore/spectral_arrow.png"),
+                image("lore_golden_apple", LORE_GOLDEN_APPLE, Slot.CHAT, "pack/hud/lore/golden_apple.png"),
+                image("lore_construction_block", LORE_CONSTRUCTION, Slot.CHAT, "pack/hud/lore/construction_block.png"),
+                image("lore_shot", LORE_SHOT, Slot.CHAT, "pack/hud/lore/shot.png"),
+                image("lore_shot_overlay", LORE_SHOT_OVERLAY, Slot.CHAT, "pack/hud/lore/shot_overlay.png"),
+                image("lore_potion", LORE_POTION, Slot.CHAT, "pack/hud/lore/potion.png"),
+                image("lore_potion_overlay", LORE_POTION_OVERLAY, Slot.CHAT, "pack/hud/lore/potion_overlay.png"),
+                image("lore_splash", LORE_SPLASH, Slot.CHAT, "pack/hud/lore/splash.png"),
+                image("lore_splash_overlay", LORE_SPLASH_OVERLAY, Slot.CHAT, "pack/hud/lore/splash_overlay.png"),
+                image("lore_throwable", LORE_THROWABLE, Slot.CHAT, "pack/hud/lore/throwable.png"),
+                image("lore_throwable_overlay", LORE_THROWABLE_OVERLAY, Slot.CHAT, "pack/hud/lore/throwable_overlay.png"),
+                image("lore_timed", LORE_TIMED, Slot.CHAT, "pack/hud/lore/timed.png"),
+                image("lore_timed_overlay", LORE_TIMED_OVERLAY, Slot.CHAT, "pack/hud/lore/timed_overlay.png"),
+                image("lore_lingering", LORE_LINGERING, Slot.CHAT, "pack/hud/lore/lingering.png"),
+                image("lore_lingering_overlay", LORE_LINGERING_OVERLAY, Slot.CHAT, "pack/hud/lore/lingering_overlay.png"),
+                image("lore_smoke", LORE_SMOKE, Slot.CHAT, "pack/hud/lore/smoke.png"),
+                image("lore_smoke_overlay", LORE_SMOKE_OVERLAY, Slot.CHAT, "pack/hud/lore/smoke_overlay.png"),
+                art("lore_heart", LORE_HEART, Slot.CHAT,
+                        ".rr.rr.", "rrrrrRr", "rrrrrRr", ".rrrRr.", "..rRr..", "...r..."),
                 image("spec_mouse_left", SPEC_MOUSE_LEFT, Slot.SPEC_ICON, "pack/hud/mouse_left.png"),
                 image("spec_mouse_right", SPEC_MOUSE_RIGHT, Slot.SPEC_ICON, "pack/hud/mouse_right.png"),
                 art("money_coin", MONEY_COIN, Slot.MONEY_ICON,

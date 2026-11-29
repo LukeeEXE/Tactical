@@ -123,3 +123,14 @@ Permission `tactical.admin.kits`. `/game kits` lists every kit; `/game kits <id>
   shift-left max buys +1 (back to 1 after 10), shift-right enable / disable.
 - Nothing changes until **Save**: it writes `kits/<id>.yml` (comments are kept; short `{ ... }` entries are written out
   as blocks) and reloads the kits, so running shops use the new prices at once. "Discard changes" reloads the editor.
+
+## Kit tooltips
+In the kit menu, each kit's tooltip lists its **Starting utility** (base-kit items, weapons and tools left out) and
+its **Buyable utility** (the utility row of its shop, with `xN` = how many times it can be bought). Each line has a
+small icon (`pack/hud/lore/`): potions are the bottle with the liquid overlay tinted in the potion's colour, and an
+amount above 1 is drawn over the icon's corner like in the hotbar. Kit icons with an item model use paper underneath,
+so their tooltip never shows weapon or food stats.
+
+Weapons (vanilla and `type: weapon`) show their damage as a usage line instead of the vanilla attribute lines:
+"[left-click] > Left-Click to Deal 2.5 [heart]" (melee), "[right-click] > Right-Click to Shoot 3 [heart]" (bow at full
+draw / crossbow), in hearts.

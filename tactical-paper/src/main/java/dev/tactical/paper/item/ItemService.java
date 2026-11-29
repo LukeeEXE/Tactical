@@ -359,7 +359,12 @@ public final class ItemService implements Service, Listener {
         for (String line : d.description()) {
             desc.add(MM.deserialize(line).colorIfAbsent(ItemLore.DESCRIPTION));
         }
-        item.lore(ItemLore.lines(ItemCategory.WEAPON, desc, List.of()));
+        List<net.kyori.adventure.text.Component> damage = new java.util.ArrayList<>();
+        double melee = w.attackDamage() > 0 ? w.attackDamage() : LoreIcons.meleeDamage(d.material());
+        double arrow = LoreIcons.arrowDamage(d.material());
+        if (melee > 0) damage.add(LoreIcons.damageLine(false, melee));
+        if (arrow > 0) damage.add(LoreIcons.damageLine(true, arrow + w.arrowBonus()));
+        item.lore(ItemLore.lines(ItemCategory.WEAPON, desc, List.of(), damage));
         ItemLore.hideVanillaLines(item);
         dev.tactical.paper.arena.Placeables.decorate(item);
         return item;

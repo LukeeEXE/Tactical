@@ -140,7 +140,7 @@ public final class KitEditor {
             int slot = 0;
             for (KitDefinition k : config.kits().values()) {
                 if (slot >= 45) break;
-                ItemStack icon = button(Material.matchMaterial(k.iconMaterial()) == null ? Material.IRON_SWORD
+                ItemStack icon = button(k.iconModel() != null || Material.matchMaterial(k.iconMaterial()) == null ? Material.PAPER
                                 : Material.matchMaterial(k.iconMaterial()), k.name(), TextColor.color(k.category().color()),
                         k.category().displayName() + (k.enabled() ? "" : " (disabled)"), "Click to edit");
                 if (k.iconModel() != null) icon.setData(io.papermc.paper.datacomponent.DataComponentTypes.ITEM_MODEL,
