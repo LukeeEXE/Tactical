@@ -24,7 +24,6 @@ items:
     description:                # MiniMessage, green by default; <duration> and <level> are filled in
       - "Increase your movement speed by <white>40%</white>"
       - "for <white><duration></white>."
-    color: "#3fd6e0"
     ring-radius: 0.8
     trail: true
     cooldown-ticks: 20
@@ -32,6 +31,14 @@ items:
       - { type: potion, effect: speed, level: 2, duration-ticks: 36 }
 ```
 
+
+## Effect colours
+Every item uses the shared colour of its FIRST effect (bottle liquid, particles, bursts, clouds, smoke, the health-bar
+tint), so e.g. a Speed shot, a Speed smoke and a Speed potion all share one cyan. Speed `#3fd6e0`, Slowness `#6b5a8e`,
+Regeneration `#f2557a`, Poison `#4e9331`, Weakness `#5a6470`, Blindness `#2a2a34`, Glowing `#e8e06a`, Jump Boost
+`#9ce05a`, Mining Fatigue `#8a7a3a`, Strength `#d8553a`, Resistance `#8a8fa8`, Absorption `#ffc94a`; Cleansing
+`#e8f4ff`, Flashing `#ffffff`, Knockback `#d0a050`; any other effect uses its vanilla potion colour. An item may still
+set `color:` to override it (schema 4 dropped every per-item colour once).
 ## Timed potions (`type: timed_potion`, formerly `throwable`)
 Right-click throws it with snowball physics (the elytra whoosh follows it). It drops where it first hits a block or a
 player and bursts `fuse-ticks` later (default 40 = 2 s). Left-click lights the fuse in your hand (`prime-ticks`,
@@ -62,7 +69,8 @@ positive one); the effect sound only plays on a player's first application. Soun
 
 ## Timed smoke potions (`type: timed_smoke_potion`)
 Thrown and timed like a timed potion, no priming. The burst leaves a smoke (`cloud-radius`, default 3, for
-`cloud-ticks`, default 300 = 15 s) of big dust particles in the item's `color` filling the sphere, sent with the
+`cloud-ticks`, default 300 = 15 s): a hollow shell of big dust particles in the item's `color` (you can see inside
+it from inside, not out), sent with the
 "force" flag so they show even with particles set to minimal (kept to a few hundred at a time for slow PCs).
 Entering the smoke (a sphere of `cloud-radius`) gives the effects once per player (not again on re-entry), by the usual
 rules. Players inside are invisible to everyone, armour and held items included, but can still be hit; name tags and

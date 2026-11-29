@@ -10,7 +10,8 @@
 # model:           item model; potion shots default to tactical:shot (bottle + liquid in the shot's colour); none = vanilla look
 # name:            MiniMessage display name
 # description:     MiniMessage lines (green by default); <duration> = longest effect, e.g. 1.8s; <level> = first effect level
-# color:           particle colour of the ring around the target and the trail while the effect lasts
+# color:           optional; by default every item uses its first effect's shared colour (Speed is always the same cyan,
+#                  Slowness the same purple, ... see docs/ITEMS.md); set it only to override that
 # ring-radius:     radius of that ring in blocks
 # trail:           (no longer used: shots only draw the ring)
 # cooldown-ticks:  shared by all shots (20 = 1 second)
@@ -21,7 +22,7 @@
 #   { type: knockback, distance: 7.5, lift: 0.42 }  launches the target backwards (away from where they look), ~distance blocks
 #   { type: flash, duration-ticks: 60 }        white screen (they can still move), fades out over the last second
 #   Mining fatigue (type: potion, effect: mining_fatigue) only stops mining: no attack-speed penalty.
-schema-version: 3
+schema-version: 4
 items:
   speed_shot:
     type: shot
@@ -30,7 +31,6 @@ items:
     description:
       - "Increase your movement speed by <white>40%</white>"
       - "for <white><duration></white>."
-    color: "#3fd6e0"
     ring-radius: 0.8
     trail: true
     cooldown-ticks: 20
@@ -42,6 +42,5 @@ items:
     name: "<white>Shot of Slowness"
     description:
       - "Slow an opponent by <white>30%</white> for <white><duration></white>."
-    color: "#6b5a8e"
     effects:
       - { type: potion, effect: slowness, level: 2, duration-ticks: 60 }

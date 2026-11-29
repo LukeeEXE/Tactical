@@ -262,7 +262,7 @@ public final class CustomEffects implements Listener {
 
     public static void noteEffect(Player p, PotionEffectType type) {
         if (instance == null || ignored(type)) return;
-        instance.latestEffect.put(p.getUniqueId(), new Tint(type, applyingColor != null ? applyingColor : type.getColor()));
+        instance.latestEffect.put(p.getUniqueId(), new Tint(type, applyingColor != null ? applyingColor : EffectColors.of(type)));
     }
 
     /** Tint of the latest effect the player still has (else any active one, vanilla colour), or null. Hunger never. */
@@ -270,7 +270,7 @@ public final class CustomEffects implements Listener {
         CustomEffects fx = instance;
         Tint t = fx == null ? null : fx.latestEffect.get(p.getUniqueId());
         if (t != null && p.hasPotionEffect(t.type())) return t.color();
-        for (PotionEffect e : p.getActivePotionEffects()) if (!ignored(e.getType())) return e.getType().getColor();
+        for (PotionEffect e : p.getActivePotionEffects()) if (!ignored(e.getType())) return EffectColors.of(e.getType());
         return null;
     }
 

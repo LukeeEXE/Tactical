@@ -53,10 +53,25 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 3;
+    public static final int SCHEMA_VERSION = 4;
 
     /** items/*.yml 1 -> 2: every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts). */
+    /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 3;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> items)) return;
+            for (Object o : items.values()) {
+                if (o instanceof java.util.Map<?, ?> item) ((java.util.Map<String, Object>) item).remove("color");
+            }
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 2;
@@ -157,17 +172,21 @@ public record ItemDefinition(String id, String type, Material material, String n
             n.child("material").error("unknown item '" + matName + "'");
             return Optional.empty();
         }
-        String colorText = n.string("color", "#3fd6e0");
-        TextColor color = TextColor.fromHexString(colorText.startsWith("#") ? colorText : "#" + colorText);
-        if (color == null) {
-            n.child("color").error("colour must look like #3fd6e0");
-            return Optional.empty();
-        }
         List<ItemEffect> effects = new ArrayList<>();
         for (ConfigNode en : n.child("effects").list()) ItemEffects.parse(en).ifPresent(effects::add);
         if (effects.isEmpty()) {
             n.error("a " + type + " needs at least one effect");
             return Optional.empty();
+        }
+        // the shared effect colour (EffectColors) unless the item sets its own
+        TextColor color = EffectColors.of(effects.get(0));
+        if (n.has("color")) {
+            String colorText = n.string("color", "");
+            color = TextColor.fromHexString(colorText.startsWith("#") ? colorText : "#" + colorText);
+            if (color == null) {
+                n.child("color").error("colour must look like #3fd6e0");
+                return Optional.empty();
+            }
         }
         ItemEffect.Polarity polarity = effects.get(0).polarity();
         if (effects.stream().anyMatch(x -> x.polarity() != polarity)) {

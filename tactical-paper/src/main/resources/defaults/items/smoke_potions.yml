@@ -4,7 +4,7 @@
 # particles turned down). Entering it gives the effects ONCE (not again on re-entering): OPPONENTS (and you) for a
 # negative item, TEAMMATES (and you) for a positive one. Players inside are invisible (armour and held items
 # too) but can still be hit; name tags do not show across the smoke's edge.
-schema-version: 3
+schema-version: 4
 items:
   slowness_smoke_potion:
     type: timed_smoke_potion
@@ -13,7 +13,6 @@ items:
     description:
       - "A <white>3 block</white> smoke screen; opponents who walk in"
       - "are slowed for <white><duration></white>."
-    color: "#8c8c94"
     cloud-radius: 3
     cloud-ticks: 300
     effects:
@@ -25,7 +24,6 @@ items:
     description:
       - "A <white>3 block</white> smoke screen; teammates who walk in"
       - "get speed for <white><duration></white>."
-    color: "#a9c8d6"
     cloud-radius: 3
     cloud-ticks: 300
     effects:

@@ -108,6 +108,8 @@ public final class NametagService implements Service, Listener {
             t = board.registerNewTeam(TEAM);
             t.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
         }
+        // everyone in a match is on this team; vanilla would draw invisible teammates see-through (smoke = invisible)
+        if (t.canSeeFriendlyInvisibles()) t.setCanSeeFriendlyInvisibles(false);
         return t;
     }
 

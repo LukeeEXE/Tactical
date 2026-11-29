@@ -532,9 +532,12 @@ public final class ThrowableService implements Listener {
     private static final String SMOKE_START = "tactical:throwable.smoke_start", SMOKE_LOOP = "tactical:throwable.smoke_loop",
             SMOKE_END = "tactical:throwable.smoke_end";
     private static final long SMOKE_LOOP_TICKS = 80, SMOKE_GROW_TICKS = 12;
-    /** Dust per smoke: this many every SMOKE_DUST_EVERY ticks (big dust lives ~1.5-8 s, so a few hundred at once). */
-    private static final int SMOKE_DUST = 18;
-    private static final long SMOKE_DUST_EVERY = 3;
+    /**
+     * Dust per tick per square block of the smoke's shell (half sphere above the floor): big dust lives ~3 s on
+     * average, so about 500 on a 3-block smoke at once, enough to overlap without gaps.
+     */
+    private static final double SMOKE_DUST_DENSITY = 0.16;
+    private static final long SMOKE_DUST_EVERY = 2;
     private static final float SMOKE_DUST_SIZE = 4.0f;
 
     /**
@@ -551,6 +554,7 @@ public final class ThrowableService implements Listener {
         final double radius;
         final long start, end;
         final java.util.Set<UUID> applied = new java.util.HashSet<>();
+        long spawned; // dust spawned so far: walks the shell evenly
 
         Smoke(ItemDefinition def, UUID thrower, Location centre, double radius, long start, long end) {
             this.def = def;
@@ -601,22 +605,30 @@ public final class ThrowableService implements Listener {
         smokes.add(sm);
     }
 
-    /** A puff of big dust at random points of the sphere (above the floor); grows out from the burst at first. */
+    private static final double GOLDEN = 0.6180339887498949, GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+
+    /**
+     * Big dust on the smoke's shell only (hollow: you can see inside it from inside). Points come from an even
+     * spiral over the half sphere (down to just below the floor), visited in a low-discrepancy order so every part of
+     * the shell is refreshed equally; it grows out from the burst at first.
+     */
     private void smokeDust(Smoke sm, long age) {
         double r = sm.radius * Math.min(1.0, (age + 1) / (double) SMOKE_GROW_TICKS);
         Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(sm.def.color().value()), SMOKE_DUST_SIZE);
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         World w = sm.centre.getWorld();
-        int n = age < SMOKE_GROW_TICKS ? SMOKE_DUST * 2 : SMOKE_DUST; // denser while it builds up
+        int points = (int) Math.max(64, Math.round(2 * Math.PI * sm.radius * sm.radius * 4)); // ~4 per square block
+        int n = (int) Math.ceil(2 * Math.PI * sm.radius * sm.radius * SMOKE_DUST_DENSITY * SMOKE_DUST_EVERY);
+        if (age < SMOKE_GROW_TICKS) n *= 2; // denser while it builds up
         for (int i = 0; i < n; i++) {
-            double x, y, z;
-            do {
-                x = rnd.nextDouble(-1, 1);
-                y = rnd.nextDouble(-0.1, 1);
-                z = rnd.nextDouble(-1, 1);
-            } while (x * x + y * y + z * z > 1);
-            w.spawnParticle(Particle.DUST, sm.centre.getX() + x * r, sm.centre.getY() + y * r, sm.centre.getZ() + z * r,
-                    1, 0, 0, 0, 0, dust, true); // force: shown even with particles set to minimal
+            double f = (sm.spawned++ * GOLDEN) % 1.0;
+            int k = (int) (f * points);
+            double y = 1 - (k + 0.5) / points * 1.08; // 1 .. -0.08
+            double ring = Math.sqrt(Math.max(0, 1 - y * y));
+            double phi = k * GOLDEN_ANGLE;
+            double rr = r * (1 + rnd.nextDouble(-0.04, 0.04));
+            w.spawnParticle(Particle.DUST, sm.centre.getX() + Math.cos(phi) * ring * rr, sm.centre.getY() + y * rr,
+                    sm.centre.getZ() + Math.sin(phi) * ring * rr, 1, 0, 0, 0, 0, dust, true); // force: shown with particles minimal
         }
     }
 
