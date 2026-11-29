@@ -113,3 +113,13 @@ weapon (swords, axes, spears, mace, trident) and one ranged weapon (bow, crossbo
 have, in the same slot: a weapon bought this round is sold back (refunded), an older purchase or the base kit's weapon is
 just removed. At the next round start a kept weapon replaces the base kit's one. Enchantments bought for the replaced
 weapon are lost with it.
+
+## Editing kits in game (`/game kits`)
+Permission `tactical.admin.kits`. `/game kits` lists every kit; `/game kits <id>` opens one.
+- **Kit editor**: toggle enabled, change the category (kit menu row), and edit the base kit: "Load base kit into my
+  hotbar" puts it in your hotbar (replacing what is there), rearrange or swap items, then "Set base kit from my hotbar"
+  takes hotbar slots 1-9 (custom items are kept as custom items; armour / offhand / inventory slots stay as they are).
+- **Shop prices** (from the kit editor): every entry of the kit's shop by row; left / right-click +$50 / -$50,
+  shift-left max buys +1 (back to 1 after 10), shift-right enable / disable.
+- Nothing changes until **Save**: it writes `kits/<id>.yml` (comments are kept; short `{ ... }` entries are written out
+  as blocks) and reloads the kits, so running shops use the new prices at once. "Discard changes" reloads the editor.

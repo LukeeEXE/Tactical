@@ -116,7 +116,7 @@ These will be tested on your client when the HUD and resource pack are built.
 
 See `docs/PLAYTEST-PHASE2.md` for the client checklist.
 
-## Phase 3 (in progress): menus, kit selection, economy, shop
+## Phase 3: menus, kit selection, economy, shop
 
 | Area | Status | Notes |
 |---|---|---|
@@ -125,11 +125,14 @@ See `docs/PLAYTEST-PHASE2.md` for the client checklist.
 | Kit selection menu (start, halftime, sudden death): opens automatically, live teammate and enemy picks, kit states (available, selected, locked, taken, unavailable), lock button, skip vote, reopen item | 🟡 | Implemented; **needs a client test** |
 | Economy engine: start money, cap, win/loss payouts with loss streak (win lowers it by one), kill, assist, plant, defuse, reduced payout for saving attackers, halftime reset, sudden-death floor | ✅ | Unit-tested; payouts verified in a live virtual match |
 | Assists (damage in the last 10 s by a teammate of the killer) | ✅ | |
-| Shop (`shops/default.yml`): categories, item and enchantment entries, price, max carry, enabled flag, per-map shop | 🟡 | Placeholder vanilla items until custom items. Kit-specific shops and map price overrides are still to do |
+| Shops: every kit has its own shop (`kits/<id>.yml`): categories, item and enchantment entries, price, max carry, enabled flag | 🟡 | **Needs a client test**. Per-map shops / price overrides were scrapped |
 | Shop menu: buy, sell back (same round), money display, reasons for refusals | 🟡 | Implemented; **needs a client test** |
 | Purchase ledger: retention (round N → usable through N+2), used items disappear, death loses all purchases, halftime clears, all-or-nothing purchase with refund | ✅ | |
 | Temporary money display on the action bar during the buy phase | 🟡 | Replaced by the custom HUD in Phase 5 |
-| Kits with equipment and abilities, custom items (orbs, sparks, traps, construction blocks, heavy crossbow, claymore), kit editor, shop/price editor GUIs | ⬜ | Rest of Phase 3 |
+| Kits with base kits and custom items (potions, throwables, smoke, TNT, cobwebs, construction blocks, weapons) | 🟡 | Done to the kit design; **needs a client test**. Kit abilities were scrapped |
+| Kit editor and shop price editor menus (`/game kits`) | 🟡 | Enabled, category, base kit from your hotbar; price / max buys / enabled per shop entry; Save writes `kits/<id>.yml` (comments kept) and reloads. **Needs a client test** |
+| Construction zones | ➖ | Scrapped: construction blocks, cobwebs and TNT can be placed anywhere |
+| Bomb sites as drawn outlines (any shape, no height limit) with glowing edge displays | 🟡 | **Needs a client test** (see MAPS.md) |
 
 ### Playtest feedback round 1 (fixed)
 | # | Report | Fix |

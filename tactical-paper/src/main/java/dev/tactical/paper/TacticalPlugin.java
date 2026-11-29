@@ -98,8 +98,9 @@ public final class TacticalPlugin extends JavaPlugin {
             return;
         }
         MapCommands mapCommands = new MapCommands(maps, editor, config, audit, lobby, tasks);
+        dev.tactical.paper.kit.KitEditor kitEditor = new dev.tactical.paper.kit.KitEditor(config, menus, items, shops);
         GameCommand command = new GameCommand(config, matches, recorders, audit, messages, tasks, getPluginMeta().getVersion(),
-                maps, List.of(mapCommands::attach, new PackCommands(pack, audit, tasks)::attach, items::attach));
+                maps, List.of(mapCommands::attach, new PackCommands(pack, audit, tasks)::attach, items::attach, kitEditor::attach));
         dev.tactical.paper.match.ForfeitService forfeit = new dev.tactical.paper.match.ForfeitService(this, matches);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(command.build(), "Tactical shooter commands", List.of("tactical"));

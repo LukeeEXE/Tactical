@@ -98,7 +98,7 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
     }
 
     /** The stack a shop entry gives: a custom item, or a prepared vanilla item. Null if it cannot be made. */
-    org.bukkit.inventory.ItemStack createItem(ShopEntry e, int amount) {
+    public org.bukkit.inventory.ItemStack createItem(ShopEntry e, int amount) {
         if (e.customItem() != null) return items == null ? null : items.create(e.customItem(), amount).orElse(null);
         org.bukkit.Material m = e.material() == null ? null : org.bukkit.Material.matchMaterial(e.material());
         return m == null ? null : MatchShop.prepare(new org.bukkit.inventory.ItemStack(m, amount));
