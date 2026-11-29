@@ -286,7 +286,8 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
             org.bukkit.inventory.PlayerInventory inv = p.getInventory();
             org.bukkit.inventory.ItemStack old = inv.getItem(slot);
             inv.setItem(slot, stack.clone());
-            if (old != null && !old.getType().isAir()) {
+            boolean teamLeather = old != null && old.getType().name().startsWith("LEATHER_"); // the team's own: just replaced
+            if (old != null && !old.getType().isAir() && !teamLeather) {
                 inv.addItem(old).values().forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
             }
             e.getItem().remove();

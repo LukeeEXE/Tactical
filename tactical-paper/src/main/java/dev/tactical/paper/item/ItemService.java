@@ -163,6 +163,7 @@ public final class ItemService implements Service, Listener {
     public void equipBaseKit(Player p, String kitId) {
         dev.tactical.paper.config.KitDefinition kit = kitId == null ? null : config.kits().get(kitId);
         org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        teamArmour(p, inv);
         if (kit == null || kit.baseKit().isEmpty()) return; // no kit yet (kit selection) or a kit without items
         for (dev.tactical.paper.config.KitDefinition.KitItem ki : kit.baseKit()) {
             ItemStack item = stack(ki);
@@ -180,6 +181,21 @@ public final class ItemService implements Service, Listener {
                 }
                 default -> inv.setItem(Integer.parseInt(ki.slot()), item);
             }
+        }
+    }
+
+    /** Everyone wears leather leggings and boots in their team's colour (unless the kit puts armour there). */
+    private void teamArmour(Player p, org.bukkit.inventory.PlayerInventory inv) {
+        var team = matches.matchOf(p.getUniqueId()).flatMap(m -> m.member(p.getUniqueId())).map(MatchMember::team).orElse(null);
+        if (team == null) return;
+        Color color = Color.fromRGB(dev.tactical.paper.hud.TeamStyle.color(team).value());
+        for (org.bukkit.Material m : new org.bukkit.Material[]{org.bukkit.Material.LEATHER_LEGGINGS, org.bukkit.Material.LEATHER_BOOTS}) {
+            EquipmentSlot slot = m.getEquipmentSlot();
+            ItemStack current = inv.getItem(slot);
+            if (current != null && !current.getType().isAir()) continue;
+            ItemStack piece = new ItemStack(m);
+            piece.setData(DataComponentTypes.DYED_COLOR, io.papermc.paper.datacomponent.item.DyedItemColor.dyedItemColor(color));
+            inv.setItem(slot, dev.tactical.paper.shop.MatchShop.prepare(piece));
         }
     }
 

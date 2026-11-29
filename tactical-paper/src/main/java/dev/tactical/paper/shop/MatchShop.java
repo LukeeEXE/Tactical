@@ -552,7 +552,8 @@ public final class MatchShop {
         EquipmentSlot armorSlot = item.getType().getEquipmentSlot();
         if (armorSlot.isArmor()) {
             ItemStack current = inv.getItem(armorSlot);
-            if (current == null || current.getType().isAir()) {
+            // empty, or the team's leather (everyone wears it): bought armour goes straight on
+            if (current == null || current.getType().isAir() || current.getType().name().startsWith("LEATHER_")) {
                 inv.setItem(armorSlot, item);
                 return true;
             }

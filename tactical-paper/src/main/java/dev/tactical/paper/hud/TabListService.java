@@ -68,8 +68,11 @@ public final class TabListService implements Service {
     private final Map<UUID, Slot[]> sent = new java.util.HashMap<>();
     private java.util.Collection<com.destroystokyo.paper.profile.ProfileProperty> blankSkin = List.of();
 
-    /** Two columns of {@value #ROWS} rows (the client makes columns of 20 once there are more than 20 rows). */
-    private static final int ROWS = 20, SLOTS = 2 * ROWS;
+    /**
+     * Two columns of as many rows as the bigger team needs: the client only splits the rows into two columns once
+     * there are more than 20, so a column has at least {@value #MIN_ROWS} rows (at most {@value #MAX_ROWS}).
+     */
+    private static final int MIN_ROWS = 11, MAX_ROWS = 20;
 
     private record Slot(UUID skinOwner, Component text) {
     }
@@ -154,7 +157,7 @@ public final class TabListService implements Service {
         Slot[] had = sent.remove(p.getUniqueId());
         if (had != null) {
             List<UUID> ids = new ArrayList<>();
-            for (int i = 0; i < SLOTS; i++) ids.add(slotId(i));
+            for (int i = 0; i < had.length; i++) ids.add(slotId(i));
             fake.remove(p, ids);
         }
         p.sendPlayerListHeaderAndFooter(Component.empty(), Component.empty());
@@ -241,11 +244,13 @@ public final class TabListService implements Service {
         List<Line> b = column(m, right, st, me == null ? null : pub); // opponents: as of the end of the last buy phase
         viewer.sendPlayerListHeaderAndFooter(Component.empty(), footer(m, left));
         if (!fake.available()) return;
-        Slot[] want = new Slot[SLOTS];
-        String[] names = new String[SLOTS];
-        for (int i = 0; i < SLOTS; i++) {
-            List<Line> col = i < ROWS ? a : b;
-            int r = i % ROWS;
+        int rows = Math.max(MIN_ROWS, Math.min(MAX_ROWS, Math.max(a.size(), b.size())));
+        int slots = 2 * rows;
+        Slot[] want = new Slot[slots];
+        String[] names = new String[slots];
+        for (int i = 0; i < slots; i++) {
+            List<Line> col = i < rows ? a : b;
+            int r = i % rows;
             Line l = r < col.size() ? col.get(r) : null;
             Row row = l == null ? new Row() : l.row();
             row.to(COL);
@@ -255,19 +260,20 @@ public final class TabListService implements Service {
         Slot[] had = sent.get(viewer.getUniqueId());
         List<FakeTabEntries.Row> add = new ArrayList<>(), text = new ArrayList<>();
         List<UUID> remove = new ArrayList<>();
-        for (int i = 0; i < SLOTS; i++) {
+        for (int i = 0; i < slots; i++) {
             FakeTabEntries.Row row = new FakeTabEntries.Row(slotId(i), String.format("tab%02d", i),
                     want[i].skinOwner() == null ? blankSkin : Heads.textures(want[i].skinOwner(), names[i]),
-                    want[i].text(), SLOTS - i);
-            if (had == null) {
+                    want[i].text(), slots - i);
+            if (had == null || i >= had.length) {
                 add.add(row);
-            } else if (!java.util.Objects.equals(had[i].skinOwner(), want[i].skinOwner())) {
-                remove.add(slotId(i)); // a new head needs a new row
+            } else if (!java.util.Objects.equals(had[i].skinOwner(), want[i].skinOwner()) || had.length != slots) {
+                remove.add(slotId(i)); // a new head (or a new place in the order) needs a new row
                 add.add(row);
             } else if (!had[i].text().equals(want[i].text())) {
                 text.add(row);
             }
         }
+        if (had != null) for (int i = slots; i < had.length; i++) remove.add(slotId(i)); // rows no longer needed
         fake.remove(viewer, remove);
         fake.add(viewer, add);
         fake.text(viewer, text);

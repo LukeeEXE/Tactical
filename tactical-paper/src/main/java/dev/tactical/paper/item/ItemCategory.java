@@ -11,7 +11,9 @@ public enum ItemCategory {
     ENCHANT("ENCHANT", 0xC08CD6),
     AMMO("AMMO", 0xD6C48C),
     ABSORPTION("ABSORPTION", 0xE8C84A),
-    ITEM("ITEM", 0xA0A0A8);
+    ITEM("ITEM", 0xA0A0A8),
+    TOOL("TOOL", 0x9CB0C0),
+    OBJECTIVE("OBJECTIVE", 0xE05A5A);
 
     private final String label;
     private final TextColor color;

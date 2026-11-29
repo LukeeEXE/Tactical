@@ -42,7 +42,11 @@ public final class ItemLore {
         LEFT_CLICK_APPLY(HudGlyphs.MOUSE_LEFT, "Left-Click to Apply to Other Player"),
         RIGHT_CLICK_THROW(HudGlyphs.MOUSE_RIGHT, "Right-Click to Throw"),
         LEFT_CLICK_PRIME(HudGlyphs.MOUSE_LEFT, "Left-Click to Light the Fuse"),
-        RIGHT_CLICK_DRINK(HudGlyphs.MOUSE_RIGHT, "Right-Click to Drink");
+        RIGHT_CLICK_DRINK(HudGlyphs.MOUSE_RIGHT, "Right-Click to Drink"),
+        RIGHT_CLICK_PLACE(HudGlyphs.MOUSE_RIGHT, "Right-Click to Place"),
+        RIGHT_CLICK_EAT(HudGlyphs.MOUSE_RIGHT, "Right-Click to Eat"),
+        LEFT_CLICK_BREAK(HudGlyphs.MOUSE_LEFT, "Left-Click to Break Blocks"),
+        HOLD_RIGHT_CLICK_PLANT(HudGlyphs.MOUSE_RIGHT, "Hold Right-Click on a Bomb Site to Plant");
 
         final char icon;
         final String text;
@@ -118,8 +122,48 @@ public final class ItemLore {
         return out.stream().map(c -> c.decoration(TextDecoration.ITALIC, false)).toList();
     }
 
+    private static final net.kyori.adventure.text.minimessage.MiniMessage MM = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage();
+
+    /** Description lines in MiniMessage ({@code <white>} for values), in the description colour. */
+    public static List<Component> description(String... lines) {
+        List<Component> out = new ArrayList<>();
+        for (String l : lines) out.add(MM.deserialize(l).colorIfAbsent(DESCRIPTION));
+        return out;
+    }
+
+    /** Descriptions of the vanilla utility items and tools handed out in matches (null: none). */
+    private static List<Component> lore(org.bukkit.Material m) {
+        String n = m.name();
+        if (n.endsWith("_PICKAXE")) {
+            return lines(ItemCategory.TOOL, description("Breaks construction blocks and", "cobwebs quickly."),
+                    List.of(Usage.LEFT_CLICK_BREAK));
+        }
+        return switch (m) {
+            case COBWEB -> lines(ItemCategory.UTILITY, description("Slows down everyone who walks into it.",
+                    "Break it with a sword or a pickaxe."), List.of(Usage.RIGHT_CLICK_PLACE));
+            case TNT -> lines(ItemCategory.UTILITY, description("Lights the moment it is placed and explodes",
+                    "after <white>4s</white>: it hurts opponents and you, never", "your teammates or the map."),
+                    List.of(Usage.RIGHT_CLICK_PLACE));
+            case INFESTED_STONE -> lines(ItemCategory.UTILITY, description("A block to place anywhere on the map:",
+                    "cover, a wall or a step up. Anyone can", "break it; it is gone next round."), List.of(Usage.RIGHT_CLICK_PLACE));
+            case GOLDEN_APPLE -> lines(ItemCategory.UTILITY, description("Gives <white>2</white> absorption hearts and",
+                    "Regeneration II for <white>5s</white>."), List.of(Usage.RIGHT_CLICK_EAT));
+            case POTION -> lines(ItemCategory.UTILITY, description("A potion: its effects are listed above."),
+                    List.of(Usage.RIGHT_CLICK_DRINK));
+            case SPLASH_POTION, LINGERING_POTION -> lines(ItemCategory.UTILITY,
+                    description("Splashes its effects on everyone", "near where it lands."), List.of(Usage.RIGHT_CLICK_THROW));
+            default -> null;
+        };
+    }
+
     /** Lore for a plain vanilla item handed out in a match (weapons and armor); hides attribute and unbreakable lines. */
     public static ItemStack decorate(ItemStack item) {
+        List<Component> special = lore(item.getType());
+        if (special != null) {
+            item.lore(special);
+            hideVanillaLines(item);
+            return item;
+        }
         ItemCategory c = ItemCategory.of(item.getType());
         if (c != ItemCategory.WEAPON && c != ItemCategory.ARMOR) return item; // ammo stays plain so picked-up arrows stack
         List<Component> damage = LoreIcons.weaponLines(item.getType(), LoreIcons.meleeDamage(item.getType()),
@@ -133,7 +177,7 @@ public final class ItemLore {
     public static void hideVanillaLines(ItemStack item) {
         TooltipDisplay.Builder b = TooltipDisplay.tooltipDisplay()
                 .addHiddenComponents(DataComponentTypes.ATTRIBUTE_MODIFIERS, DataComponentTypes.UNBREAKABLE,
-                        DataComponentTypes.POTION_CONTENTS);
+                        DataComponentTypes.POTION_CONTENTS, DataComponentTypes.DYED_COLOR);
         TooltipDisplay old = item.getData(DataComponentTypes.TOOLTIP_DISPLAY);
         if (old != null) b.addHiddenComponents(old.hiddenComponents().toArray(new io.papermc.paper.datacomponent.DataComponentType[0]));
         item.setData(DataComponentTypes.TOOLTIP_DISPLAY, b.build());

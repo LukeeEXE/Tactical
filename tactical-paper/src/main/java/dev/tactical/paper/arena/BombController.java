@@ -134,7 +134,17 @@ public final class BombController {
         item.setData(DataComponentTypes.MAX_STACK_SIZE, 1);
         item.editMeta(m -> {
             m.displayName(Component.text("Bomb", NamedTextColor.RED).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
-            m.lore(List.of(Component.text("Hold right-click inside a bomb site to plant.", NamedTextColor.GRAY)));
+            m.lore(dev.tactical.paper.item.ItemLore.lines(dev.tactical.paper.item.ItemCategory.OBJECTIVE,
+                    dev.tactical.paper.item.ItemLore.description(
+                            "Plant it on a bomb site, then hold the site",
+                            "until it explodes after <white>" + mode.bombTicks() / 20 + "s</white>.",
+                            "Defenders win the round if they defuse it."),
+                    List.of(dev.tactical.paper.item.ItemLore.Usage.HOLD_RIGHT_CLICK_PLANT),
+                    List.of(Component.text()
+                            .append(Component.text("[Q]", NamedTextColor.WHITE))
+                            .append(Component.text(" > ", NamedTextColor.GRAY))
+                            .append(Component.text("Press Q to Drop or Throw It", dev.tactical.paper.item.ItemLore.USAGE))
+                            .build().decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false))));
             m.getPersistentDataContainer().set(itemKey, PersistentDataType.STRING, "bomb");
         });
         return item;
