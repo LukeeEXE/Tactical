@@ -172,6 +172,7 @@ final class KitSelectMenu extends Menu {
                 lore.add(Component.empty());
                 if (!def.description().isEmpty()) lore.add(Component.text(def.description(), NamedTextColor.GRAY));
                 lore.addAll(utilityLore(def));
+                lore.add(Component.empty()); // the state line ("Click to select", ...) one row lower
                 String state;
                 boolean glow = false;
                 KitSelectionResult can = sel.canLock(me, kitId);

@@ -338,9 +338,10 @@ public final class PackBuilder {
                 case ACTION_PANEL -> hud.actionPanelAscent();
                 case SPEC_PANEL -> SPEC_PANEL_ASCENT;
                 case SPEC_ICON -> SPEC_ICON_ASCENT;
+                case TAB_ROW -> 8;                           // rows -1..6, behind a line of text
             };
             String font = switch (g.slot()) {
-                case CHAT -> "hud_chat";
+                case CHAT, TAB_ROW -> "hud_chat";
                 case BAR_STRIP, BAR_ICON, BAR_PANEL, BAR_SCORE, BAR_TIME, BAR_BOMB -> "hud_bossbar";
                 case MONEY_PANEL, MONEY_ICON -> "hud_money";
                 case ACTION_PANEL, PLANT_BAR, SPEC_PANEL, SPEC_ICON -> "hud_actionbar";

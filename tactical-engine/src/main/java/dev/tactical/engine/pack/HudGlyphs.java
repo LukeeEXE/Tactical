@@ -19,7 +19,7 @@ import java.util.Map;
 public final class HudGlyphs {
 
     /** Where a glyph is drawn; decides its font and vertical placement. */
-    public enum Slot { CHAT, BAR_STRIP, BAR_ICON, BAR_PANEL, BAR_SCORE, BAR_TIME, BAR_BOMB, PLANT_BAR, MONEY_PANEL, MONEY_ICON, ACTION_PANEL, TOOLTIP_TAG, BAR_PROGRESS, SPEC_PANEL, SPEC_ICON }
+    public enum Slot { CHAT, BAR_STRIP, BAR_ICON, BAR_PANEL, BAR_SCORE, BAR_TIME, BAR_BOMB, PLANT_BAR, MONEY_PANEL, MONEY_ICON, ACTION_PANEL, TOOLTIP_TAG, BAR_PROGRESS, SPEC_PANEL, SPEC_ICON, TAB_ROW }
 
     public record Glyph(String name, char ch, Slot slot, int width, int height, BufferedImage image) {
     }
@@ -96,8 +96,10 @@ public final class HudGlyphs {
     public static final RectSet TOOLTIP_TAG = new RectSet("tooltip_tag", '\uEC00', Slot.TOOLTIP_TAG, 9, 0x60, Shape.BOXED);
     /** Spectator panel (head + name, then "<- -> SWITCH PLAYER"), left of the hotbar on the action bar. */
     public static final RectSet SPEC_PANEL = new RectSet("spec_panel", '\uEE00', Slot.SPEC_PANEL, 22, 0x8C);
+    /** Light stripe behind one row of the tab list scoreboard (tinted white; the text line's rows -1..6). */
+    public static final RectSet TAB_ROW = new RectSet("tab_row", '\uF300', Slot.TAB_ROW, 8, 0x30);
     public static final List<RectSet> RECT_SETS = List.of(TOOLTIP_TAG, STRIP_POINT_LEFT, STRIP_POINT_RIGHT, BAR_PANEL,
-            BAR_BOX, ACTION_PANEL, PROGRESS_BOX, TIME_FILL, TIME_EMPTY, SPEC_PANEL);
+            BAR_BOX, ACTION_PANEL, PROGRESS_BOX, TIME_FILL, TIME_EMPTY, SPEC_PANEL, TAB_ROW);
 
     public static final int MONEY_PANEL_WIDTH = 46, MONEY_PANEL_HEIGHT = 11;
 
