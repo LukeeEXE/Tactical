@@ -578,20 +578,16 @@ public final class PackBuilder {
         fusedPotionModel(files, "timed_throwable", "throwable");
         fusedPotionModel(files, "timed_lingering", "lingering");
         fusedPotionModel(files, "timed_smoke", "smoke");
-        // Smoke puffs (tactical:smoke_puff_1..3): a big dust blob that always covers its middle, with smaller dust blobs
-        // around its edge growing and shrinking (animated, 8 frames); three variants out of step. Flat items tinted with
-        // custom_model_data colour 0.
-        for (int v = 1; v <= 3; v++) {
-            String id = "smoke_puff_" + v;
-            files.put("assets/tactical/textures/item/" + id + ".png", bundled("pack/particle/" + id + ".png"));
-            files.put("assets/tactical/textures/item/" + id + ".png.mcmeta",
-                    "{\"animation\":{\"frametime\":3,\"interpolate\":false}}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            files.put("assets/tactical/models/item/" + id + ".json", ("{\"parent\":\"minecraft:item/generated\",\"textures\":{"
-                    + "\"layer0\":\"tactical:item/" + id + "\"}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            files.put("assets/tactical/items/" + id + ".json", ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"tactical:item/" + id + "\","
-                    + "\"tints\":[{\"type\":\"minecraft:custom_model_data\",\"index\":0,\"default\":-1}]}}")
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        }
+        // Smoke (tactical:smoke_cube): a cube of six thin double-sided walls (seen from inside and outside), with an
+        // animated, partly see-through smoke texture tinted with custom_model_data colour 0. The plugin scales it to
+        // the smoke's size and turns it slowly.
+        files.put("assets/tactical/textures/item/smoke_cube.png", bundled("pack/particle/smoke_cube.png"));
+        files.put("assets/tactical/textures/item/smoke_cube.png.mcmeta",
+                "{\"animation\":{\"frametime\":3,\"interpolate\":true}}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        files.put("assets/tactical/models/item/smoke_cube.json", bundled("pack/gui/smoke_cube_model.json"));
+        files.put("assets/tactical/items/smoke_cube.json", ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"tactical:item/smoke_cube\","
+                + "\"tints\":[{\"type\":\"minecraft:custom_model_data\",\"index\":0,\"default\":-1}]}}")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         // Throwable potion (bursts on impact, tactical:throwable_potion): tinted liquid + bottle, like shots.
         files.put("assets/tactical/textures/item/throwable_potion_overlay.png", bundled("pack/gui/throwable_potion_overlay.png"));
         files.put("assets/tactical/textures/item/throwable_potion.png", bundled("pack/gui/throwable_potion.png"));

@@ -37,7 +37,8 @@ public final class DamageMemory implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent e) {
-        if (!(e.getEntity() instanceof Player victim) || e.getFinalDamage() <= 0) return;
+        // raw damage: a hit fully soaked up by absorption has a final damage of 0 but still counts
+        if (!(e.getEntity() instanceof Player victim) || e.getDamage() <= 0) return;
         Player attacker = e.getDamager() instanceof Player p ? p
                 : e.getDamager() instanceof Projectile pr && pr.getShooter() instanceof Player s ? s : null;
         if (attacker == null || attacker.equals(victim)) return;

@@ -61,13 +61,14 @@ positive one); the effect sound only plays on a player's first application. Soun
 (burst), `cloud_loop` (repeats every 4 s), `cloud_end`. Examples: `items/lingering_potions.yml`.
 
 ## Timed smoke potions (`type: timed_smoke_potion`)
-Thrown and timed like a timed potion, no priming. The burst leaves a smoke sphere (`cloud-radius`, default 3, for
-`cloud-ticks`, default 300 = 15 s): big puffs of the dust sprite in the item's `color` on the sphere's surface only
-(item displays facing the viewer, spreading out from the burst and shrinking away at the end), so the inside stays
-clear. Entering it gives the effects once per player (not again on re-entry), by the usual rules (opponents and the
-thrower for negative, teammates and the thrower for positive). Name tags (and health bars) only show between players on
-the same side of the smoke. Players inside also see an outer shell of bigger puffs (radius + 4.5 blocks, shown only to
-them): the third-person camera never gets further than ~4 blocks from their head, so it only sees smoke. Sounds: `tactical:throwable.smoke_start` / `smoke_loop` (every 4 s) / `smoke_end` (mono). Item model
+Thrown and timed like a timed potion, no priming. The burst leaves a smoke (`cloud-radius`, default 3, for
+`cloud-ticks`, default 300 = 15 s): ONE big cube as wide as the smoke (item model `tactical:smoke_cube`: six
+double-sided walls with an animated, partly see-through smoke texture tinted with the item's `color`), turning slowly,
+growing out of the burst and shrinking away at the end. To use your own look, replace
+`assets/tactical/models/item/smoke_cube.json` (and its texture) in `resourcepack/` and run `/game pack rebuild`.
+Entering the smoke (a sphere of `cloud-radius`) gives the effects once per player (not again on re-entry), by the usual
+rules. Players on different sides of the smoke cannot see each other at all (bodies, name tags and health bars), but the
+map stays visible. Sounds: `tactical:throwable.smoke_start` / `smoke_loop` (every 4 s) / `smoke_end` (mono). Item model
 `tactical:timed_smoke`. Examples: `items/smoke_potions.yml`.
 
 ## Effects

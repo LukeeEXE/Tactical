@@ -132,17 +132,31 @@ public final class ThrowableService implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent e) {
-        if (e.getHand() != EquipmentSlot.HAND) return;
-        ItemStack item = e.getItem();
+        Player p = e.getPlayer();
+        Action a = e.getAction();
+        boolean left = a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK;
+        ItemStack main = p.getInventory().getItemInMainHand();
+        ItemStack item;
+        int slot;
+        if (e.getHand() == EquipmentSlot.OFF_HAND) {
+            // right-click with the potion in the offhand, when the main hand holds no custom item of its own
+            if (items.definitionOf(main).isPresent()) return;
+            item = e.getItem();
+            slot = 40;
+        } else if (left && main.getType().isAir()) {
+            item = p.getInventory().getItemInOffHand(); // empty main hand: left-click lights the offhand potion
+            slot = 40;
+        } else {
+            item = e.getItem();
+            slot = p.getInventory().getHeldItemSlot();
+        }
         ItemDefinition d = items.definitionOf(item).orElse(null);
         if (d == null || d.throwable() == null) return;
         e.setCancelled(true);
-        Player p = e.getPlayer();
         if (liveMatchOf(p) == null) return;
-        Action a = e.getAction();
-        if (a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK) {
+        if (left) {
             if (!d.throwable().primable() || primed.containsKey(p.getUniqueId())) return; // impact / lingering: no priming
-            primed.put(p.getUniqueId(), new Primed(d, p.getInventory().getHeldItemSlot(), now));
+            primed.put(p.getUniqueId(), new Primed(d, slot, now));
             primedPiece.put(p.getUniqueId(), 1);
             fuse(p, piece(1));
             setFrame(item, 1);
@@ -153,12 +167,16 @@ public final class ThrowableService implements Listener {
 
     private void throwFrom(Player p, ItemDefinition d, ItemStack item) {
         Primed pr = primed.get(p.getUniqueId());
+        if (pr != null && !pr.def().equals(d)) pr = null; // a different potion than the lit one: the lit one keeps burning
         ItemStack look = item.clone();
         look.setAmount(1);
         Snowball ball = p.launchProjectile(Snowball.class, p.getLocation().getDirection().multiply(THROW_SPEED));
         if (!ball.isValid()) return; // launch cancelled (e.g. outside a live round): stays lit in the hand
-        primed.remove(p.getUniqueId());
-        Integer heldPiece = primedPiece.remove(p.getUniqueId());
+        Integer heldPiece = null;
+        if (pr != null) {
+            primed.remove(p.getUniqueId());
+            heldPiece = primedPiece.remove(p.getUniqueId());
+        }
         ball.setItem(look);
         item.setAmount(item.getAmount() - 1);
         if (item.getAmount() > 0) setFrame(item, 0);
@@ -513,18 +531,16 @@ public final class ThrowableService implements Listener {
     private static ThrowableService instance;
     private static final String SMOKE_START = "tactical:throwable.smoke_start", SMOKE_LOOP = "tactical:throwable.smoke_loop",
             SMOKE_END = "tactical:throwable.smoke_end";
-    private static final long SMOKE_LOOP_TICKS = 80, SMOKE_GROW_TICKS = 12, SMOKE_FADE_TICKS = 16;
-    private static final float PUFF_SCALE = 1.7f;
-    /** Outer shell for players inside: beyond the furthest third-person camera distance (4 blocks). */
-    private static final double OUTER_EXTRA = 4.5;
-    private static final float OUTER_PUFF_SCALE = 4.2f;
+    private static final long SMOKE_LOOP_TICKS = 80, SMOKE_GROW_TICKS = 12, SMOKE_FADE_TICKS = 16, SMOKE_TURN_TICKS = 20;
+    /** Turn per SMOKE_TURN_TICKS (radians): a slow spin. */
+    private static final float SMOKE_TURN = (float) Math.toRadians(25);
 
     /**
-     * A smoke sphere: puffs (the big dust sprite as flat item displays, facing the viewer, in the item's colour) only
-     * on its surface, so the inside stays clear. Entering it gives the effects ONCE per player (not again on
-     * re-entry). Players inside also see an outer shell of bigger puffs (radius + 4.5 blocks, only shown to them):
-     * their third-person camera never gets further than ~4 blocks from their head, so it always looks at smoke.
-     * Name tags are hidden between players on different sides of the smoke (see {@link #sameSmoke}).
+     * A smoke: ONE big cube (item display {@code tactical:smoke_cube}: six double-sided walls with an animated, partly
+     * see-through smoke texture in the item's colour), as wide as the smoke, turning slowly; it grows out of the burst
+     * and shrinks away at the end. A custom model can replace it in the pack. Entering the smoke (a sphere of
+     * {@code cloud-radius}) gives the effects ONCE per player (not again on re-entry). Players on different sides of
+     * the smoke cannot see each other at all (bodies and name tags; see {@link #sameSmoke}), but the map stays visible.
      */
     private static final class Smoke {
         final ItemDefinition def;
@@ -532,10 +548,8 @@ public final class ThrowableService implements Listener {
         final Location centre;
         final double radius;
         final long start, end;
-        final List<org.bukkit.entity.ItemDisplay> puffs = new ArrayList<>();
-        /** Only shown to players inside the smoke. */
-        final List<org.bukkit.entity.ItemDisplay> outer = new ArrayList<>();
-        final java.util.Set<UUID> outerShown = new java.util.HashSet<>();
+        org.bukkit.entity.ItemDisplay cube;
+        float angle;
         final java.util.Set<UUID> applied = new java.util.HashSet<>();
 
         Smoke(ItemDefinition def, UUID thrower, Location centre, double radius, long start, long end) {
@@ -550,15 +564,22 @@ public final class ThrowableService implements Listener {
         boolean contains(Location l) {
             return l.getWorld().equals(centre.getWorld()) && l.distanceSquared(centre) < (radius - 0.25) * (radius - 0.25);
         }
+
+        Transformation shape(float scale) {
+            return new Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(angle, 0, 1, 0),
+                    new org.joml.Vector3f(scale), new org.joml.AxisAngle4f());
+        }
     }
 
     private final List<Smoke> smokes = new ArrayList<>();
     /** The smoke each player is inside right now. */
     private final Map<UUID, Smoke> inside = new HashMap<>();
+    /** viewer -> players this service hid from them (players on the other side of a smoke). */
+    private final Map<UUID, java.util.Set<UUID>> hiddenBySmoke = new HashMap<>();
 
     /**
      * Whether two players are on the same side of every smoke: both outside all smoke, or inside the same one.
-     * Name tags only show between such players.
+     * Players (and their name tags) only see each other then.
      */
     public static boolean sameSmoke(UUID a, UUID b) {
         ThrowableService s = instance;
@@ -573,70 +594,27 @@ public final class ThrowableService implements Listener {
             centre.subtract(0, 1, 0);
         }
         centre.setY(Math.floor(centre.getY()) + 0.2);
-        double r = spec.radius();
-        Smoke sm = new Smoke(d, thrower, centre, r, now, now + spec.ticks());
+        Smoke sm = new Smoke(d, thrower, centre, spec.radius(), now, now + spec.ticks());
         w.playSound(centre, SMOKE_START, SoundCategory.PLAYERS, 1.5f, 1f);
         w.playSound(centre, SMOKE_LOOP, SoundCategory.PLAYERS, 1f, 1f);
-        // puffs: evenly spread over the sphere's surface above the floor
-        ItemStack[] puffs = new ItemStack[3]; // three animated variants, out of step
-        for (int v = 0; v < 3; v++) {
-            puffs[v] = new ItemStack(org.bukkit.Material.PAPER);
-            puffs[v].setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key("tactical", "smoke_puff_" + (v + 1)));
-            puffs[v].setData(DataComponentTypes.CUSTOM_MODEL_DATA, CustomModelData.customModelData()
-                    .addColor(Color.fromRGB(d.color().value())).build());
-        }
-        int[] nextPuff = {0};
-        int total = (int) Math.round(4 * Math.PI * r * r * 1.1);
-        double golden = Math.PI * (3 - Math.sqrt(5));
-        List<Vector> offsets = new ArrayList<>();
-        for (int i = 0; i < total; i++) {
-            double y = 1 - 2.0 * (i + 0.5) / total;
-            if (y * r < -0.4) continue; // under the floor
-            double ring = Math.sqrt(1 - y * y), a = golden * i;
-            offsets.add(new Vector(Math.cos(a) * ring * r, y * r, Math.sin(a) * ring * r));
-        }
-        for (Vector off : offsets) {
-            sm.puffs.add(w.spawn(centre, org.bukkit.entity.ItemDisplay.class, disp -> {
-                disp.setItemStack(puffs[nextPuff[0]++ % 3]);
-                disp.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
-                disp.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-                disp.setPersistent(false);
-                disp.setViewRange(2f);
-                disp.setTransformation(new Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(),
-                        new org.joml.Vector3f(0.2f), new org.joml.AxisAngle4f()));
-            }));
-        }
-        // spread out from the burst (once the clients know the displays)
+        ItemStack cube = new ItemStack(org.bukkit.Material.PAPER);
+        cube.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key("tactical", "smoke_cube"));
+        cube.setData(DataComponentTypes.CUSTOM_MODEL_DATA, CustomModelData.customModelData()
+                .addColor(Color.fromRGB(d.color().value())).build());
+        sm.cube = w.spawn(centre, org.bukkit.entity.ItemDisplay.class, disp -> {
+            disp.setItemStack(cube);
+            disp.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+            disp.setPersistent(false);
+            disp.setViewRange(3f);
+            disp.setTransformation(sm.shape(0.2f));
+        });
+        // grows out of the burst (once the clients know the display)
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            for (int i = 0; i < sm.puffs.size(); i++) {
-                org.bukkit.entity.ItemDisplay disp = sm.puffs.get(i);
-                if (!disp.isValid()) continue;
-                Vector off = offsets.get(i);
-                disp.setInterpolationDelay(0);
-                disp.setInterpolationDuration((int) SMOKE_GROW_TICKS);
-                disp.setTransformation(new Transformation(new org.joml.Vector3f((float) off.getX(), (float) off.getY(), (float) off.getZ()),
-                        new org.joml.AxisAngle4f(), new org.joml.Vector3f(PUFF_SCALE), new org.joml.AxisAngle4f()));
-            }
+            if (!sm.cube.isValid()) return;
+            sm.cube.setInterpolationDelay(0);
+            sm.cube.setInterpolationDuration((int) SMOKE_GROW_TICKS);
+            sm.cube.setTransformation(sm.shape((float) (2 * sm.radius)));
         }, 2L);
-        // the outer shell, only for players inside (see Smoke)
-        double ro = r + OUTER_EXTRA;
-        int outerTotal = (int) Math.round(4 * Math.PI * ro * ro / (OUTER_PUFF_SCALE * OUTER_PUFF_SCALE * 0.55));
-        for (int i = 0; i < outerTotal; i++) {
-            double y = 1 - 2.0 * (i + 0.5) / outerTotal;
-            if (y * ro < -1.0) continue;
-            double ring = Math.sqrt(1 - y * y), a = golden * i;
-            Location at2 = centre.clone().add(Math.cos(a) * ring * ro, y * ro, Math.sin(a) * ring * ro);
-            sm.outer.add(w.spawn(at2, org.bukkit.entity.ItemDisplay.class, disp -> {
-                disp.setItemStack(puffs[nextPuff[0]++ % 3]);
-                disp.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
-                disp.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
-                disp.setPersistent(false);
-                disp.setVisibleByDefault(false);
-                disp.setViewRange(2f);
-                disp.setTransformation(new Transformation(new org.joml.Vector3f(), new org.joml.AxisAngle4f(),
-                        new org.joml.Vector3f(OUTER_PUFF_SCALE), new org.joml.AxisAngle4f()));
-            }));
-        }
         smokes.add(sm);
     }
 
@@ -653,14 +631,50 @@ public final class ThrowableService implements Listener {
             if (age > 0 && age % SMOKE_LOOP_TICKS == 0 && sm.end - now > 20) {
                 sm.centre.getWorld().playSound(sm.centre, SMOKE_LOOP, SoundCategory.PLAYERS, 1f, 1f);
             }
+            if (age >= SMOKE_GROW_TICKS + 2 && age % SMOKE_TURN_TICKS == 0 && sm.cube.isValid()) { // slow spin
+                sm.angle += SMOKE_TURN;
+                sm.cube.setInterpolationDelay(0);
+                sm.cube.setInterpolationDuration((int) SMOKE_TURN_TICKS);
+                sm.cube.setTransformation(sm.shape((float) (2 * sm.radius)));
+            }
             if (age < SMOKE_GROW_TICKS / 2) continue; // let it spread out first
             GameMatch m = matches.matchOf(sm.thrower).orElse(null);
             for (Player p : sm.centre.getWorld().getPlayers()) {
                 boolean in = sm.contains(p.getLocation().add(0, 0.9, 0));
                 if (in) inside.put(p.getUniqueId(), sm);
                 else if (inside.get(p.getUniqueId()) == sm) inside.remove(p.getUniqueId());
-                showOuter(sm, p, in);
                 if (in && m != null) enterSmoke(sm, m, p);
+            }
+        }
+        syncSmokeHiding();
+    }
+
+    /** Players on different sides of a smoke do not see each other; everyone else sees everyone (as before). */
+    private void syncSmokeHiding() {
+        if (smokes.isEmpty() && hiddenBySmoke.isEmpty()) return;
+        java.util.Set<World> worlds = new java.util.HashSet<>();
+        for (Smoke sm : smokes) worlds.add(sm.centre.getWorld());
+        for (UUID v : hiddenBySmoke.keySet()) {
+            Player p = Bukkit.getPlayer(v);
+            if (p != null) worlds.add(p.getWorld());
+        }
+        for (World w : worlds) {
+            for (Player viewer : w.getPlayers()) {
+                java.util.Set<UUID> hidden = hiddenBySmoke.computeIfAbsent(viewer.getUniqueId(), k -> new java.util.HashSet<>());
+                for (Player target : w.getPlayers()) {
+                    if (target == viewer) continue;
+                    boolean hide = !sameSmoke(viewer.getUniqueId(), target.getUniqueId());
+                    if (hide && hidden.add(target.getUniqueId())) viewer.hideEntity(plugin, target);
+                    else if (!hide && hidden.remove(target.getUniqueId())) viewer.showEntity(plugin, target);
+                }
+                // players who left the world are shown again
+                hidden.removeIf(id -> {
+                    Player t = Bukkit.getPlayer(id);
+                    if (t != null && t.getWorld().equals(w)) return false;
+                    if (t != null) viewer.showEntity(plugin, t);
+                    return true;
+                });
+                if (hidden.isEmpty()) hiddenBySmoke.remove(viewer.getUniqueId());
             }
         }
     }
@@ -682,42 +696,23 @@ public final class ThrowableService implements Listener {
         });
     }
 
-    /** The outer shell is shown to a player while they are inside the smoke. */
-    private void showOuter(Smoke sm, Player p, boolean in) {
-        boolean shown = sm.outerShown.contains(p.getUniqueId());
-        if (in == shown) return;
-        for (org.bukkit.entity.ItemDisplay d : sm.outer) {
-            if (!d.isValid()) continue;
-            if (in) p.showEntity(plugin, d);
-            else p.hideEntity(plugin, d);
-        }
-        if (in) sm.outerShown.add(p.getUniqueId());
-        else sm.outerShown.remove(p.getUniqueId());
-    }
-
-    /** Removes the outer shell, shrinks the puffs into the centre, plays the end sound. */
+    /** Shrinks the cube away and plays the end sound; players see each other again on the next tick. */
     private void endSmoke(Smoke sm, boolean animate) {
-        for (org.bukkit.entity.ItemDisplay d : sm.outer) if (d.isValid()) d.remove();
-        sm.outer.clear();
-        sm.outerShown.clear();
         inside.values().removeIf(x -> x == sm);
         stopSound(sm.centre.getWorld(), SMOKE_LOOP);
         if (!animate) {
-            for (org.bukkit.entity.ItemDisplay d : sm.puffs) if (d.isValid()) d.remove();
+            if (sm.cube != null && sm.cube.isValid()) sm.cube.remove();
+            syncSmokeHiding();
             return;
         }
         sm.centre.getWorld().playSound(sm.centre, SMOKE_END, SoundCategory.PLAYERS, 1.5f, 1f);
-        for (org.bukkit.entity.ItemDisplay d : sm.puffs) {
-            if (!d.isValid()) continue;
-            Transformation t = d.getTransformation();
-            d.setInterpolationDelay(0);
-            d.setInterpolationDuration((int) SMOKE_FADE_TICKS);
-            d.setTransformation(new Transformation(t.getTranslation().mul(1.15f), t.getLeftRotation(),
-                    new org.joml.Vector3f(0f), t.getRightRotation()));
+        if (sm.cube != null && sm.cube.isValid()) {
+            sm.cube.setInterpolationDelay(0);
+            sm.cube.setInterpolationDuration((int) SMOKE_FADE_TICKS);
+            sm.cube.setTransformation(sm.shape(0f));
+            org.bukkit.entity.ItemDisplay c = sm.cube;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> { if (c.isValid()) c.remove(); }, SMOKE_FADE_TICKS + 1);
         }
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            for (org.bukkit.entity.ItemDisplay d : sm.puffs) if (d.isValid()) d.remove();
-        }, SMOKE_FADE_TICKS + 1);
     }
 
     /** Free line from the burst to the player's eyes or feet. */
@@ -765,7 +760,8 @@ public final class ThrowableService implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         inside.remove(e.getPlayer().getUniqueId());
-        for (Smoke sm : smokes) sm.outerShown.remove(e.getPlayer().getUniqueId());
+        hiddenBySmoke.remove(e.getPlayer().getUniqueId());
+        for (java.util.Set<UUID> h : hiddenBySmoke.values()) h.remove(e.getPlayer().getUniqueId());
         primed.remove(e.getPlayer().getUniqueId());
         primedPiece.remove(e.getPlayer().getUniqueId());
     }

@@ -253,8 +253,9 @@ public final class ItemService implements Service, Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onUse(PlayerInteractEvent e) {
-        if (e.getHand() != EquipmentSlot.HAND) return;
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        // the offhand is used when the main hand does not hold a custom item of its own
+        if (e.getHand() == EquipmentSlot.OFF_HAND && definitionOf(e.getPlayer().getInventory().getItemInMainHand()).isPresent()) return;
         ItemStack item = e.getItem();
         ItemDefinition d = definitionOf(item).orElse(null);
         if (d == null || !d.type().equals("shot")) return;
@@ -270,6 +271,7 @@ public final class ItemService implements Service, Listener {
     public void onPunch(EntityDamageByEntityEvent e) {
         if (!(e.getDamager() instanceof Player source) || !(e.getEntity() instanceof Player target)) return;
         ItemStack item = source.getInventory().getItemInMainHand();
+        if (item.getType().isAir()) item = source.getInventory().getItemInOffHand(); // empty main hand: the offhand shot
         ItemDefinition d = definitionOf(item).orElse(null);
         if (d == null || !d.type().equals("shot")) return;
         GameMatch m = liveMatchOf(source).orElse(null);
