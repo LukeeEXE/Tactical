@@ -137,8 +137,8 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         h.put("map_version", m.version());
         h.put("map_name", m.name());
         Map<String, Object> sites = new LinkedHashMap<>();
-        m.sites().values().forEach(s -> sites.put(s.id(), Map.of("min", List.of(s.region().min().x(), s.region().min().y(), s.region().min().z()),
-                "max", List.of(s.region().max().x(), s.region().max().y(), s.region().max().z()))));
+        m.sites().values().forEach(s -> sites.put(s.id(), Map.of("outline",
+                s.outline().points().stream().map(pt -> List.of(pt.x(), pt.y(), pt.z())).toList())));
         h.put("map_sites", sites);
         return h;
     }

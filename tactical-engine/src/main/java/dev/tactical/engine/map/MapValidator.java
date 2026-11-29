@@ -41,17 +41,18 @@ public final class MapValidator {
         List<BombSite> sites = List.copyOf(m.sites().values());
         for (int i = 0; i < sites.size(); i++) {
             BombSite s = sites.get(i);
-            if (m.bounds() != null && !m.bounds().contains(s.region())) {
+            if (s.outline().tooLarge()) p.add(err("Bomb site " + s.id() + " is too large (max " + dev.tactical.engine.geo.SiteOutline.MAX_SPAN + " blocks across)."));
+            if (m.bounds() != null && !s.outline().insideXZ(m.bounds())) {
                 p.add(err("Bomb site " + s.id() + " is not fully inside the map boundaries."));
             }
-            if (s.region().volume() < 4) p.add(err("Bomb site " + s.id() + " is too small to plant in."));
+            if (s.outline().area() < 4) p.add(err("Bomb site " + s.id() + " is too small to plant in."));
             for (int j = i + 1; j < sites.size(); j++) {
-                if (s.region().intersects(sites.get(j).region())) {
+                if (s.outline().overlaps(sites.get(j).outline())) {
                     p.add(err("Bomb sites " + s.id() + " and " + sites.get(j).id() + " overlap."));
                 }
             }
             for (SpawnPoint sp : concat(m.attackerSpawns(), m.defenderSpawns())) {
-                if (s.region().contains(sp.x(), sp.y(), sp.z())) {
+                if (s.outline().contains(sp.x(), sp.y(), sp.z())) {
                     p.add(err("A spawn point is inside bomb site " + s.id() + "."));
                     break;
                 }
@@ -62,9 +63,6 @@ public final class MapValidator {
                 p.add(err("Barrier '" + b.name() + "' is not inside the map boundaries."));
             }
             if (b.region().volume() > 20_000) p.add(err("Barrier '" + b.name() + "' is too large (max 20000 blocks)."));
-        }
-        for (Region r : m.constructionRegions()) {
-            if (m.bounds() != null && !m.bounds().contains(r)) p.add(err("A construction region is outside the map boundaries."));
         }
         if (m.bombSpawn() == null) {
             p.add(warn("No bomb spawn set (/game map bombspawn): the bomb starts at the first attacker spawn."));

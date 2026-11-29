@@ -650,7 +650,7 @@ public final class BombController {
 
     Optional<BombSite> siteAt(Location l) {
         for (BombSite s : sites.values()) {
-            if (s.region().contains(l.getX(), l.getY(), l.getZ())) return Optional.of(s);
+            if (s.outline().contains(l.getX(), l.getY(), l.getZ())) return Optional.of(s);
         }
         return Optional.empty();
     }

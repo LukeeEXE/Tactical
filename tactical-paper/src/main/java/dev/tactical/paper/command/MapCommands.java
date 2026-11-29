@@ -128,6 +128,11 @@ public final class MapCommands {
                 .then(Commands.literal("site")
                         .then(Commands.literal("add").then(Commands.argument("site", StringArgumentType.word())
                                 .executes(ctx -> siteAdd(ctx, s(ctx, "site")))))
+                        .then(Commands.literal("outline").then(Commands.literal("clear").executes(ctx -> {
+                            if (ctx.getSource().getExecutor() instanceof Player p) editor.session(p).outline().clear();
+                            reply(ctx, "Outline cleared.", NamedTextColor.GRAY);
+                            return 1;
+                        })))
                         .then(Commands.literal("remove").then(Commands.argument("site", StringArgumentType.word())
                                 .executes(ctx -> edit(ctx, m -> {
                                     Map<String, BombSite> sites = new LinkedHashMap<>(m.sites());
@@ -144,14 +149,6 @@ public final class MapCommands {
                                     if (!list.removeIf(b -> b.name().equals(s(ctx, "name")))) throw new IllegalArgumentException("No such barrier");
                                     return m.withBarriers(list, now());
                                 }, "REMOVE_BARRIER")))))
-                .then(Commands.literal("construction")
-                        .then(Commands.literal("add").executes(ctx -> withSelection(ctx, r -> edit(ctx, m -> {
-                            List<Region> list = new ArrayList<>(m.constructionRegions());
-                            list.add(r);
-                            return m.withConstructionRegions(list, now());
-                        }, "ADD_CONSTRUCTION_REGION"))))
-                        .then(Commands.literal("clear").executes(ctx -> edit(ctx, m -> m.withConstructionRegions(List.of(), now()),
-                                "CLEAR_CONSTRUCTION_REGIONS"))))
                 .then(Commands.literal("bombspawn")
                         .then(Commands.literal("set").executes(this::bombSpawnSet))
                         .then(Commands.literal("clear").executes(ctx -> edit(ctx, m -> m.withBombSpawn(null, now()), "CLEAR_BOMB_SPAWN"))))
@@ -215,7 +212,7 @@ public final class MapCommands {
         audit.record(p, "MAP_CREATE", id, "");
         ok(ctx, "Created map '" + id + "' and opened its empty template world. Build it, then set:");
         reply(ctx, " /game map wand, /game map bounds, /game map spawn add attackers|defenders,", NamedTextColor.GRAY);
-        reply(ctx, " /game map site add A, /game map barrier add <name> glass-only, /game map validate, /game map publish", NamedTextColor.GRAY);
+        reply(ctx, " sneak + right-click a site's outline with the wand, /game map site add A, /game map barrier add <name> glass-only, /game map validate, /game map publish", NamedTextColor.GRAY);
         return 1;
     }
 
@@ -243,13 +240,13 @@ public final class MapCommands {
                 + ", modes " + String.join(",", m.modes()), NamedTextColor.YELLOW);
         reply(ctx, "bounds " + (m.bounds() == null ? "NOT SET" : m.bounds()) + ", void-y " + m.voidY(), NamedTextColor.GRAY);
         reply(ctx, "spawns: " + m.attackerSpawns().size() + " attackers, " + m.defenderSpawns().size() + " defenders", NamedTextColor.GRAY);
-        for (BombSite s : m.sites().values()) reply(ctx, "site " + s.id() + ": " + s.region(), NamedTextColor.GRAY);
+        for (BombSite s : m.sites().values()) reply(ctx, "site " + s.id() + ": " + s.outline(), NamedTextColor.GRAY);
         for (Barrier b : m.barriers()) reply(ctx, "barrier " + b.name() + ": " + b.region()
                 + (b.onlyMaterials().isEmpty() ? "" : " only " + b.onlyMaterials()), NamedTextColor.GRAY);
         reply(ctx, "bomb spawn " + (m.bombSpawn() == null ? "NOT SET (first attacker spawn is used)"
                 : m.bombSpawn().x() + " " + m.bombSpawn().y() + " " + m.bombSpawn().z()), NamedTextColor.GRAY);
         for (var k : m.pickups()) reply(ctx, "pickup " + k.amount() + "x " + k.item() + " at " + k.x() + " " + k.y() + " " + k.z(), NamedTextColor.GRAY);
-        reply(ctx, "construction regions: " + m.constructionRegions().size() + ", kits: " + m.kits().mode()
+        reply(ctx, "kits: " + m.kits().mode()
                 + (m.kits().kits().isEmpty() ? "" : " " + m.kits().kits()), NamedTextColor.GRAY);
         return 1;
     }
@@ -348,13 +345,34 @@ public final class MapCommands {
         }, "REMOVE_SPAWN");
     }
 
+    /**
+     * The site's shape: the outline drawn with the wand (sneak + right-click blocks around the site, in order; at least
+     * 3 points; it is cleared once used), or else the wand's two corners as a rectangle. No height limit either way.
+     */
     private int siteAdd(CommandContext<CommandSourceStack> ctx, String site) {
         if (!MapCodec.SITE_ID.matcher(site).matches()) return fail(ctx, "Site id must be 1-16 letters/digits/_");
-        return withSelection(ctx, r -> edit(ctx, m -> {
+        if (!(ctx.getSource().getExecutor() instanceof Player p)) return fail(ctx, "Players only");
+        MapEditorService.Session session = editor.session(p);
+        dev.tactical.engine.geo.SiteOutline outline;
+        if (session.outline().size() >= 3) {
+            outline = new dev.tactical.engine.geo.SiteOutline(session.outline());
+        } else if (session.selection().isPresent()) {
+            outline = dev.tactical.engine.geo.SiteOutline.of(session.selection().get());
+        } else {
+            return fail(ctx, "Draw the site's outline first: sneak + right-click the blocks around it with the map wand "
+                    + "(sneak + left-click removes the last point), or select two corners.");
+        }
+        if (outline.tooLarge()) return fail(ctx, "That site is too large.");
+        int r = edit(ctx, m -> {
             Map<String, BombSite> sites = new LinkedHashMap<>(m.sites());
-            sites.put(site, new BombSite(site, site, r));
+            sites.put(site, new BombSite(site, site, outline));
             return m.withSites(sites, now());
-        }, "SET_SITE"));
+        }, "SET_SITE");
+        if (r > 0) {
+            session.outline().clear();
+            reply(ctx, "Site " + site + ": " + outline, NamedTextColor.GREEN);
+        }
+        return r;
     }
 
     private int barrierAdd(CommandContext<CommandSourceStack> ctx, boolean glassOnly) {

@@ -9,7 +9,7 @@ Every change is saved immediately to `plugins/Tactical/maps/<id>.yml`. The previ
 ```
 - Build the map normally. The template world (`tactical:map_ascent`) is only ever used for editing.
 - `/game map edit <id>` comes back to it later; `/game map leave` returns to the lobby.
-- Particle previews: white = boundaries, red = bomb sites, aqua = barriers, lime = construction zones, yellow = your selection, green sparkles = pickups, orange column = bomb spawn. Red and blue columns mark attacker and defender spawns. Toggle with `/game map preview`.
+- Particle previews: white = boundaries, red = bomb sites (their outlines), aqua = barriers, yellow = your selection / the site outline you are drawing, green sparkles = pickups, orange column = bomb spawn. Red and blue columns mark attacker and defender spawns. Toggle with `/game map preview`.
 
 ## 2. Configure
 Get the selection wand with `/game map wand`: left-click a block for corner 1, right-click a block for corner 2.
@@ -20,10 +20,10 @@ Get the selection wand with `/game map wand`: left-click a block for corner 1, r
 | `/game map voidy <y>` | Height below which players are eliminated. |
 | `/game map spawn add attackers` / `defenders` | Adds a spawn at your feet, facing your direction rounded to 15°. Add one per player (5 per team). |
 | `/game map spawn removenearest` / `spawn clear <team>` | Removes spawns. |
-| `/game map site add A` / `site remove A` | Sets a bomb site from the selection. Two or three sites are normal. |
+| `/game map site add A` / `site remove A` | Sets bomb site A from the outline you drew (or, without one, the two wand corners as a rectangle). Two or three sites are normal. |
+| sneak + right-click blocks with the wand | Draws a bomb site outline: click the blocks at its corners in order (any shape, e.g. an L; at least 3). Sneak + left-click removes the last point; `/game map site outline clear` starts over. Sites have NO height limit: a player is on the site if their block column is inside the outline (the outline blocks count). |
 | `/game map barrier add atk_wall glass-only` | Spawn wall: the blocks in the selection are removed when the buy phase ends and restored every round. Add `glass-only` to only remove glass in the region. |
 | `/game map barrier remove <name>` | Removes a barrier. |
-| `/game map construction add` / `clear` | Zones where construction blocks may be placed (used from Phase 3). |
 | `/game map bombspawn set` / `bombspawn clear` | Where the bomb lies on the ground at the start of every round (your block, dropped onto the ground below). Attackers pick it up by walking over it. Unset: the first attacker spawn is used (the validator warns). |
 | `/game map pickup add <item> [amount]` / `removenearest` / `clear` | Items lying on the map at your position (e.g. `golden_apple 2`). They respawn each round, never despawn, and only alive players can pick them up. Shown as green particles. |
 | `/game map kits all` / `whitelist <kits…>` / `blacklist <kits…>` | Map-specific kit availability. |
@@ -84,3 +84,10 @@ Pool changes affect future matches only. A pool with no selectable maps is repor
 | Template worlds | `<level>/dimensions/tactical/map_<id>/`. Back these up: they are your builds. |
 | Snapshots | `plugins/Tactical/maps/snapshots/<id>/` |
 | Match instances | `<level>/dimensions/tactical/inst_<matchid>/`. Temporary; deleted after each match and on startup. |
+
+## Bomb site outlines in matches
+Every bomb site shows a glowing outline in matches (pack model `tactical:site_glow`, an animated strip): one item
+display per block edge of the site, standing on the floor. It appears at the start of each round and disappears once
+the bomb is planted (or the round ends). Old box-shaped sites load as their four corners (`region:` becomes `outline:`
+the next time the map is saved). Construction zones and per-map shops were scrapped (`construction:` / `shop:` in old
+map files are ignored).

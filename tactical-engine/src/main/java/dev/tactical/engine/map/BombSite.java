@@ -1,6 +1,7 @@
 package dev.tactical.engine.map;
 
-import dev.tactical.engine.geo.Region;
+import dev.tactical.engine.geo.SiteOutline;
 
-public record BombSite(String id, String displayName, Region region) {
+/** A bomb site: its outline (any shape, no height limit). */
+public record BombSite(String id, String displayName, SiteOutline outline) {
 }

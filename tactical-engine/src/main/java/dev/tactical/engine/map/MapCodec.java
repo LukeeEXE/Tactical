@@ -52,9 +52,24 @@ public final class MapCodec {
         for (Map.Entry<String, ConfigNode> e : root.child("bomb-sites").children().entrySet()) {
             ConfigNode s = e.getValue();
             if (!SITE_ID.matcher(e.getKey()).matches()) s.error("site id must be 1-16 letters/digits/_");
-            s.warnUnknownKeys(List.of("display-name", "region"));
-            Region r = region(s.child("region"));
-            if (r != null) sites.put(e.getKey(), new BombSite(e.getKey(), s.string("display-name", e.getKey()), r));
+            s.warnUnknownKeys(List.of("display-name", "region", "outline"));
+            dev.tactical.engine.geo.SiteOutline outline = null;
+            if (s.has("outline")) {
+                List<BlockPos> pts = new ArrayList<>();
+                for (ConfigNode pn : s.child("outline").list()) {
+                    BlockPos bp = pos(pn);
+                    if (bp == null) pn.error("an outline point is [x, y, z]");
+                    else pts.add(bp);
+                }
+                if (pts.size() < 3) s.child("outline").error("a site outline needs at least 3 points");
+                else outline = new dev.tactical.engine.geo.SiteOutline(pts);
+            } else if (s.has("region")) {
+                Region r = region(s.child("region")); // an old box site: its four corners
+                if (r != null) outline = dev.tactical.engine.geo.SiteOutline.of(r);
+            } else {
+                s.error("a site needs an outline");
+            }
+            if (outline != null) sites.put(e.getKey(), new BombSite(e.getKey(), s.string("display-name", e.getKey()), outline));
         }
 
         List<Barrier> barriers = new ArrayList<>();
@@ -65,13 +80,7 @@ public final class MapCodec {
             if (r != null) barriers.add(new Barrier(e.getKey(), r, b.stringList("only")));
         }
 
-        List<Region> construction = new ArrayList<>();
-        ConfigNode cons = root.child("construction");
-        cons.warnUnknownKeys(List.of("allowed-regions"));
-        for (ConfigNode n : cons.child("allowed-regions").list()) {
-            Region r = region(n);
-            if (r != null) construction.add(r);
-        }
+        List<Region> construction = List.of(); // construction zones were scrapped: blocks go anywhere ("construction" is ignored)
 
         List<Pickup> pickups = new ArrayList<>();
         for (ConfigNode n : root.child("pickups").list()) {
@@ -93,7 +102,7 @@ public final class MapCodec {
         k.warnUnknownKeys(List.of("mode", "list"));
         KitRestriction kits = new KitRestriction(k.enumValue("mode", KitRestriction.Mode.class, KitRestriction.Mode.ALL),
                 Set.copyOf(k.stringList("list")));
-        String shop = root.string("shop", "default");
+        String shop = "default"; // per-map shops were scrapped ("shop" is ignored): every kit has its own shop
         long updated = (long) root.number("updated-at", 0, 0, Double.MAX_VALUE);
 
         if (root.report().errors().size() > before) return Optional.empty();
@@ -122,7 +131,7 @@ public final class MapCodec {
         for (BombSite s : m.sites().values().stream().sorted((a, b) -> a.id().compareTo(b.id())).toList()) {
             Map<String, Object> so = new LinkedHashMap<>();
             so.put("display-name", s.displayName());
-            so.put("region", region(s.region()));
+            so.put("outline", s.outline().points().stream().map(p -> List.of(p.x(), p.y(), p.z())).toList());
             sites.put(s.id(), so);
         }
         o.put("bomb-sites", sites);
@@ -134,7 +143,6 @@ public final class MapCodec {
             barriers.put(b.name(), bo);
         }
         o.put("barriers", barriers);
-        o.put("construction", Map.of("allowed-regions", m.constructionRegions().stream().map(MapCodec::region).toList()));
         List<Map<String, Object>> pickups = new ArrayList<>();
         for (Pickup p : m.pickups()) {
             Map<String, Object> po = new LinkedHashMap<>();
@@ -157,7 +165,6 @@ public final class MapCodec {
         kits.put("mode", m.kits().mode().name().toLowerCase(Locale.ROOT));
         kits.put("list", m.kits().kits().stream().sorted().toList());
         o.put("kits", kits);
-        o.put("shop", m.shop());
         o.put("updated-at", m.updatedAt());
         return o;
     }

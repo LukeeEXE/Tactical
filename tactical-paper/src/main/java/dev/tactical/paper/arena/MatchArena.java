@@ -112,7 +112,11 @@ public final class MatchArena {
                 for (Player p : match.onlinePlayers()) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1f);
                 if (removed > 0) log.fine("[match=" + match.id() + "] removed " + removed + " barrier blocks");
             }
-            case MatchFlowEvent.RoundEnded e -> bomb.onRoundEnd();
+            case MatchFlowEvent.RoundEnded e -> {
+                siteOutlines.hide();
+                bomb.onRoundEnd();
+            }
+            case MatchFlowEvent.BombPlanted e -> siteOutlines.hide(); // the sites are done
             case MatchFlowEvent.PlayerEliminated e -> onEliminated(e.victim());
             case MatchFlowEvent.BombDetonated e -> bomb.onDetonated();
             case MatchFlowEvent.PlayerReconnected e -> {
@@ -133,6 +137,7 @@ public final class MatchArena {
     private void startRound() {
         placed.clear();
         int restored = journal.restoreAll();
+        siteOutlines.show(world, map.sites().values());
         if (restored > 0) {
             match.recorder().record(EventTypes.BLOCK_CHANGE, List.of(), null, Map.of("action", "round_reset", "blocks", restored));
         }
@@ -328,6 +333,8 @@ public final class MatchArena {
         return 0;
     }
 
+    private final SiteOutlines siteOutlines = new SiteOutlines();
+
     /** Blocks players placed this round (construction blocks, cobwebs): the only blocks they may break. */
     private final java.util.Set<dev.tactical.engine.geo.BlockPos> placed = new java.util.HashSet<>();
 
@@ -395,6 +402,7 @@ public final class MatchArena {
 
     /** Moves everyone out of the instance (participants and anyone else) and removes match entities. */
     public void evacuate() {
+        siteOutlines.hide();
         bomb.removeEntities();
         removePickups();
         for (Player p : List.copyOf(world.getPlayers())) {

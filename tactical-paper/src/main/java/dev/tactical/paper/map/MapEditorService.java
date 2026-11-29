@@ -52,6 +52,12 @@ public final class MapEditorService implements Service, Listener {
         private BlockPos pos1;
         private BlockPos pos2;
         private boolean preview = true;
+        /** Bomb site outline being drawn: sneak + right-click adds a point, sneak + left-click removes the last. */
+        private final List<BlockPos> outline = new ArrayList<>();
+
+        public List<BlockPos> outline() {
+            return outline;
+        }
 
         public Optional<String> mapId() {
             return Optional.ofNullable(mapId);
@@ -148,6 +154,18 @@ public final class MapEditorService implements Service, Listener {
         Block b = e.getClickedBlock();
         BlockPos pos = new BlockPos(b.getX(), b.getY(), b.getZ());
         Session s = session(p);
+        if (p.isSneaking()) { // drawing a bomb site outline
+            if (e.getAction() == Action.RIGHT_CLICK_BLOCK) {
+                s.outline.add(pos);
+            } else if (e.getAction() == Action.LEFT_CLICK_BLOCK && !s.outline.isEmpty()) {
+                s.outline.remove(s.outline.size() - 1);
+            } else {
+                return;
+            }
+            p.sendActionBar(Component.text("Site outline: " + s.outline.size() + " point(s)"
+                    + (s.outline.size() >= 3 ? " - /game map site add <id>" : ""), NamedTextColor.RED));
+            return;
+        }
         if (e.getAction() == Action.LEFT_CLICK_BLOCK) s.pos1 = pos;
         else if (e.getAction() == Action.RIGHT_CLICK_BLOCK) s.pos2 = pos;
         else return;
@@ -175,7 +193,7 @@ public final class MapEditorService implements Service, Listener {
             }
         }
         for (BombSite site : def.sites().values()) {
-            if (!hasStandableSpot(w, site.region())) {
+            if (!hasStandableSpot(w, site.outline())) {
                 p.add(new MapValidator.Problem(true, "Bomb site " + site.id() + " has no spot a player can stand on (accessibility)."));
             }
         }
@@ -216,14 +234,12 @@ public final class MapEditorService implements Service, Listener {
                 || barrier.onlyMaterials().contains(b.getType().getKey().getKey());
     }
 
-    private static boolean hasStandableSpot(World w, Region r) {
-        for (int x = r.min().x(); x <= r.max().x(); x++) {
-            for (int z = r.min().z(); z <= r.max().z(); z++) {
-                for (int y = r.min().y(); y <= r.max().y(); y++) {
-                    Block b = w.getBlockAt(x, y, z);
-                    if (b.isPassable() && b.getRelative(0, 1, 0).isPassable() && b.getRelative(0, -1, 0).getType().isSolid()) {
-                        return true;
-                    }
+    private static boolean hasStandableSpot(World w, dev.tactical.engine.geo.SiteOutline o) {
+        for (int[] c : o.columns()) {
+            for (int y = o.minY() - 8; y <= o.maxY() + 8; y++) {
+                Block b = w.getBlockAt(c[0], y, c[1]);
+                if (b.isPassable() && b.getRelative(0, 1, 0).isPassable() && b.getRelative(0, -1, 0).getType().isSolid()) {
+                    return true;
                 }
             }
         }
@@ -241,9 +257,9 @@ public final class MapEditorService implements Service, Listener {
             if (def == null || !p.getWorld().getKey().equals(MapWorlds.templateKey(def.id()))) continue;
             int[] budget = {900};
             if (def.bounds() != null) outline(p, def.bounds(), Color.WHITE, 2.0, budget);
-            for (BombSite site : def.sites().values()) outline(p, site.region(), Color.RED, 0.5, budget);
+            for (BombSite site : def.sites().values()) polygon(p, site.outline().points(), true, Color.RED, budget);
+            if (!s.outline.isEmpty()) polygon(p, s.outline, s.outline.size() >= 3, Color.YELLOW, budget);
             for (Barrier b : def.barriers()) outline(p, b.region(), Color.AQUA, 0.5, budget);
-            for (Region r : def.constructionRegions()) outline(p, r, Color.LIME, 1.0, budget);
             s.selection().ifPresent(r -> outline(p, r, Color.YELLOW, 0.5, budget));
             for (SpawnPoint sp : def.attackerSpawns()) column(p, sp, Color.fromRGB(255, 60, 60));
             for (SpawnPoint sp : def.defenderSpawns()) column(p, sp, Color.fromRGB(60, 120, 255));
@@ -277,6 +293,31 @@ public final class MapEditorService implements Service, Listener {
             for (int i = 0; i <= n && budget[0] > 0; i++) {
                 double t = (double) i / n;
                 double x = e[0] + (e[3] - e[0]) * t, y = e[1] + (e[4] - e[1]) * t, z = e[2] + (e[5] - e[2]) * t;
+                if (sq(x - eye.getX()) + sq(y - eye.getY()) + sq(z - eye.getZ()) > 48 * 48) continue;
+                p.spawnParticle(Particle.DUST, x, y, z, 1, dust);
+                budget[0]--;
+            }
+        }
+    }
+
+    /** A site outline: lines through the outline blocks' centres, just above them (closed when {@code closed}). */
+    private static void polygon(Player p, List<BlockPos> pts, boolean closed, Color c, int[] budget) {
+        Particle.DustOptions dust = new Particle.DustOptions(c, 1.0f);
+        org.bukkit.Location eye = p.getLocation();
+        for (BlockPos pt : pts) { // the points themselves: a short column
+            for (double y = 1.1; y < 2.2 && budget[0] > 0; y += 0.35) {
+                p.spawnParticle(Particle.DUST, pt.x() + 0.5, pt.y() + y, pt.z() + 0.5, 1, dust);
+                budget[0]--;
+            }
+        }
+        int n = pts.size();
+        for (int i = 0; i < (closed ? n : n - 1); i++) {
+            BlockPos a = pts.get(i), b = pts.get((i + 1) % n);
+            double len = Math.sqrt(sq(b.x() - a.x()) + sq(b.y() - a.y()) + sq(b.z() - a.z()));
+            int steps = Math.max(1, (int) (len / 0.5));
+            for (int k = 0; k <= steps && budget[0] > 0; k++) {
+                double t = (double) k / steps;
+                double x = a.x() + 0.5 + (b.x() - a.x()) * t, y = a.y() + 1.1 + (b.y() - a.y()) * t, z = a.z() + 0.5 + (b.z() - a.z()) * t;
                 if (sq(x - eye.getX()) + sq(y - eye.getY()) + sq(z - eye.getZ()) > 48 * 48) continue;
                 p.spawnParticle(Particle.DUST, x, y, z, 1, dust);
                 budget[0]--;

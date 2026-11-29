@@ -590,6 +590,12 @@ public final class PackBuilder {
             files.put("assets/tactical/items/" + tnt + ".json", ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"tactical:item/"
                     + tnt + "\"}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
+        // Bomb site outline (tactical:site_glow): a thin animated strip, shown as item displays along every site edge.
+        files.put("assets/tactical/textures/block/site_glow.png", bundled("pack/site/site_glow.png"));
+        files.put("assets/tactical/textures/block/site_glow.png.mcmeta", bundled("pack/site/site_glow.png.mcmeta"));
+        files.put("assets/tactical/models/item/site_glow.json", bundled("pack/site/site_glow_model.json"));
+        files.put("assets/tactical/items/site_glow.json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"tactical:item/site_glow\"}}"
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         // Weapons: the Longbow and Compound Crossbow (vanilla bow / crossbow states) and the Stone Great Sword.
         addWeaponModels(files);
         // TNT blocks / primed TNT: the regular look, and unstable=true (never on a map) as the opponents' look

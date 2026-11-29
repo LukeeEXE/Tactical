@@ -27,8 +27,8 @@ class MapTest {
         m = m.withBounds(Region.of(new BlockPos(-100, 0, -100), new BlockPos(100, 100, 100)), now);
         m = m.withSpawns(List.of(new SpawnPoint(-50, 10, 0, 90, 0)), List.of(new SpawnPoint(50, 10, 0, -90, 0)), now);
         m = m.withSites(Map.of(
-                "A", new BombSite("A", "A", Region.of(new BlockPos(0, 9, 30), new BlockPos(10, 12, 40))),
-                "B", new BombSite("B", "B", Region.of(new BlockPos(0, 9, -40), new BlockPos(10, 12, -30)))), now);
+                "A", new BombSite("A", "A", dev.tactical.engine.geo.SiteOutline.of(Region.of(new BlockPos(0, 9, 30), new BlockPos(10, 12, 40)))),
+                "B", new BombSite("B", "B", dev.tactical.engine.geo.SiteOutline.of(Region.of(new BlockPos(0, 9, -40), new BlockPos(10, 12, -30))))), now);
         return m;
     }
 
@@ -63,8 +63,8 @@ class MapTest {
         assertTrue(p.stream().anyMatch(x -> x.message().contains("attacker spawn")));
         assertTrue(p.stream().anyMatch(x -> x.message().contains("bomb sites")));
         MapDefinition overlap = valid().withSites(Map.of(
-                "A", new BombSite("A", "A", Region.of(new BlockPos(0, 9, 0), new BlockPos(10, 12, 10))),
-                "B", new BombSite("B", "B", Region.of(new BlockPos(5, 9, 5), new BlockPos(15, 12, 15)))), 3);
+                "A", new BombSite("A", "A", dev.tactical.engine.geo.SiteOutline.of(Region.of(new BlockPos(0, 9, 0), new BlockPos(10, 12, 10)))),
+                "B", new BombSite("B", "B", dev.tactical.engine.geo.SiteOutline.of(Region.of(new BlockPos(5, 9, 5), new BlockPos(15, 12, 15))))), 3);
         assertTrue(MapValidator.validate(overlap, KITS, Set.of("quickplay"), 5).stream().anyMatch(x -> x.message().contains("overlap")));
         MapDefinition fewKits = valid().withKits(new KitRestriction(KitRestriction.Mode.WHITELIST, Set.of("a", "b")), 3);
         assertTrue(MapValidator.hasErrors(MapValidator.validate(fewKits, KITS, Set.of("quickplay"), 5)));
