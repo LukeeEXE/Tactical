@@ -135,3 +135,16 @@ Weapons (vanilla and `type: weapon`) show their damage as a usage line instead o
 "[left-click] > Left-Click to Deal 2.5 [heart]" (melee), "[right-click] > Right-Click to Shoot 3 [heart]" (bow at full
 draw), crossbows "Hold Right-Click to Load" then "Right-Click to Shoot 4.5 [heart]", in hearts. Main-hand-only weapons
 (`offhand: false`) add a red "Cannot be held in the offhand" line (description lines mentioning the offhand are left out).
+
+## Match tab list
+Players in a match see a scoreboard made of fake tab rows (two columns of 20: your team left, the opponents right):
+the team row (banner, team name, kills / deaths / assists icons, "$"), then one row per player with their head,
+name, a dotted line and the numbers (dead: skull and grey name). Opponents' money is frozen during the buy phase.
+The footer shows the mode, the round and the round breakdown. The header and empty rows show a default skin unless
+`plugins/Tactical/hud/tab.yml` has a signed blank skin:
+```yaml
+blank-skin:
+  value: "<base64 textures value>"
+  signature: "<its signature>"
+```
+(e.g. a plain grey skin uploaded on mineskin.org; restart to apply).

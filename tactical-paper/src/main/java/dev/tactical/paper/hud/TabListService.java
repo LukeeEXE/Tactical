@@ -42,13 +42,13 @@ import java.util.function.ToIntFunction;
  */
 public final class TabListService implements Service {
 
-    private static final int COL = 232, GAP = 14;
-    private static final int NAME_X = 12, DOTS_END = 120;
+    private static final int COL = 220;
+    private static final int DOTS_END = 108;
     /** Centres of the kills / deaths / assists columns (icon in the header, number in the rows). */
-    private static final int[] STAT_CENTER = {138, 162, 186};
+    private static final int[] STAT_CENTER = {126, 150, 174};
     private static final char[] STAT_ICON = {HudGlyphs.STAT_KILLS, HudGlyphs.STAT_DEATHS, HudGlyphs.STAT_ASSISTS};
     /** Right edge of the money column ("$" in the header, the amount in the rows). */
-    private static final int MONEY_RIGHT = 228;
+    private static final int MONEY_RIGHT = 216;
 
     private final Plugin plugin;
     private final MatchService matches;
@@ -63,6 +63,20 @@ public final class TabListService implements Service {
      */
     private final Map<dev.tactical.engine.id.MatchId, Map<UUID, Integer>> publicMoney = new java.util.HashMap<>();
     private BukkitTask task;
+    private final FakeTabEntries fake;
+    /** What each viewer's client currently has in its fake rows: per slot the skin owner (null = blank) and text. */
+    private final Map<UUID, Slot[]> sent = new java.util.HashMap<>();
+    private java.util.Collection<com.destroystokyo.paper.profile.ProfileProperty> blankSkin = List.of();
+
+    /** Two columns of {@value #ROWS} rows (the client makes columns of 20 once there are more than 20 rows). */
+    private static final int ROWS = 20, SLOTS = 2 * ROWS;
+
+    private record Slot(UUID skinOwner, Component text) {
+    }
+
+    private static UUID slotId(int i) {
+        return UUID.nameUUIDFromBytes(("tactical-tab-" + i).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
 
     public TabListService(Plugin plugin, MatchService matches, StatsTracker stats, ConfigService config, ToIntFunction<Player> money) {
         this.plugin = plugin;
@@ -70,10 +84,12 @@ public final class TabListService implements Service {
         this.stats = stats;
         this.config = config;
         this.money = money;
+        this.fake = new FakeTabEntries(plugin);
     }
 
     @Override
     public void enable() {
+        loadBlankSkin();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 10L);
     }
 
@@ -114,12 +130,33 @@ public final class TabListService implements Service {
             if (now.contains(id)) continue;
             Player p = Bukkit.getPlayer(id);
             if (p != null) restore(p);
+            else sent.remove(id);
             styled.remove(id);
         }
         styled.addAll(now);
     }
 
-    private static void restore(Player p) {
+    /**
+     * Optional {@code hud/tab.yml}: {@code blank-skin: { value, signature }}, a signed skin (e.g. plain grey from
+     * mineskin.org) for the header and empty rows; without it they show a default skin.
+     */
+    private void loadBlankSkin() {
+        java.io.File f = config.root().resolve("hud").resolve("tab.yml").toFile();
+        if (!f.exists()) return;
+        var y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
+        String value = y.getString("blank-skin.value"), signature = y.getString("blank-skin.signature");
+        if (value != null && !value.isBlank()) {
+            blankSkin = List.of(new com.destroystokyo.paper.profile.ProfileProperty("textures", value, signature));
+        }
+    }
+
+    private void restore(Player p) {
+        Slot[] had = sent.remove(p.getUniqueId());
+        if (had != null) {
+            List<UUID> ids = new ArrayList<>();
+            for (int i = 0; i < SLOTS; i++) ids.add(slotId(i));
+            fake.remove(p, ids);
+        }
         p.sendPlayerListHeaderAndFooter(Component.empty(), Component.empty());
         for (Player other : Bukkit.getOnlinePlayers()) if (!p.isListed(other) && p.canSee(other)) p.listPlayer(other);
     }
@@ -190,28 +227,51 @@ public final class TabListService implements Service {
         }
     }
 
+    /** A row's text and whose skin its head shows (null = the blank skin). */
+    private record Line(UUID skinOwner, String ownerName, Row row) {
+    }
+
     private void render(GameMatch m, Player viewer) {
         MatchMember me = m.member(viewer.getUniqueId()).orElse(null);
         TeamId left = me != null ? me.team() : TeamId.A;
         TeamId right = left.other();
         Map<UUID, MatchStats> st = stats.stats(m.id());
         Map<UUID, Integer> pub = publicMoney.getOrDefault(m.id(), Map.of());
-        List<Row> a = column(m, left, st, null); // your own team: live money
-        List<Row> b = column(m, right, st, me == null ? null : pub); // opponents: as of the end of the last buy phase
-        Component nl = Component.newline();
-        TextComponent.Builder header = Component.text();
-        header.append(Component.text(" ")).append(nl);
-        int lines = Math.max(a.size(), b.size());
-        for (int i = 0; i < lines; i++) {
-            Row l = i < a.size() ? a.get(i) : new Row();
-            Row r = i < b.size() ? b.get(i) : new Row();
-            l.to(COL);
-            r.to(COL);
-            header.append(l.b.build()).append(TextOffsets.space(GAP)).append(r.b.build());
-            if (i < lines - 1) header.append(nl);
+        List<Line> a = column(m, left, st, null); // your own team: live money
+        List<Line> b = column(m, right, st, me == null ? null : pub); // opponents: as of the end of the last buy phase
+        viewer.sendPlayerListHeaderAndFooter(Component.empty(), footer(m, left));
+        if (!fake.available()) return;
+        Slot[] want = new Slot[SLOTS];
+        String[] names = new String[SLOTS];
+        for (int i = 0; i < SLOTS; i++) {
+            List<Line> col = i < ROWS ? a : b;
+            int r = i % ROWS;
+            Line l = r < col.size() ? col.get(r) : null;
+            Row row = l == null ? new Row() : l.row();
+            row.to(COL);
+            want[i] = new Slot(l == null ? null : l.skinOwner(), row.b.build());
+            names[i] = l == null ? null : l.ownerName();
         }
-        header.append(nl).append(Component.text(" "));
-        viewer.sendPlayerListHeaderAndFooter(header.build(), footer(m, left));
+        Slot[] had = sent.get(viewer.getUniqueId());
+        List<FakeTabEntries.Row> add = new ArrayList<>(), text = new ArrayList<>();
+        List<UUID> remove = new ArrayList<>();
+        for (int i = 0; i < SLOTS; i++) {
+            FakeTabEntries.Row row = new FakeTabEntries.Row(slotId(i), String.format("tab%02d", i),
+                    want[i].skinOwner() == null ? blankSkin : Heads.textures(want[i].skinOwner(), names[i]),
+                    want[i].text(), SLOTS - i);
+            if (had == null) {
+                add.add(row);
+            } else if (!java.util.Objects.equals(had[i].skinOwner(), want[i].skinOwner())) {
+                remove.add(slotId(i)); // a new head needs a new row
+                add.add(row);
+            } else if (!had[i].text().equals(want[i].text())) {
+                text.add(row);
+            }
+        }
+        fake.remove(viewer, remove);
+        fake.add(viewer, add);
+        fake.text(viewer, text);
+        sent.put(viewer.getUniqueId(), want);
     }
 
     private int cash(MatchMember x, Map<UUID, Integer> frozen) {
@@ -221,27 +281,24 @@ public final class TabListService implements Service {
     }
 
     /** {@code frozen}: money to show instead of the live balance (opponents), or null for live money. */
-    private List<Row> column(GameMatch m, TeamId team, Map<UUID, MatchStats> st, Map<UUID, Integer> frozen) {
+    private List<Line> column(GameMatch m, TeamId team, Map<UUID, MatchStats> st, Map<UUID, Integer> frozen) {
         MatchFlow f = m.flow();
         List<MatchMember> members = new ArrayList<>(m.members().stream().filter(x -> x.team() == team).toList());
         members.sort(Comparator.comparingInt((MatchMember x) -> st.getOrDefault(x.uuid(), new MatchStats()).kills).reversed()
                 .thenComparing(MatchMember::name));
         TextColor color = TeamStyle.color(team);
-        List<Row> rows = new ArrayList<>();
+        List<Line> rows = new ArrayList<>();
         // team header: banner and team name, then the column legend
-        Row h = new Row().stripe();
+        Row h = new Row();
         h.icon(HudGlyphs.CHAT_TEAM, color).text(" ", NamedTextColor.WHITE).text(TeamStyle.roleName(f.sideOf(team)), color);
         for (int i = 0; i < 3; i++) h.centred(STAT_CENTER[i], ChatStyle.advance(STAT_ICON[i]) - 1).icon(STAT_ICON[i], null);
         h.rightAligned(MONEY_RIGHT, "$", NamedTextColor.WHITE);
-        rows.add(h);
+        rows.add(new Line(null, null, h));
         for (MatchMember x : members) {
             boolean alive = f.participant(x.uuid()).map(Participant::active).orElse(false);
             MatchStats s = st.getOrDefault(x.uuid(), new MatchStats());
-            Row r = new Row().stripe();
-            if (!alive) r.icon(HudGlyphs.CHAT_KILL, NamedTextColor.GRAY);
-            else if (x.virtual()) r.text("\u25CF", color);
-            else r.component(Heads.text(x.uuid(), x.name()), config.hud().headAdvance());
-            r.to(NAME_X);
+            Row r = new Row();
+            if (!alive) r.icon(HudGlyphs.CHAT_KILL, NamedTextColor.GRAY).text(" ", NamedTextColor.GRAY);
             String name = x.name().length() > 16 ? x.name().substring(0, 16) : x.name();
             r.text(name, alive ? color : NamedTextColor.DARK_GRAY);
             r.text(" ", NamedTextColor.GRAY);
@@ -255,7 +312,7 @@ public final class TabListService implements Service {
             }
             int cash = cash(x, frozen);
             if (cash >= 0) r.rightAligned(MONEY_RIGHT, String.format("%,d", cash), num);
-            rows.add(r);
+            rows.add(new Line(x.virtual() ? null : x.uuid(), x.name(), r));
         }
         return rows;
     }

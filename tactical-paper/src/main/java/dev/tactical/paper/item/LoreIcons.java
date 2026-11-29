@@ -65,7 +65,9 @@ public final class LoreIcons {
         b.append(ChatStyle.icon(base).color(NamedTextColor.WHITE));
         int adv = ChatStyle.advance(base);
         if (overlay != 0) {
-            b.append(TextOffsets.space(-adv)).append(ChatStyle.icon(overlay).color(tint == null ? NamedTextColor.WHITE : tint));
+            // no text shadow: it would darken the bottle under the liquid
+            b.append(TextOffsets.space(-adv)).append(ChatStyle.icon(overlay).color(tint == null ? NamedTextColor.WHITE : tint)
+                    .shadowColor(net.kyori.adventure.text.format.ShadowColor.none()));
         }
         if (amount > 1) { // hotbar style: digits over the bottom-right corner, shifted down
             String n = String.valueOf(amount);

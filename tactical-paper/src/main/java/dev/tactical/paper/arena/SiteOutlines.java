@@ -43,10 +43,11 @@ final class SiteOutlines {
                 int x = c[0], z = c[1];
                 double y = floor(w, x, z, o) + 0.01;
                 // the strip lies in the plane z = -0.5 of its display (x from -0.5 to 0.5), bottom at y - 0.5
-                if (!cols.contains(key(x, z - 1))) spawn(w, look, x + 0.5, y + 0.5, z + 0.5, 0);        // north edge
-                if (!cols.contains(key(x, z + 1))) spawn(w, look, x + 0.5, y + 0.5, z + 1.5, 0);        // south edge
-                if (!cols.contains(key(x - 1, z))) spawn(w, look, x + 0.5, y + 0.5, z + 0.5, 90);       // west edge
-                if (!cols.contains(key(x + 1, z))) spawn(w, look, x + 1.5, y + 0.5, z + 0.5, 90);       // east edge
+                // turned 180 degrees on the floor: the strip's plane is at z = +0.5 (yaw 180) / x = +0.5 (yaw 270)
+                if (!cols.contains(key(x, z - 1))) spawn(w, look, x + 0.5, y + 0.5, z - 0.5, 180);      // north edge
+                if (!cols.contains(key(x, z + 1))) spawn(w, look, x + 0.5, y + 0.5, z + 0.5, 180);      // south edge
+                if (!cols.contains(key(x - 1, z))) spawn(w, look, x - 0.5, y + 0.5, z + 0.5, 270);      // west edge
+                if (!cols.contains(key(x + 1, z))) spawn(w, look, x + 0.5, y + 0.5, z + 0.5, 270);      // east edge
             }
         }
     }
