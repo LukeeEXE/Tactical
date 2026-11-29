@@ -766,7 +766,7 @@ public final class ThrowableService implements Listener {
             for (Player v : p.getWorld().getPlayers()) {
                 if (v != p && v.getGameMode() != org.bukkit.GameMode.SPECTATOR && inside.get(v.getUniqueId()) != sm) viewers.add(v);
             }
-            veil.set(p, viewers);
+            veil.set(p, viewers, now % 10 == 0);
         }
         java.util.Iterator<UUID> vi = veiled.iterator();
         while (vi.hasNext()) {

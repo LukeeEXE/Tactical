@@ -127,16 +127,24 @@ final class SmokeVeil {
 
     /** Makes {@code target} invisible (body, armour, held items) to exactly {@code viewers}; re-sends where it changed. */
     void set(Player target, Set<Player> viewers) {
+        set(target, viewers, false);
+    }
+
+    /** {@code resend}: also re-sends the hidden state to viewers that already had it (a safety net). */
+    void set(Player target, Set<Player> viewers, boolean resend) {
         if (broken) return;
         int id = target.getEntityId();
         Set<UUID> was = hiddenFrom.getOrDefault(id, Set.of());
         Set<UUID> now = ConcurrentHashMap.newKeySet();
         for (Player v : viewers) now.add(v.getUniqueId());
-        if (now.equals(was)) return;
+        if (now.equals(was)) {
+            if (resend) for (Player v : viewers) refresh(v, target, true);
+            return;
+        }
         if (now.isEmpty()) hiddenFrom.remove(id);
         else hiddenFrom.put(id, now);
         for (Player v : viewers) {
-            if (!was.contains(v.getUniqueId())) refresh(v, target, true);
+            if (resend || !was.contains(v.getUniqueId())) refresh(v, target, true);
         }
         for (UUID u : was) {
             if (now.contains(u)) continue;

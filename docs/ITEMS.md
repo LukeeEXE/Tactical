@@ -73,7 +73,8 @@ Thrown and timed like a timed potion, no priming. The burst leaves a smoke (`clo
 it from inside, not out), sent with the
 "force" flag so they show even with particles set to minimal (kept to a few hundred at a time for slow PCs).
 Entering the smoke (a sphere of `cloud-radius`) gives the effects once per player (not again on re-entry), by the usual
-rules. Players inside are invisible to everyone, armour and held items included, but can still be hit; players inside cannot see anyone outside the smoke at all (hidden for them, so they cannot hit them either); name tags and
+rules. Players inside are invisible (armour and held items included) to everyone outside that smoke, but can still be hit;
+players in the same smoke see each other normally (per-viewer invisibility via a small packet rewrite); players inside cannot see anyone outside the smoke at all (hidden for them, so they cannot hit them either); name tags and
 health bars are hidden across the smoke's edge. Spectators are not affected: they see everyone, only the name tags of
 players inside a smoke are hidden from them. Sounds: `tactical:throwable.smoke_start` / `smoke_loop` (every 4 s) / `smoke_end` (mono). Item model
 `tactical:timed_smoke`. Examples: `items/smoke_potions.yml`.
