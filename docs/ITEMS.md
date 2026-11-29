@@ -62,13 +62,12 @@ positive one); the effect sound only plays on a player's first application. Soun
 
 ## Timed smoke potions (`type: timed_smoke_potion`)
 Thrown and timed like a timed potion, no priming. The burst leaves a smoke (`cloud-radius`, default 3, for
-`cloud-ticks`, default 300 = 15 s): ONE big cube as wide as the smoke (item model `tactical:smoke_cube`: six
-double-sided walls with an animated, partly see-through smoke texture tinted with the item's `color`), turning slowly,
-growing out of the burst and shrinking away at the end. To use your own look, replace
-`assets/tactical/models/item/smoke_cube.json` (and its texture) in `resourcepack/` and run `/game pack rebuild`.
+`cloud-ticks`, default 300 = 15 s) of big dust particles in the item's `color` filling the sphere, sent with the
+"force" flag so they show even with particles set to minimal (kept to a few hundred at a time for slow PCs).
 Entering the smoke (a sphere of `cloud-radius`) gives the effects once per player (not again on re-entry), by the usual
-rules. Players on different sides of the smoke cannot see each other at all (bodies, name tags and health bars), but the
-map stays visible. Sounds: `tactical:throwable.smoke_start` / `smoke_loop` (every 4 s) / `smoke_end` (mono). Item model
+rules. Players inside are invisible to everyone, armour and held items included, but can still be hit; name tags and
+health bars are hidden across the smoke's edge. Spectators are not affected: they see everyone, only the name tags of
+players inside a smoke are hidden from them. Sounds: `tactical:throwable.smoke_start` / `smoke_loop` (every 4 s) / `smoke_end` (mono). Item model
 `tactical:timed_smoke`. Examples: `items/smoke_potions.yml`.
 
 ## Effects

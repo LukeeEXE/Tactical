@@ -256,7 +256,8 @@ public final class CustomEffects implements Listener {
     /** Effects that never tint the health bar. */
     private static boolean ignored(PotionEffectType type) {
         // absorption has its own gold segments; its (blue) potion colour must not tint the health
-        return type.isInstant() || PotionEffectType.HUNGER.equals(type) || PotionEffectType.ABSORPTION.equals(type);
+        return type.isInstant() || PotionEffectType.HUNGER.equals(type) || PotionEffectType.ABSORPTION.equals(type)
+                || PotionEffectType.INVISIBILITY.equals(type); // the smoke's own invisibility
     }
 
     public static void noteEffect(Player p, PotionEffectType type) {

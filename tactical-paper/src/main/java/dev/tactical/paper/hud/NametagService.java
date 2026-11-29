@@ -189,7 +189,10 @@ public final class NametagService implements Service, Listener {
         for (Player viewer : owner.getWorld().getPlayers()) {
             boolean self = viewer.equals(owner);
             // smoke hides name tags across its edge: both outside all smoke, or inside the same one
-            boolean seen = !self && dev.tactical.paper.item.ThrowableService.sameSmoke(viewer.getUniqueId(), owner.getUniqueId());
+            // spectators see everyone, only the name tags of players inside a smoke are hidden from them
+            boolean seen = !self && (viewer.getGameMode() == org.bukkit.GameMode.SPECTATOR
+                    ? !dev.tactical.paper.item.ThrowableService.inSmoke(owner.getUniqueId())
+                    : dev.tactical.paper.item.ThrowableService.sameSmoke(viewer.getUniqueId(), owner.getUniqueId()));
             show(viewer, tag.name, seen);
             show(viewer, tag.health, seen && damage.canSeeHealth(match, viewer.getUniqueId(), owner.getUniqueId()));
         }

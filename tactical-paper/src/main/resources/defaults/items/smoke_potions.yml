@@ -1,9 +1,9 @@
 # Timed smoke potions (type: timed_smoke_potion): thrown and timed like a timed potion (no left-click priming: the
 # fuse-ticks fuse starts on the first hit). The burst leaves a smoke sphere of 'cloud-radius' blocks (default 3) for
-# 'cloud-ticks' (default 300 = 15 s), made of big puffs in the item's colour on its surface only, so you can see
-# inside it from inside. Entering it gives the effects ONCE (not again on re-entering): OPPONENTS (and you) for a
-# negative item, TEAMMATES (and you) for a positive one. Name tags do not show across the smoke's edge, and the
-# third-person camera of a player inside stays inside it.
+# 'cloud-ticks' (default 300 = 15 s), made of big dust particles in the item's colour (always shown, even with
+# particles turned down). Entering it gives the effects ONCE (not again on re-entering): OPPONENTS (and you) for a
+# negative item, TEAMMATES (and you) for a positive one. Players inside are invisible (armour and held items
+# too) but can still be hit; name tags do not show across the smoke's edge.
 schema-version: 3
 items:
   slowness_smoke_potion:
