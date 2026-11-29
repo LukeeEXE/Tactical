@@ -119,10 +119,13 @@ public final class ItemLore {
         return item;
     }
 
+    /** Hides vanilla tooltip lines (keeps anything already hidden, e.g. the adventure-mode block lines). */
     public static void hideVanillaLines(ItemStack item) {
-        item.setData(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplay.tooltipDisplay()
+        TooltipDisplay.Builder b = TooltipDisplay.tooltipDisplay()
                 .addHiddenComponents(DataComponentTypes.ATTRIBUTE_MODIFIERS, DataComponentTypes.UNBREAKABLE,
-                        DataComponentTypes.POTION_CONTENTS)
-                .build());
+                        DataComponentTypes.POTION_CONTENTS);
+        TooltipDisplay old = item.getData(DataComponentTypes.TOOLTIP_DISPLAY);
+        if (old != null) b.addHiddenComponents(old.hiddenComponents().toArray(new io.papermc.paper.datacomponent.DataComponentType[0]));
+        item.setData(DataComponentTypes.TOOLTIP_DISPLAY, b.build());
     }
 }

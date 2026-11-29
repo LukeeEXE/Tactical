@@ -75,6 +75,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
     private final NamespacedKey itemKey;
     private final Map<MatchId, MatchArena> arenas = new HashMap<>();
     private final Map<UUID, Long> lastSpectatorInput = new HashMap<>();
+    private final Placeables placeables;
 
     public ArenaService(Plugin plugin, ConfigService config, MapService maps, MatchService matches, LobbyService lobby, Logger log) {
         this.plugin = plugin;
@@ -84,11 +85,13 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         this.lobby = lobby;
         this.log = log;
         this.itemKey = new NamespacedKey(plugin, "item_id");
+        this.placeables = new Placeables(plugin, this::arenaOfWorld, itemKey);
     }
 
     @Override
     public void enable() {
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        placeables.enable();
         matches.addHook(this);
         dev.tactical.paper.item.CustomEffects.setBlockClearer(b -> arenaOfWorld(b.getWorld())
                 .ifPresentOrElse(a -> a.clearBlock(b), () -> b.setType(org.bukkit.Material.AIR)));
@@ -96,6 +99,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
 
     @Override
     public void disable() {
+        placeables.disable();
         HandlerList.unregisterAll(this);
     }
 
@@ -400,15 +404,15 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         if (matches.matchOf(e.getPlayer().getUniqueId()).isPresent()) e.setCancelled(true);
     }
 
-    /** Map geometry is protected in match instances (construction blocks come in Phase 3). */
+    /** Map geometry is protected in match instances; only player blocks ({@link Placeables}) come and go. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
-        if (MapWorlds.isInstance(e.getBlock().getWorld())) e.setCancelled(true);
+        if (MapWorlds.isInstance(e.getBlock().getWorld()) && !placeables.handleBreak(e)) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent e) {
-        if (MapWorlds.isInstance(e.getBlock().getWorld())) e.setCancelled(true);
+        if (MapWorlds.isInstance(e.getBlock().getWorld()) && !placeables.handlePlace(e)) e.setCancelled(true);
     }
 
     // ------------------------------------------------------------------ spectating

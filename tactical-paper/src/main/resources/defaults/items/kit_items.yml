@@ -1,0 +1,180 @@
+# Items of the kit roster (base kits and kit shops, see kits/*.yml). Same options as the other item files: shots.yml
+# (shots), throwable_potions.yml (burst on impact), throwables.yml (timed), lingering_potions.yml and smoke_potions.yml.
+# Every item uses the vanilla colour of its first effect.
+schema-version: 5
+items:
+  # --------------------------------------------------------------- drinkable (shot type: right-click to use)
+  speed_potion:
+    type: shot
+    material: potion
+    name: "<white>Potion of Speed"
+    description:
+      - "Increase your movement speed by <white>20%</white>"
+      - "for <white><duration></white>."
+    trail: false
+    effects:
+      - { type: potion, effect: speed, level: 1, duration-ticks: 600 }
+  jump_boost_potion:
+    type: shot
+    material: potion
+    name: "<white>Potion of Jump Boost"
+    description:
+      - "Jump higher for <white><duration></white>."
+    trail: false
+    effects:
+      - { type: potion, effect: jump_boost, level: 1, duration-ticks: 600 }
+  invisibility_shot:
+    type: shot
+    material: potion
+    name: "<white>Shot of Invisibility"
+    description:
+      - "Turn invisible for <white><duration></white>; your armour"
+      - "still shows."
+    trail: false
+    effects:
+      - { type: potion, effect: invisibility, level: 1, duration-ticks: 200 }
+
+  # --------------------------------------------------------------- throwable potions (burst on impact)
+  harming_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Splash Potion of Harming"
+    description:
+      - "Deals <white>3 hearts</white> to opponents in <white>4 blocks</white>."
+    radius: 4
+    effects:
+      - { type: potion, effect: instant_damage, level: 1, duration-ticks: 1 }
+  mining_fatigue_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Mining Fatigue"
+    description:
+      - "Opponents in <white>4 blocks</white> cannot break blocks"
+      - "for <white><duration></white> (it only affects mining)."
+    radius: 4
+    effects:
+      - { type: potion, effect: mining_fatigue, level: 3, duration-ticks: 200 }
+  glowing_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Glowing"
+    description:
+      - "Opponents in <white>4 blocks</white> glow through walls"
+      - "for <white><duration></white>."
+    radius: 4
+    effects:
+      - { type: potion, effect: glowing, level: 1, duration-ticks: 200, polarity: negative }
+  flash_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Flashing"
+    description:
+      - "Blinds opponents in <white>4 blocks</white> completely"
+      - "for <white><duration></white>."
+    radius: 4
+    effects:
+      - { type: flash, duration-ticks: 60 }
+  healing_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Healing"
+    description:
+      - "Teammates in <white>4 blocks</white> regenerate <white>4</white> hearts"
+      - "over <white><duration></white>."
+    radius: 4
+    effects:
+      - { type: potion, effect: regeneration, level: 3, duration-ticks: 100 }
+  weakness_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Weakness"
+    description:
+      - "Opponents in <white>4 blocks</white> deal less melee damage"
+      - "for <white><duration></white>."
+    radius: 4
+    effects:
+      - { type: potion, effect: weakness, level: 1, duration-ticks: 200 }
+  cleanse_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Cleansing"
+    description:
+      - "Removes <white>every effect</white> from teammates"
+      - "in <white>4 blocks</white>."
+    radius: 4
+    effects:
+      - { type: cleanse }
+
+  # --------------------------------------------------------------- timed throwable potions
+  harming_timed_throwable_potion:
+    type: timed_potion
+    material: potion
+    name: "<white>Timed Throwable Potion of Harming"
+    description:
+      - "Deals <white>3 hearts</white> to opponents in <white>5 blocks</white>."
+    radius: 5
+    effects:
+      - { type: potion, effect: instant_damage, level: 1, duration-ticks: 1 }
+  poison_timed_throwable_potion:
+    type: timed_potion
+    material: potion
+    name: "<white>Timed Throwable Potion of Poison"
+    description:
+      - "Poisons opponents in <white>5 blocks</white> for <white><duration></white>."
+    radius: 5
+    effects:
+      - { type: potion, effect: poison, level: 1, duration-ticks: 100 }
+  flash_timed_throwable_potion:
+    type: timed_potion
+    material: potion
+    name: "<white>Timed Throwable Potion of Flashing"
+    description:
+      - "Blinds opponents in <white>5 blocks</white> completely"
+      - "for <white><duration></white>."
+    radius: 5
+    effects:
+      - { type: flash, duration-ticks: 60 }
+  blindness_timed_throwable_potion:
+    type: timed_potion
+    material: potion
+    name: "<white>Timed Throwable Potion of Blindness"
+    description:
+      - "Blinds opponents in <white>5 blocks</white> for <white><duration></white>."
+    radius: 5
+    effects:
+      - { type: potion, effect: blindness, level: 1, duration-ticks: 100 }
+
+  # --------------------------------------------------------------- lingering and smoking timed throwable potions
+  harming_lingering_timed_throwable_potion:
+    type: timed_lingering_potion
+    material: potion
+    name: "<white>Lingering Timed Throwable Potion of Harming"
+    description:
+      - "Leaves a <white>2.5 block</white> cloud for <white>10s</white> that deals"
+      - "<white>3 hearts</white> a second to opponents in it."
+    cloud-radius: 2.5
+    cloud-ticks: 200
+    effects:
+      - { type: potion, effect: instant_damage, level: 1, duration-ticks: 1 }
+  blindness_smoking_timed_throwable_potion:
+    type: timed_smoke_potion
+    material: potion
+    name: "<white>Smoking Timed Throwable Potion of Blindness"
+    description:
+      - "A <white>3 block</white> smoke screen; opponents who walk in"
+      - "are blinded for <white><duration></white>."
+    cloud-radius: 3
+    cloud-ticks: 300
+    effects:
+      - { type: potion, effect: blindness, level: 1, duration-ticks: 60 }
+  healing_smoking_timed_throwable_potion:
+    type: timed_smoke_potion
+    material: potion
+    name: "<white>Smoking Timed Throwable Potion of Healing"
+    description:
+      - "A <white>3 block</white> smoke screen; teammates who walk in"
+      - "regenerate <white>4</white> hearts over <white><duration></white>."
+    cloud-radius: 3
+    cloud-ticks: 300
+    effects:
+      - { type: potion, effect: regeneration, level: 3, duration-ticks: 100 }

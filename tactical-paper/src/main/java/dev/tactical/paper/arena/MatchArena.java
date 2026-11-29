@@ -131,6 +131,7 @@ public final class MatchArena {
     }
 
     private void startRound() {
+        placed.clear();
         int restored = journal.restoreAll();
         if (restored > 0) {
             match.recorder().record(EventTypes.BLOCK_CHANGE, List.of(), null, Map.of("action", "round_reset", "blocks", restored));
@@ -325,6 +326,39 @@ public final class MatchArena {
             if (m.team() == team) i++;
         }
         return 0;
+    }
+
+    /** Blocks players placed this round (construction blocks, cobwebs): the only blocks they may break. */
+    private final java.util.Set<dev.tactical.engine.geo.BlockPos> placed = new java.util.HashSet<>();
+
+    /** Places a player block (journaled: the next round's reset removes it). */
+    public boolean placeBlock(Block b, org.bukkit.block.data.BlockData data) {
+        dev.tactical.engine.geo.BlockPos pos = dev.tactical.engine.geo.BlockPos.of(b.getX(), b.getY(), b.getZ());
+        if (!journal.set(pos, data)) return false;
+        placed.add(pos);
+        return true;
+    }
+
+    /** A player block vanilla is about to place: journals what it replaces. */
+    public boolean notePlaced(Block b, org.bukkit.block.data.BlockData replaced) {
+        dev.tactical.engine.geo.BlockPos pos = dev.tactical.engine.geo.BlockPos.of(b.getX(), b.getY(), b.getZ());
+        if (!journal.record(pos, replaced)) return false;
+        placed.add(pos);
+        return true;
+    }
+
+    public boolean isPlaced(Block b) {
+        return placed.contains(dev.tactical.engine.geo.BlockPos.of(b.getX(), b.getY(), b.getZ()));
+    }
+
+    /** Removes a player-placed block (no drops, no silverfish). */
+    public boolean breakPlaced(Block b) {
+        if (!placed.remove(dev.tactical.engine.geo.BlockPos.of(b.getX(), b.getY(), b.getZ()))) return false;
+        return clearBlock(b);
+    }
+
+    public GameMatch gameMatch() {
+        return match;
     }
 
     /** Removes a block during the match (journaled: the map reset puts it back). */

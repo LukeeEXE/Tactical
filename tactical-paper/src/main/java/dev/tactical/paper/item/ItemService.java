@@ -233,6 +233,7 @@ public final class ItemService implements Service, Listener {
                         : List.of(ItemLore.Usage.RIGHT_CLICK_THROW, ItemLore.Usage.LEFT_CLICK_PRIME))
                 : List.of(ItemLore.Usage.RIGHT_CLICK_USE, ItemLore.Usage.LEFT_CLICK_APPLY)));
         ItemLore.hideVanillaLines(item);
+        dev.tactical.paper.arena.Placeables.decorate(item); // adventure mode: may break player blocks
         return item;
     }
 

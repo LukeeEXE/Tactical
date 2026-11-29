@@ -69,16 +69,32 @@ The kit selection screen is drawn like the shop (title glyphs + slots on the fra
 - Footer: vote to skip in the small square (hotbar slot 2) and the LOCK IN / LOCKED button (hotbar slots 4-6).
 - Your inventory is put aside while the menu is open and given back when it closes.
 
-## Bundled kits (placeholders)
+## Bundled kits
 
-| Kit | Category |
-|---|---|
-| Bruiser, Tactician | Defense |
-| Initiator, Marksman, Recon | Damage |
-| Medic, Specialist | Support |
+Every kit's base kit is a wooden sword and pickaxe plus the items below; its UTILITY shop is the three entries listed
+(melee, ranged, absorption and arrows are still the shared placeholders). Items are in `items/kit_items.yml` (plus the
+older shots in `shots.yml` / `healing.yml` / `utility.yml`); every item uses its effect's vanilla colour.
 
-All use the same placeholder base kit and shop for now. Kit files from older versions (schema 3) are replaced; the
-retired kits (vanguard, sentinel, phantom, warden, striker) are removed after a backup to `backups/config/`.
+| Kit | Category | Base kit | Utility shop (max buys) |
+|---|---|---|---|
+| Bruiser | Defense | Golden Apple, Shot of Cleansing | Splash Potion of Harming (1), Construction Blocks x4 (3), Smoking Timed Throwable Potion of Blindness (3) |
+| Tactician | Defense | 2x Throwable Potion of Mining Fatigue (mining only), Shot of Cleansing | Cobwebs x2 (3), Lingering Timed Throwable Potion of Harming x2 (1), Shot of Regeneration (1) |
+| Marksman | Damage | Throwable Potion of Glowing | Spectral Arrows x2 (3), Throwable Potion of Flashing (2), Timed Throwable Potion of Harming (2) |
+| Recon | Damage | 2x Throwable Potion of Glowing | Timed Throwable Potion of Poison (2), Shot of Regeneration (1), Shot of Speed (2) |
+| Initiator | Damage | Potion of Speed (30 s) | Shot of Invisibility (1), Shot of Knockback (2), Timed Throwable Potion of Flashing (2) |
+| Medic | Support | 3x Throwable Potion of Healing | Throwable Potion of Weakness (1), Throwable Potion of Cleansing (2), Smoking Timed Throwable Potion of Healing (2) |
+| Specialist | Support | Potion of Jump Boost (30 s), Throwable Potion of Cleansing | TNT x2 (2), Construction Blocks x4 (3), Timed Throwable Potion of Blindness (2) |
+
+Kit files from older versions (schema 4 and older) are replaced by these after a backup to `backups/config/`.
+
+### Placeable blocks
+Construction blocks (infested stone, renamed), cobwebs and TNT can be placed anywhere on the map during a live round
+(match items carry the adventure-mode "can place on / can break" data, hidden from the tooltip). Players can only
+break blocks players placed this round (no drops, no silverfish); the map itself stays protected and every placed
+block is gone at the next round. Placed TNT lights at once (4 s): a red countdown floats above it (no shadow, always
+facing you, hidden behind walls); your team sees the regular TNT texture, opponents the enemy one
+(`tactical:tnt` / `tactical:enemy_tnt`). Its explosion hurts players like vanilla TNT (no friendly fire; the placer
+can hurt themselves) and only breaks placed blocks, never the map. A TNT still ticking when the round ends is removed.
 
 ## Shop rules
 

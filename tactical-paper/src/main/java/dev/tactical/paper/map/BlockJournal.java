@@ -38,6 +38,14 @@ public final class BlockJournal {
         return true;
     }
 
+    /** Journals a block's original state without changing it (the change happens elsewhere, e.g. a vanilla place). */
+    public boolean record(BlockPos pos, BlockData original) {
+        if (originals.containsKey(pos)) return true;
+        if (originals.size() >= MAX_ENTRIES) return false;
+        originals.put(pos, original.clone());
+        return true;
+    }
+
     /** Restores every journaled block. Returns how many blocks were restored. */
     public int restoreAll() {
         List<Map.Entry<BlockPos, BlockData>> entries = new ArrayList<>(originals.entrySet());

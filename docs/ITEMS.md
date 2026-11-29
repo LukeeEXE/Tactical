@@ -33,14 +33,12 @@ items:
 
 
 ## Effect colours
-Every item uses the shared colour of its FIRST effect (bottle liquid, particles, bursts, clouds, smoke, the health-bar
-tint), so e.g. a Speed shot, a Speed smoke and a Speed potion all share one cyan. Dust particles in these colours keep (almost) their
-exact colour: the pack's particle shader undoes most of vanilla's random darkening / tint per particle (colours set with
-`color:` that are not in the list keep the vanilla variation). Speed `#3fd6e0`, Slowness `#6b5a8e`,
-Regeneration `#f2557a`, Poison `#4e9331`, Weakness `#5a6470`, Blindness `#2a2a34`, Glowing `#e8e06a`, Jump Boost
-`#9ce05a`, Mining Fatigue `#8a7a3a`, Strength `#d8553a`, Resistance `#8a8fa8`, Absorption `#ffc94a`; Cleansing
-`#e8f4ff`, Flashing `#ffffff`, Knockback `#d0a050`; any other effect uses its vanilla potion colour. An item may still
-set `color:` to override it (schema 4 dropped every per-item colour once).
+Every item uses the VANILLA colour of its FIRST effect (bottle liquid, particles, bursts, clouds, smoke, the health-bar
+tint), so e.g. a Speed shot, a Speed smoke and a Speed potion all share the vanilla Speed cyan `#33ebff`. Custom
+effects: Cleansing `#e8f4ff`, Flashing `#ffffff`, Knockback `#d0a050`. Dust particles in these colours keep (almost)
+their exact colour: the pack's particle shader undoes most of vanilla's random darkening / tint per particle (colours
+set with `color:` that are not in the list keep the vanilla variation). An item may still set `color:` to override.
+
 ## Timed potions (`type: timed_potion`, formerly `throwable`)
 Right-click throws it with snowball physics (the elytra whoosh follows it). It drops where it first hits a block or a
 player and bursts `fuse-ticks` later (default 40 = 2 s). Left-click lights the fuse in your hand (`prime-ticks`,

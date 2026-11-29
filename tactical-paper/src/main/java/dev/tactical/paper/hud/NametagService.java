@@ -188,6 +188,7 @@ public final class NametagService implements Service, Listener {
             tag.name.setBackgroundColor(hide ? Color.fromARGB(0) : Color.fromARGB(0x40000000));
             tag.hidden = hide;
         }
+        boolean invisible = owner.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
         for (Player viewer : owner.getWorld().getPlayers()) {
             boolean self = viewer.equals(owner);
             // smoke hides name tags across its edge: both outside all smoke, or inside the same one
@@ -195,6 +196,11 @@ public final class NametagService implements Service, Listener {
             boolean seen = !self && (viewer.getGameMode() == org.bukkit.GameMode.SPECTATOR
                     ? !dev.tactical.paper.item.ThrowableService.inSmoke(owner.getUniqueId())
                     : dev.tactical.paper.item.ThrowableService.sameSmoke(viewer.getUniqueId(), owner.getUniqueId()));
+            // an invisible player (invisibility shot) has no name tag for opponents
+            if (seen && invisible && viewer.getGameMode() != org.bukkit.GameMode.SPECTATOR
+                    && match.member(viewer.getUniqueId()).map(MatchMember::team).orElse(null) != m.team()) {
+                seen = false;
+            }
             show(viewer, tag.name, seen);
             show(viewer, tag.health, seen && damage.canSeeHealth(match, viewer.getUniqueId(), owner.getUniqueId()));
         }

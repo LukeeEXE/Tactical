@@ -4,7 +4,7 @@ items:
   heal_shot:
     type: shot
     material: potion
-    name: "<white>Shot of Healing"
+    name: "<white>Shot of Regeneration"
     description:
       - "Regenerate <white>4</white> hearts over <white><duration></white>."
     trail: false

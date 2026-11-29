@@ -578,6 +578,18 @@ public final class PackBuilder {
         fusedPotionModel(files, "timed_throwable", "throwable");
         fusedPotionModel(files, "timed_lingering", "lingering");
         fusedPotionModel(files, "timed_smoke", "smoke");
+        // Placed TNT (tactical:tnt, the player's own team) and the opponents' (tactical:enemy_tnt): block models.
+        for (String tnt : new String[]{"tnt", "enemy_tnt"}) {
+            for (String face : new String[]{"top", "side", "bottom"}) {
+                files.put("assets/tactical/textures/block/" + tnt + "_" + face + ".png", bundled("pack/tnt/" + tnt + "_" + face + ".png"));
+            }
+            files.put("assets/tactical/models/item/" + tnt + ".json", ("{\"parent\":\"minecraft:block/cube_bottom_top\",\"textures\":{"
+                    + "\"top\":\"tactical:block/" + tnt + "_top\",\"bottom\":\"tactical:block/" + tnt + "_bottom\","
+                    + "\"side\":\"tactical:block/" + tnt + "_side\",\"particle\":\"tactical:block/" + tnt + "_side\"}}")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            files.put("assets/tactical/items/" + tnt + ".json", ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"tactical:item/"
+                    + tnt + "\"}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
         // Throwable potion (bursts on impact, tactical:throwable_potion): tinted liquid + bottle, like shots.
         files.put("assets/tactical/textures/item/throwable_potion_overlay.png", bundled("pack/gui/throwable_potion_overlay.png"));
         files.put("assets/tactical/textures/item/throwable_potion.png", bundled("pack/gui/throwable_potion.png"));

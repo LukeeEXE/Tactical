@@ -14,21 +14,31 @@ public final class EffectPalette {
     private EffectPalette() {
     }
 
-    /** Potion effects by key (e.g. "speed"); others use their vanilla colour. */
+    /** Potion effects by key (e.g. "speed"): the vanilla effect colours (from the 26.3 server). */
     public static final Map<String, Integer> POTIONS = Map.ofEntries(
-            Map.entry("speed", 0x3FD6E0),
-            Map.entry("slowness", 0x6B5A8E),
-            Map.entry("regeneration", 0xF2557A),
-            Map.entry("instant_health", 0xF2557A),
-            Map.entry("poison", 0x4E9331),
-            Map.entry("weakness", 0x5A6470),
-            Map.entry("blindness", 0x2A2A34),
-            Map.entry("glowing", 0xE8E06A),
-            Map.entry("jump_boost", 0x9CE05A),
-            Map.entry("mining_fatigue", 0x8A7A3A),
-            Map.entry("strength", 0xD8553A),
-            Map.entry("resistance", 0x8A8FA8),
-            Map.entry("absorption", 0xFFC94A));
+            Map.entry("speed", 0x33EBFF),
+            Map.entry("slowness", 0x8BAFE0),
+            Map.entry("haste", 0xD9C043),
+            Map.entry("mining_fatigue", 0x4A4217),
+            Map.entry("strength", 0xFFC700),
+            Map.entry("instant_health", 0xF82423),
+            Map.entry("instant_damage", 0xA9656A),
+            Map.entry("jump_boost", 0xFDFF84),
+            Map.entry("nausea", 0x551D4A),
+            Map.entry("regeneration", 0xCD5CAB),
+            Map.entry("resistance", 0x9146F0),
+            Map.entry("fire_resistance", 0xFF9900),
+            Map.entry("invisibility", 0xF6F6F6),
+            Map.entry("blindness", 0x1F1F23),
+            Map.entry("night_vision", 0xC2FF66),
+            Map.entry("weakness", 0x484D48),
+            Map.entry("poison", 0x87A363),
+            Map.entry("wither", 0x736156),
+            Map.entry("absorption", 0x2552A5),
+            Map.entry("glowing", 0x94A061),
+            Map.entry("levitation", 0xCEFFFF),
+            Map.entry("slow_falling", 0xF3CFB9),
+            Map.entry("darkness", 0x292721));
 
     public static final int CLEANSE = 0xE8F4FF, FLASH = 0xFFFFFF, KNOCKBACK = 0xD0A050;
 

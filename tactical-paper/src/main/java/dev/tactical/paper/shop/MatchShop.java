@@ -385,6 +385,7 @@ public final class MatchShop {
     /** Match items never break and show no durability bar; weapons and armor get the standard lore. */
     public static ItemStack prepare(ItemStack item) {
         if (item.getType().getMaxDurability() > 0) item.setData(DataComponentTypes.UNBREAKABLE);
+        dev.tactical.paper.arena.Placeables.decorate(item); // adventure mode: may break / place player blocks
         return dev.tactical.paper.item.ItemLore.decorate(item);
     }
 
