@@ -105,6 +105,33 @@ public final class LoreIcons {
         };
     }
 
+    /**
+     * Usage-style damage lines of a weapon: melee "Left-Click to Deal 2.5 [heart]"; bow "Right-Click to Shoot 3 [heart]";
+     * crossbow "Hold Right-Click to Load" then "Right-Click to Shoot 4.5 [heart]"; plus "Cannot be held in the offhand"
+     * for main-hand-only weapons.
+     */
+    public static java.util.List<Component> weaponLines(Material m, double melee, double arrow, boolean offhand) {
+        java.util.List<Component> out = new java.util.ArrayList<>();
+        if (melee > 0) out.add(damageLine(false, melee));
+        if (arrow > 0 && m == Material.CROSSBOW) out.add(usage(HudGlyphs.MOUSE_RIGHT, "Hold Right-Click to Load"));
+        if (arrow > 0) out.add(damageLine(true, arrow));
+        if (!offhand) {
+            out.add(Component.text()
+                    .append(Component.text("\u2716", NamedTextColor.RED))
+                    .append(Component.text(" > ", NamedTextColor.GRAY))
+                    .append(Component.text("Cannot be held in the offhand", NamedTextColor.RED)).build());
+        }
+        return out;
+    }
+
+    private static Component usage(char mouse, String text) {
+        return Component.text()
+                .append(Component.text(String.valueOf(mouse)).font(net.kyori.adventure.key.Key.key("tactical", "hud_chat"))
+                        .color(NamedTextColor.WHITE))
+                .append(Component.text(" > ", NamedTextColor.GRAY))
+                .append(Component.text(text, ItemLore.USAGE)).build();
+    }
+
     /** "[mouse] > Left-Click to Deal 2.5 [heart]" or "[mouse] > Right-Click to Shoot 3 [heart]" (hearts = damage / 2). */
     public static Component damageLine(boolean ranged, double damage) {
         double hearts = damage / 2;

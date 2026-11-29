@@ -357,13 +357,13 @@ public final class ItemService implements Service, Listener {
         }
         List<net.kyori.adventure.text.Component> desc = new java.util.ArrayList<>();
         for (String line : d.description()) {
+            if (line.toLowerCase(java.util.Locale.ROOT).contains("offhand")) continue; // shown as its own usage line
             desc.add(MM.deserialize(line).colorIfAbsent(ItemLore.DESCRIPTION));
         }
-        List<net.kyori.adventure.text.Component> damage = new java.util.ArrayList<>();
         double melee = w.attackDamage() > 0 ? w.attackDamage() : LoreIcons.meleeDamage(d.material());
         double arrow = LoreIcons.arrowDamage(d.material());
-        if (melee > 0) damage.add(LoreIcons.damageLine(false, melee));
-        if (arrow > 0) damage.add(LoreIcons.damageLine(true, arrow + w.arrowBonus()));
+        List<net.kyori.adventure.text.Component> damage = LoreIcons.weaponLines(d.material(), melee,
+                arrow > 0 ? arrow + w.arrowBonus() : 0, w.offhand());
         item.lore(ItemLore.lines(ItemCategory.WEAPON, desc, List.of(), damage));
         ItemLore.hideVanillaLines(item);
         dev.tactical.paper.arena.Placeables.decorate(item);

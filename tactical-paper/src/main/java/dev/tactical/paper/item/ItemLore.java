@@ -122,10 +122,8 @@ public final class ItemLore {
     public static ItemStack decorate(ItemStack item) {
         ItemCategory c = ItemCategory.of(item.getType());
         if (c != ItemCategory.WEAPON && c != ItemCategory.ARMOR) return item; // ammo stays plain so picked-up arrows stack
-        List<Component> damage = new ArrayList<>();
-        double melee = LoreIcons.meleeDamage(item.getType()), arrow = LoreIcons.arrowDamage(item.getType());
-        if (melee > 0) damage.add(LoreIcons.damageLine(false, melee));
-        if (arrow > 0) damage.add(LoreIcons.damageLine(true, arrow));
+        List<Component> damage = LoreIcons.weaponLines(item.getType(), LoreIcons.meleeDamage(item.getType()),
+                LoreIcons.arrowDamage(item.getType()), true);
         item.lore(lines(c, List.of(), List.of(), damage));
         hideVanillaLines(item);
         return item;

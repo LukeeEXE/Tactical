@@ -15,7 +15,6 @@ items:
     name: "<white>Longbow"
     description:
       - "Arrows deal <white>0.5 hearts</white> more than a bow."
-      - "Cannot be held in the offhand."
     model: "tactical:long_bow"
     arrow-damage-bonus: 1
     offhand: false
@@ -25,7 +24,6 @@ items:
     name: "<white>Compound Crossbow"
     description:
       - "A lighter crossbow."
-      - "Cannot be held in the offhand."
     model: "tactical:compound_crossbow"
     offhand: false
   stone_great_sword:

@@ -133,4 +133,5 @@ so their tooltip never shows weapon or food stats.
 
 Weapons (vanilla and `type: weapon`) show their damage as a usage line instead of the vanilla attribute lines:
 "[left-click] > Left-Click to Deal 2.5 [heart]" (melee), "[right-click] > Right-Click to Shoot 3 [heart]" (bow at full
-draw / crossbow), in hearts.
+draw), crossbows "Hold Right-Click to Load" then "Right-Click to Shoot 4.5 [heart]", in hearts. Main-hand-only weapons
+(`offhand: false`) add a red "Cannot be held in the offhand" line (description lines mentioning the offhand are left out).
