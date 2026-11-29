@@ -55,7 +55,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
     public static final int SCHEMA_VERSION = 4;
 
-    /** items/*.yml 1 -> 2: every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts). */
+    // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
         @Override

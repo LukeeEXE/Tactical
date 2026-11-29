@@ -106,15 +106,24 @@ public final class ThrowableService implements Listener {
     private final Map<UUID, Integer> primedPiece = new HashMap<>();
     private final List<Live> live = new ArrayList<>();
 
+    private final SmokeVeil veil;
+
     ThrowableService(Plugin plugin, MatchService matches, ItemService items) {
         instance = this;
         this.plugin = plugin;
+        this.veil = new SmokeVeil(plugin);
         this.matches = matches;
         this.items = items;
     }
 
     void start() {
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+        for (Player p : Bukkit.getOnlinePlayers()) veil.install(p);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(org.bukkit.event.player.PlayerJoinEvent e) {
+        veil.install(e.getPlayer());
     }
 
     void stop() {
@@ -126,6 +135,7 @@ public final class ThrowableService implements Listener {
         for (Smoke sm : smokes) endSmoke(sm, false);
         smokes.clear();
         primed.clear();
+        for (Player p : Bukkit.getOnlinePlayers()) veil.uninstall(p);
     }
 
     // ------------------------------------------------------------------ input
@@ -661,10 +671,6 @@ public final class ThrowableService implements Listener {
     }
 
     /**
-     * Players inside a smoke: invisible (no particles, no icon) and their armour / held items sent as empty to every
-     * non-spectator (re-sent now and then, as the server sends real equipment on changes). Leaving: all back.
-     */
-    /**
      * Players inside a smoke do not see anyone outside it (hidden entities; back as soon as either side changes).
      * Spectators are never hidden from anyone nor blinded, so spectating someone stays intact.
      */
@@ -700,6 +706,20 @@ public final class ThrowableService implements Listener {
     public void onGameMode(org.bukkit.event.player.PlayerGameModeChangeEvent e) {
         if (e.getNewGameMode() != org.bukkit.GameMode.SPECTATOR) return;
         UUID me = e.getPlayer().getUniqueId();
+        // a spectator sees everyone normally, and is seen normally
+        if (veiled.remove(me)) veil.clear(e.getPlayer());
+        inside.remove(me);
+        for (UUID id : veiled) {
+            Player t = Bukkit.getPlayer(id);
+            Smoke sm = inside.get(id);
+            if (t == null || sm == null) continue;
+            java.util.Set<Player> viewers = new java.util.HashSet<>();
+            for (Player v : t.getWorld().getPlayers()) {
+                if (v != t && v != e.getPlayer() && v.getGameMode() != org.bukkit.GameMode.SPECTATOR
+                        && inside.get(v.getUniqueId()) != sm) viewers.add(v);
+            }
+            veil.set(t, viewers);
+        }
         java.util.Set<UUID> was = blinded.remove(me);
         if (was != null) {
             for (UUID id : was) {
@@ -711,41 +731,6 @@ public final class ThrowableService implements Listener {
             if (!b.getValue().remove(me)) continue;
             Player v = Bukkit.getPlayer(b.getKey());
             if (v != null) v.showEntity(plugin, e.getPlayer());
-        }
-    }
-
-    private void syncVeils() {
-        syncBlinds();
-        java.util.Map<org.bukkit.inventory.EquipmentSlot, ItemStack> none = new java.util.EnumMap<>(org.bukkit.inventory.EquipmentSlot.class);
-        for (org.bukkit.inventory.EquipmentSlot slot : new org.bukkit.inventory.EquipmentSlot[]{
-                org.bukkit.inventory.EquipmentSlot.HEAD, org.bukkit.inventory.EquipmentSlot.CHEST,
-                org.bukkit.inventory.EquipmentSlot.LEGS, org.bukkit.inventory.EquipmentSlot.FEET,
-                org.bukkit.inventory.EquipmentSlot.HAND, org.bukkit.inventory.EquipmentSlot.OFF_HAND}) {
-            none.put(slot, ItemStack.empty());
-        }
-        for (UUID id : new java.util.HashSet<>(inside.keySet())) {
-            Player p = Bukkit.getPlayer(id);
-            if (p == null) continue;
-            boolean fresh = veiled.add(id);
-            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY, 10, 0,
-                    true, false, false));
-            if (fresh || now % 10 == 0) {
-                for (Player viewer : p.getWorld().getPlayers()) {
-                    if (viewer != p && viewer.getGameMode() != org.bukkit.GameMode.SPECTATOR) viewer.sendEquipmentChange(p, none);
-                }
-            }
-        }
-        java.util.Iterator<UUID> vi = veiled.iterator();
-        while (vi.hasNext()) {
-            UUID id = vi.next();
-            if (inside.containsKey(id)) continue;
-            vi.remove();
-            Player p = Bukkit.getPlayer(id);
-            if (p == null) continue;
-            p.removePotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
-            java.util.Map<org.bukkit.inventory.EquipmentSlot, ItemStack> real = new java.util.EnumMap<>(org.bukkit.inventory.EquipmentSlot.class);
-            for (org.bukkit.inventory.EquipmentSlot slot : none.keySet()) real.put(slot, p.getInventory().getItem(slot));
-            for (Player viewer : p.getWorld().getPlayers()) if (viewer != p) viewer.sendEquipmentChange(p, real);
         }
     }
 
@@ -764,6 +749,33 @@ public final class ThrowableService implements Listener {
         CustomEffects.withItemColor(Color.fromRGB(sm.def.color().value()), () -> {
             for (ItemEffect e : sm.def.effects()) e.apply(p, by2);
         });
+    }
+
+    /**
+     * Players inside a smoke are invisible (body, armour, held items) to every non-spectator who is not in the same
+     * smoke, per viewer ({@link SmokeVeil}): players in the same smoke and spectators see them normally. Leaving: back.
+     */
+    private void syncVeils() {
+        syncBlinds();
+        for (UUID id : inside.keySet()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null) continue;
+            veiled.add(id);
+            Smoke sm = inside.get(id);
+            java.util.Set<Player> viewers = new java.util.HashSet<>();
+            for (Player v : p.getWorld().getPlayers()) {
+                if (v != p && v.getGameMode() != org.bukkit.GameMode.SPECTATOR && inside.get(v.getUniqueId()) != sm) viewers.add(v);
+            }
+            veil.set(p, viewers);
+        }
+        java.util.Iterator<UUID> vi = veiled.iterator();
+        while (vi.hasNext()) {
+            UUID id = vi.next();
+            if (inside.containsKey(id)) continue;
+            vi.remove();
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) veil.clear(p);
+        }
     }
 
     /** Plays the end sound; players inside get their looks back right away. */
@@ -819,9 +831,8 @@ public final class ThrowableService implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         inside.remove(e.getPlayer().getUniqueId());
-        if (veiled.remove(e.getPlayer().getUniqueId())) {
-            e.getPlayer().removePotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
-        }
+        veiled.remove(e.getPlayer().getUniqueId());
+        veil.forget(e.getPlayer());
         primed.remove(e.getPlayer().getUniqueId());
         primedPiece.remove(e.getPlayer().getUniqueId());
         blinded.remove(e.getPlayer().getUniqueId());
