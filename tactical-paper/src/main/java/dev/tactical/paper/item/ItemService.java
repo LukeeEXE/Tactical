@@ -190,8 +190,11 @@ public final class ItemService implements Service, Listener {
         return m == null ? null : dev.tactical.paper.shop.MatchShop.prepare(new ItemStack(m, ki.amount()));
     }
 
+    /** Old ids (before the rename after the textures) still work, e.g. on items already in inventories or kits. */
     public Optional<ItemDefinition> definition(String id) {
-        return Optional.ofNullable(config.items().get(id));
+        ItemDefinition d = config.items().get(id);
+        if (d == null && id != null) d = config.items().get(ItemDefinition.renamedId(id));
+        return Optional.ofNullable(d);
     }
 
     /** The custom item id of a stack, if it is one of ours. */

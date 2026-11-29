@@ -4,9 +4,9 @@
 # particles turned down). Entering it gives the effects ONCE (not again on re-entering): OPPONENTS (and you) for a
 # negative item, TEAMMATES (and you) for a positive one. Players inside are invisible (armour and held items
 # too) but can still be hit; name tags do not show across the smoke's edge.
-schema-version: 4
+schema-version: 5
 items:
-  slowness_smoke_potion:
+  slowness_smoking_timed_throwable_potion:
     type: timed_smoke_potion
     material: potion
     name: "<white>Timed Smoke Potion of Slowness"
@@ -17,7 +17,7 @@ items:
     cloud-ticks: 300
     effects:
       - { type: potion, effect: slowness, level: 1, duration-ticks: 100 }
-  speed_smoke_potion:
+  speed_smoking_timed_throwable_potion:
     type: timed_smoke_potion
     material: potion
     name: "<white>Timed Smoke Potion of Speed"

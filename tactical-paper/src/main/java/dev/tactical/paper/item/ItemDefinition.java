@@ -53,11 +53,44 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 4;
+    public static final int SCHEMA_VERSION = 5;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
+    /**
+     * Item ids follow the texture names: {@code _timed_potion} -> {@code _timed_throwable_potion},
+     * {@code _lingering_potion} -> {@code _lingering_timed_throwable_potion}, {@code _smoke_potion} ->
+     * {@code _smoking_timed_throwable_potion} (and the very first {@code _throwable} -> {@code _timed_throwable_potion}).
+     * Returns the new id, or the id itself.
+     */
+    public static String renamedId(String id) {
+        if (id.endsWith("_lingering_potion")) return id.substring(0, id.length() - "_lingering_potion".length()) + "_lingering_timed_throwable_potion";
+        if (id.endsWith("_smoke_potion")) return id.substring(0, id.length() - "_smoke_potion".length()) + "_smoking_timed_throwable_potion";
+        if (id.endsWith("_timed_potion")) return id.substring(0, id.length() - "_timed_potion".length()) + "_timed_throwable_potion";
+        if (id.endsWith("_throwable")) return id.substring(0, id.length() - "_throwable".length()) + "_timed_throwable_potion"; // the first name
+        return id;
+    }
+
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 4;
+        }
+
+        /** items/*.yml 4 -> 5: ids renamed after the textures (see {@link #renamedId}). */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> items)) return;
+            java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+            for (java.util.Map.Entry<?, ?> e : items.entrySet()) {
+                String id = String.valueOf(e.getKey());
+                String nid = renamedId(id);
+                out.put(items.containsKey(nid) && !nid.equals(id) ? id : nid, e.getValue());
+            }
+            root.put("items", out);
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 3;
@@ -156,8 +189,8 @@ public record ItemDefinition(String id, String type, Material material, String n
     static Optional<ItemDefinition> parse(String id, ConfigNode n) {
         n.warnUnknownKeys(List.of("type", "material", "name", "description", "color", "ring-radius", "trail",
                 "cooldown-ticks", "effects", "model", "fuse-ticks", "prime-ticks", "radius", "cloud-radius", "cloud-ticks"));
-        if (!id.matches("[a-z0-9_]{1,32}")) {
-            n.error("item id '" + id + "' must be 1-32 chars of a-z, 0-9, _");
+        if (!id.matches("[a-z0-9_]{1,64}")) {
+            n.error("item id '" + id + "' must be 1-64 chars of a-z, 0-9, _");
             return Optional.empty();
         }
         String type = n.string("type", "shot").toLowerCase(Locale.ROOT);
