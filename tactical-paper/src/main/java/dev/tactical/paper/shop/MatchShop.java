@@ -43,10 +43,14 @@ import java.util.function.ToIntFunction;
 public final class MatchShop {
 
     /** One purchase. {@code amount} is what the player still has of it (reconciled at round end). */
-    public record Purchase(String entryId, int round, int amount) {
+    /** {@code gifted}: bought by a teammate for this player (from a buy request); never sold back. */
+    public record Purchase(String entryId, int round, int amount, boolean gifted) {
+        public Purchase(String entryId, int round, int amount) {
+            this(entryId, round, amount, false);
+        }
     }
 
-    public enum BuyResult { OK, NOT_BUY_PHASE, DEAD, DISABLED, UNKNOWN, TOO_POOR, MAX_CARRY, NOTHING_TO_ENCHANT, ALREADY_ENCHANTED, INVENTORY_FULL, ALREADY_OWNED }
+    public enum BuyResult { OK, NOT_BUY_PHASE, DEAD, DISABLED, UNKNOWN, TOO_POOR, MAX_CARRY, NOTHING_TO_ENCHANT, ALREADY_ENCHANTED, INVENTORY_FULL, ALREADY_OWNED, REQUEST_GONE, NOT_TEAMMATE }
 
     private final GameMatch match;
     private final MatchEconomy economy;
@@ -99,6 +103,63 @@ public final class MatchShop {
         return entryId == null ? null : shopOf.apply(player).entries().get(entryId);
     }
 
+    // ------------------------------------------------------------------ buy requests
+
+    /** Open requests: player -> entry ids they asked their team to buy (one per weapon until bought or cancelled). */
+    private final Map<UUID, java.util.Set<String>> requests = new java.util.HashMap<>();
+
+    public boolean requested(UUID p, String entryId) {
+        return requests.getOrDefault(p, java.util.Set.of()).contains(entryId);
+    }
+
+    /** Whether the player holds anything of this entry (bought or gifted): owned items cannot be requested. */
+    public boolean owns(UUID p, String entryId) {
+        return carried(p, entryId) > 0;
+    }
+
+    /** Whether the player could sell this entry back right now (bought it themselves this round). */
+    public boolean canSellBack(UUID p, String entryId) {
+        for (Purchase pu : ledger.getOrDefault(p, List.of())) {
+            if (pu.entryId().equals(entryId) && pu.round() == match.flow().round() && !pu.gifted() && pu.amount() > 0) return true;
+        }
+        return false;
+    }
+
+    public void addRequest(UUID p, String entryId) {
+        requests.computeIfAbsent(p, k -> new java.util.LinkedHashSet<>()).add(entryId);
+    }
+
+    public boolean cancelRequest(UUID p, String entryId) {
+        java.util.Set<String> s = requests.get(p);
+        return s != null && s.remove(entryId);
+    }
+
+    /** End of the buy phase (or the requester died): every open request is gone. */
+    public void clearRequests() {
+        requests.clear();
+    }
+
+    public void clearRequests(UUID p) {
+        requests.remove(p);
+    }
+
+    /** A teammate buys {@code requester}'s open request with their own money; the item is a gift. */
+    public BuyResult gift(Player giver, Player requester, String entryId) {
+        if (!requested(requester.getUniqueId(), entryId)) return BuyResult.REQUEST_GONE;
+        if (team(giver.getUniqueId()) == null || team(giver.getUniqueId()) != team(requester.getUniqueId())
+                || giver.equals(requester)) return BuyResult.NOT_TEAMMATE;
+        if (!match.flow().participant(giver.getUniqueId()).map(Participant::active).orElse(false)) return BuyResult.DEAD;
+        ShopEntry e = entry(requester.getUniqueId(), entryId);
+        if (e == null) return BuyResult.UNKNOWN;
+        BuyResult r = buyFor(requester, e, giver);
+        if (r == BuyResult.OK) cancelRequest(requester.getUniqueId(), entryId);
+        return r;
+    }
+
+    public java.util.Optional<ShopEntry> entryOf(UUID player, String entryId) {
+        return java.util.Optional.ofNullable(entry(player, entryId));
+    }
+
     /** The player's online teammates in this match (the player included). */
     public List<Player> teammates(Player p) {
         dev.tactical.engine.team.TeamId team = team(p.getUniqueId());
@@ -126,6 +187,11 @@ public final class MatchShop {
     // ------------------------------------------------------------------ buying
 
     public BuyResult canBuy(Player p, ShopEntry e) {
+        return canBuy(p, e, p.getUniqueId());
+    }
+
+    /** {@code p} gets the item, {@code payer} pays (a teammate buying a requested weapon). */
+    public BuyResult canBuy(Player p, ShopEntry e, UUID payer) {
         if (match.state() != MatchState.BUY_PHASE || match.flow().isPaused()) return BuyResult.NOT_BUY_PHASE;
         if (!match.flow().participant(p.getUniqueId()).map(Participant::active).orElse(false)) return BuyResult.DEAD;
         if (!e.enabled()) return BuyResult.DISABLED;
@@ -140,7 +206,7 @@ public final class MatchShop {
         } else if (carried(p.getUniqueId(), e.id()) >= e.maxCarry()) {
             return BuyResult.MAX_CARRY;
         }
-        if (economy.balance(p.getUniqueId()) + upgradeRefund(p, e) < e.price()) return BuyResult.TOO_POOR;
+        if (economy.balance(payer) + (payer.equals(p.getUniqueId()) ? upgradeRefund(p, e) : 0) < e.price()) return BuyResult.TOO_POOR;
         return BuyResult.OK;
     }
 
@@ -172,16 +238,27 @@ public final class MatchShop {
     public BuyResult buy(Player p, String entryId) {
         ShopEntry e = entry(p.getUniqueId(), entryId);
         if (e == null) return fail(p, entryId, BuyResult.UNKNOWN);
-        BuyResult r = canBuy(p, e);
-        if (r != BuyResult.OK) return fail(p, entryId, r);
-        if (e.kind() == ShopEntry.Kind.ABSORPTION) refundAbsorption(p); // the new hearts replace the old ones
+        BuyResult r = buyFor(p, e, p);
+        if (r == BuyResult.OK) cancelRequest(p.getUniqueId(), entryId); // bought it yourself
+        return r;
+    }
+
+    /** {@code p} gets entry {@code e}, {@code payer} pays; a purchase for someone else is a gift (no sell-back). */
+    private BuyResult buyFor(Player p, ShopEntry e, Player payer) {
+        String entryId = e.id();
+        BuyResult r = canBuy(p, e, payer.getUniqueId());
+        if (r != BuyResult.OK) return fail(payer, entryId, r);
+        boolean gift = !payer.equals(p);
+        if (e.kind() == ShopEntry.Kind.ABSORPTION && !gift) refundAbsorption(p); // the new hearts replace the old ones
         List<EconomyChange> changes = new ArrayList<>();
-        if (!economy.trySpend(p.getUniqueId(), e.price(), changes, "purchase:" + e.id())) return fail(p, entryId, BuyResult.TOO_POOR);
-        Purchase purchase = new Purchase(e.id(), match.flow().round(), e.amount());
+        if (!economy.trySpend(payer.getUniqueId(), e.price(), changes, (gift ? "gift:" : "purchase:") + e.id())) {
+            return fail(payer, entryId, BuyResult.TOO_POOR);
+        }
+        Purchase purchase = new Purchase(e.id(), match.flow().round(), e.amount(), gift);
         WeaponClass cls = weaponClass(p.getUniqueId(), e);
         int weaponSlot = cls != null && singleRule(p.getUniqueId(), cls) ? replaceWeapons(p, cls, e.id()) : -1;
         if (!apply(p, e, purchase.amount())) {
-            economy.credit(p.getUniqueId(), e.price(), "refund:" + e.id()); // all-or-nothing
+            economy.credit(payer.getUniqueId(), e.price(), "refund:" + e.id()); // all-or-nothing
             return fail(p, entryId, e.kind() == ShopEntry.Kind.ENCHANT ? BuyResult.NOTHING_TO_ENCHANT : BuyResult.INVENTORY_FULL);
         }
         ledger.computeIfAbsent(p.getUniqueId(), k -> new ArrayList<>()).add(purchase);
@@ -189,7 +266,8 @@ public final class MatchShop {
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("entry", e.id());
         d.put("price", e.price());
-        d.put("balance", economy.balance(p.getUniqueId()));
+        if (gift) d.put("gifted_by", payer.getUniqueId());
+        d.put("balance", economy.balance(payer.getUniqueId()));
         match.recorder().record(EventTypes.PURCHASE, List.of(p.getUniqueId()), team(p.getUniqueId()), d);
         recordChanges(changes);
         return BuyResult.OK;
@@ -203,7 +281,7 @@ public final class MatchShop {
         if (e == null || list == null) return false;
         for (int i = list.size() - 1; i >= 0; i--) {
             Purchase pu = list.get(i);
-            if (!pu.entryId().equals(entryId) || pu.round() != match.flow().round()) continue;
+            if (!pu.entryId().equals(entryId) || pu.round() != match.flow().round() || pu.gifted()) continue;
             if (e.kind() == ShopEntry.Kind.ABSORPTION) {
                 if (absorptionLevel(p) != e.level() / 2 - 1) continue;
                 p.removePotionEffect(org.bukkit.potion.PotionEffectType.ABSORPTION);
@@ -298,7 +376,7 @@ public final class MatchShop {
             int left = remaining.computeIfAbsent(key, k -> Math.max(0, count(p.getInventory(), k) - baseCount.applyAsInt(p.getUniqueId(), k)));
             int have = Math.min(left, pu.amount());
             remaining.put(key, left - have);
-            out.set(i, new Purchase(pu.entryId(), pu.round(), have));
+            out.set(i, new Purchase(pu.entryId(), pu.round(), have, pu.gifted()));
         }
         out.removeIf(pu -> pu.amount() <= 0);
         ledger.put(p.getUniqueId(), out);

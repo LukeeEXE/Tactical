@@ -119,6 +119,61 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
         return shop == null ? -1 : shop.economy().balance(p.getUniqueId());
     }
 
+    /**
+     * {@code /buyrequest <player-uuid> <entry>}: the ACCEPT button under a teammate's buy request. Buys the item for
+     * that teammate with the clicker's money (a gift: it cannot be sold back).
+     */
+    public com.mojang.brigadier.tree.LiteralCommandNode<io.papermc.paper.command.brigadier.CommandSourceStack> buildRequestCommand() {
+        return io.papermc.paper.command.brigadier.Commands.literal("buyrequest")
+                .requires(src -> src.getExecutor() instanceof Player)
+                .then(io.papermc.paper.command.brigadier.Commands.argument("player", com.mojang.brigadier.arguments.StringArgumentType.word())
+                        .then(io.papermc.paper.command.brigadier.Commands.argument("entry", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .executes(ctx -> acceptRequest((Player) ctx.getSource().getExecutor(),
+                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "player"),
+                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "entry")))))
+                .build();
+    }
+
+    private int acceptRequest(Player giver, String requesterId, String entryId) {
+        GameMatch m = matches.matchOf(giver.getUniqueId()).orElse(null);
+        MatchShop shop = m == null ? null : shops.get(m.id());
+        Player requester;
+        try {
+            requester = Bukkit.getPlayer(UUID.fromString(requesterId));
+        } catch (IllegalArgumentException ex) {
+            requester = null;
+        }
+        if (shop == null || requester == null) {
+            requestFail(giver, MatchShop.BuyResult.REQUEST_GONE);
+            return 0;
+        }
+        MatchShop.BuyResult r = shop.gift(giver, requester, entryId);
+        if (r != MatchShop.BuyResult.OK) {
+            requestFail(giver, r);
+            return 0;
+        }
+        String name = shop.entryOf(requester.getUniqueId(), entryId).map(ShopEntry::name).orElse(entryId);
+        net.kyori.adventure.text.Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN,
+                net.kyori.adventure.text.format.NamedTextColor.GREEN, net.kyori.adventure.text.Component.text()
+                        .append(net.kyori.adventure.text.Component.text(giver.getName(), shop.teamColor(giver)))
+                        .append(net.kyori.adventure.text.Component.text(" bought ", net.kyori.adventure.text.format.NamedTextColor.GRAY))
+                        .append(net.kyori.adventure.text.Component.text(name, net.kyori.adventure.text.format.NamedTextColor.WHITE))
+                        .append(net.kyori.adventure.text.Component.text(" for ", net.kyori.adventure.text.format.NamedTextColor.GRAY))
+                        .append(net.kyori.adventure.text.Component.text(requester.getName(), shop.teamColor(requester))).build());
+        for (Player t : shop.teammates(giver)) t.sendMessage(line);
+        requester.playSound(requester, org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.4f);
+        giver.playSound(giver, org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+        menus.refreshWhere(menu -> menu instanceof ShopMenu sm && sm.shop() == shop);
+        return 1;
+    }
+
+    private static void requestFail(Player p, MatchShop.BuyResult r) {
+        p.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING,
+                net.kyori.adventure.text.format.NamedTextColor.RED,
+                net.kyori.adventure.text.Component.text(ShopMenu.message(r), net.kyori.adventure.text.format.NamedTextColor.RED)));
+        p.playSound(p, org.bukkit.Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.8f);
+    }
+
     public Optional<MatchShop> shop(MatchId id) {
         return Optional.ofNullable(shops.get(id));
     }
@@ -181,11 +236,13 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                     Bukkit.getScheduler().runTaskLater(plugin, () -> spawnHitboxes(match), 3L);
             case MatchFlowEvent.KitSelectionClosed kc -> removeHitboxes(match);
             case MatchFlowEvent.RoundLive rl -> {
+                shop.clearRequests(); // buy requests last the buy phase
                 removeHitboxes(match);
                 menus.closeWhere(m -> m instanceof ShopMenu s && s.shop() == shop);
                 for (Player p : match.onlinePlayers()) hotbar.remove(p, HotbarItems.SHOP);
             }
             case MatchFlowEvent.PlayerEliminated pe -> {
+                shop.clearRequests(pe.victim());
                 shop.onDeath(pe.victim());
                 removeHitbox(pe.victim());
                 if (pe.killer() != null && pe.cause() == EliminationCause.KILLED) shop.recordChanges(eco.onKill(pe.killer()));

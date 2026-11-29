@@ -77,10 +77,12 @@ $750 plus Sharpness I $800 / Knockback II $600; ranged is Bow $500, Crossbow $70
 Compound Crossbow $600; Arrows x6 $100. Weapons: `items/weapons.yml`). The Marksman's shop has
 `bow-and-crossbow: true`: one bow (or Longbow) AND one crossbow (or Compound Crossbow).
 
-Buy requests: in the melee and ranged rows, right-click REQUESTS the item: your teammates get "<name> requests
-<item> ($price)" in chat, hovering the item name shows its tooltip (2 s cooldown). Shift-right-click sells back there;
-in the other rows right-click still sells back. Items are in `items/kit_items.yml` (plus the
-older shots in `shots.yml` / `healing.yml` / `utility.yml`); every item uses its effect's vanilla colour.
+Buy requests (melee and ranged rows): right-click sells back what you bought yourself this round; otherwise it
+REQUESTS the item (items you already own, e.g. gifted ones, cannot be requested), and right-clicking it again cancels
+the request. Teammates get "<name> requests <item> ($price) [ACCEPT]": hovering the item name shows its tooltip, the
+ACCEPT button (the forfeit vote's texture, `/buyrequest <uuid> <entry>`) buys it for you with THEIR money. A request
+stands until someone buys it, you buy it yourself, you cancel it, you die or the buy phase ends. Gifted items can never
+be sold back.
 
 | Kit | Category | Base kit | Utility shop (max buys) |
 |---|---|---|---|

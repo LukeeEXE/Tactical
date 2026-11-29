@@ -20,7 +20,7 @@ import java.util.List;
 
 /**
  * Buy-phase shop of the player's CURRENT KIT: melee (row 1), utility (row 3) and ranged (row 5) on a custom
- * background; money (gold ingot) and exit (door) in row 0. Left-click buys, right-click (shift-right-click for weapons) sells back something bought
+ * background; money (gold ingot) and exit (door) in row 0. Left-click buys, right-click sells back (weapons: or requests it from the team) something bought
  * this round. Entry icons are the real items with their lore plus price lines.
  */
 final class ShopMenu extends Menu {
@@ -100,8 +100,15 @@ final class ShopMenu extends Menu {
         for (int i = 0; i < n; i++) {
             ShopEntry e = entries.get(i);
             view.set(slots[start + i], entryIcon(viewer, e, money), click -> {
-                if (click == ClickType.RIGHT && requestable(e)) { // melee / ranged: ask a teammate to buy it
-                    request(viewer, e);
+                // melee / ranged: right-click sells back what you bought this round, otherwise requests it from your team
+                // (or cancels your open request); owned (or gifted) items cannot be requested
+                if ((click == ClickType.RIGHT || click == ClickType.SHIFT_RIGHT) && requestable(e)
+                        && !shop.canSellBack(viewer.getUniqueId(), e.id())) {
+                    if (shop.owns(viewer.getUniqueId(), e.id()) && !shop.requested(viewer.getUniqueId(), e.id())) {
+                        deny(viewer, shop.canSellBack(viewer.getUniqueId(), e.id()) ? "" : "You already have this; only items you bought this round can be sold back");
+                    } else {
+                        request(viewer, e);
+                    }
                     return;
                 }
                 if (click == ClickType.RIGHT || click == ClickType.SHIFT_RIGHT) {
@@ -139,38 +146,60 @@ final class ShopMenu extends Menu {
     }
 
     /**
-     * "Name requests Longbow ($650)" to the player's teammates; hovering the item name shows the weapon's tooltip
-     * (its real item, or the enchantment).
+     * Toggles a buy request: the first right-click sends "Name requests Longbow ($650) [ACCEPT]" to the teammates
+     * (hovering the item name shows its tooltip; ACCEPT buys it for the requester with the clicker's money), the next
+     * one cancels it. A request stands until someone buys it, it is cancelled, or the buy phase ends.
      */
     private void request(Player viewer, ShopEntry e) {
         long nowMs = System.currentTimeMillis();
         if (nowMs - lastRequest.getOrDefault(viewer.getUniqueId(), 0L) < REQUEST_COOLDOWN_MS) {
-            deny(viewer, "Wait a moment before requesting again");
+            deny(viewer, "Wait a moment");
             return;
         }
         lastRequest.put(viewer.getUniqueId(), nowMs);
+        Component who = Component.text(viewer.getName(), shop.teamColor(viewer));
+        if (shop.cancelRequest(viewer.getUniqueId(), e.id())) {
+            Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN, NamedTextColor.GRAY,
+                    Component.text().append(who).append(Component.text(" cancelled the request for ", NamedTextColor.GRAY))
+                            .append(itemName(e)).build());
+            for (Player t : shop.teammates(viewer)) t.sendMessage(line);
+            viewer.playSound(viewer, Sound.UI_BUTTON_CLICK, 0.6f, 0.9f);
+            return;
+        }
+        if (shop.teammates(viewer).size() <= 1) {
+            deny(viewer, "No teammate to ask");
+            return;
+        }
+        shop.addRequest(viewer.getUniqueId(), e.id());
+        Component body = Component.text().append(who).append(Component.text(" requests ", NamedTextColor.GRAY))
+                .append(itemName(e)).append(Component.text(" ($" + String.format("%,d", e.price()) + ")", NamedTextColor.GOLD))
+                .build();
+        Component accept = dev.tactical.paper.hud.ChatStyle.icon(dev.tactical.engine.pack.HudGlyphs.CHAT_ACCEPT)
+                .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand(
+                        "/buyrequest " + viewer.getUniqueId() + " " + e.id()))
+                .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text(
+                        "Buy " + e.name() + " for " + viewer.getName() + " ($" + String.format("%,d", e.price()) + ")",
+                        NamedTextColor.GREEN)));
+        for (Player t : shop.teammates(viewer)) {
+            if (t.equals(viewer)) {
+                t.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN, NamedTextColor.GOLD,
+                        Component.text().append(body).append(Component.text(" - right-click it again to cancel", NamedTextColor.DARK_GRAY)).build()));
+                continue;
+            }
+            t.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN, NamedTextColor.GOLD,
+                    Component.text().append(body).append(Component.text(" ")).append(accept).build()));
+            t.playSound(t, Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.6f);
+        }
+        viewer.playSound(viewer, Sound.UI_BUTTON_CLICK, 0.6f, 1.4f);
+    }
+
+    /** The entry's name; hovering it shows the weapon's tooltip (its real item), or a line for an enchantment. */
+    private Component itemName(ShopEntry e) {
         ItemStack real = e.kind() == ShopEntry.Kind.ITEM ? factory.create(e, 1) : null;
         Component name = Component.text(e.name(), NamedTextColor.WHITE);
-        name = real != null ? name.hoverEvent(real.asHoverEvent())
+        return real != null ? name.hoverEvent(real.asHoverEvent())
                 : name.hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text(e.name(), NamedTextColor.WHITE)
                 .append(Component.newline()).append(Component.text("Upgrade for your weapon", NamedTextColor.GRAY))));
-        Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN, NamedTextColor.GOLD,
-                Component.text()
-                        .append(Component.text(viewer.getName(), shop.teamColor(viewer)))
-                        .append(Component.text(" requests ", NamedTextColor.GRAY))
-                        .append(name)
-                        .append(Component.text(" ($" + String.format("%,d", e.price()) + ")", NamedTextColor.GOLD))
-                        .build());
-        int sent = 0;
-        for (Player t : shop.teammates(viewer)) {
-            t.sendMessage(line);
-            if (!t.equals(viewer)) {
-                t.playSound(t, Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.6f);
-                sent++;
-            }
-        }
-        if (sent == 0) deny(viewer, "No teammate to ask");
-        else viewer.playSound(viewer, Sound.UI_BUTTON_CLICK, 0.6f, 1.4f);
     }
 
     // ------------------------------------------------------------------ hotbar arranging
@@ -360,8 +389,14 @@ final class ShopMenu extends Menu {
         lore.add(Component.text("Price: $" + String.format("%,d", e.price()), e.price() <= money ? NamedTextColor.GREEN : NamedTextColor.RED));
         lore.add(Component.text("Owned: " + carried + "/" + e.maxCarry(), NamedTextColor.GRAY));
         if (can != MatchShop.BuyResult.OK) lore.add(Component.text(message(can), NamedTextColor.RED));
-        lore.add(Component.text(requestable(e) ? "Left-click: buy   Right-click: request   Shift-right-click: sell back"
-                : "Left-click: buy   Right-click: sell back", NamedTextColor.DARK_GRAY));
+        if (requestable(e)) {
+            boolean asked = shop.requested(viewer.getUniqueId(), e.id());
+            if (asked) lore.add(Component.text("Requested from your team", NamedTextColor.GOLD));
+            lore.add(Component.text("Left-click: buy   Right-click: " + (shop.canSellBack(viewer.getUniqueId(), e.id()) ? "sell back"
+                    : asked ? "cancel the request" : shop.owns(viewer.getUniqueId(), e.id()) ? "-" : "request"), NamedTextColor.DARK_GRAY));
+        } else {
+            lore.add(Component.text("Left-click: buy   Right-click: sell back", NamedTextColor.DARK_GRAY));
+        }
         item.setData(DataComponentTypes.CUSTOM_MODEL_DATA, CustomModelData.customModelData().addString("tactical:shop/" + e.id()).build());
         if (e.kind() == ShopEntry.Kind.ITEM && e.amount() > 1) item.setAmount(e.amount());
         item.editMeta(meta -> {
@@ -389,6 +424,8 @@ final class ShopMenu extends Menu {
             case ALREADY_ENCHANTED -> "Already enchanted";
             case INVENTORY_FULL -> "Your inventory is full";
             case ALREADY_OWNED -> "You already have this many hearts or more";
+            case REQUEST_GONE -> "That request is no longer open";
+            case NOT_TEAMMATE -> "You can only buy for your teammates";
         };
     }
 }

@@ -104,6 +104,7 @@ public final class TacticalPlugin extends JavaPlugin {
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(command.build(), "Tactical shooter commands", List.of("tactical"));
             event.registrar().register(forfeit.build(), "Vote with your team to forfeit the match");
+            event.registrar().register(shops.buildRequestCommand(), "Buy a teammate's requested weapon for them");
         });
         getLogger().info("Tactical enabled in " + (System.currentTimeMillis() - start) + " ms");
     }
