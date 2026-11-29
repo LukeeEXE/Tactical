@@ -35,8 +35,8 @@ import java.util.function.ToIntFunction;
 /**
  * The tab list of match players: a scoreboard in the tab list header, two team columns side by side (the viewer's team
  * on the left): the team header (score, name, stat legend, team money), then one row per player (head, or a skull when
- * dead; name, greyed when dead; kills, deaths, assists, money), both teams' money included. The footer reads
- * {@code <mode>  Round <n>  [W] [L] ...} (the round breakdown of the viewer's team). The usual player rows are hidden (unlisted) for match players and come back
+ * dead; name, greyed when dead; kills, deaths, assists, money). Opponents' money only updates outside the buy phase. The footer reads
+ * {@code <mode>  Round <n>  [W] [L] ... [/] [/]} (the viewer's team's rounds, then the rounds still needed to win). The usual player rows are hidden (unlisted) for match players and come back
  * when they leave the match. Rows are pixel-aligned with negative-space advances, every line padded to one width
  * (the client centres each header line).
  */
@@ -54,6 +54,11 @@ public final class TabListService implements Service {
     private final ToIntFunction<Player> money;
     /** Players whose tab list we changed (header/footer and unlisted rows). */
     private final Set<UUID> styled = new HashSet<>();
+    /**
+     * Money as opponents see it: updated whenever it is NOT the buy phase, frozen during it, so nobody can watch what
+     * the other team buys live (their own team's money is always live).
+     */
+    private final Map<dev.tactical.engine.id.MatchId, Map<UUID, Integer>> publicMoney = new java.util.HashMap<>();
     private BukkitTask task;
 
     public TabListService(Plugin plugin, MatchService matches, StatsTracker stats, ConfigService config, ToIntFunction<Player> money) {
@@ -81,7 +86,15 @@ public final class TabListService implements Service {
 
     private void tick() {
         Set<UUID> now = new HashSet<>();
+        publicMoney.keySet().removeIf(id -> matches.matches().stream().noneMatch(x -> x.id().equals(id)));
         for (GameMatch m : matches.matches()) {
+            Map<UUID, Integer> pub = publicMoney.computeIfAbsent(m.id(), k -> new java.util.HashMap<>());
+            if (m.state() != dev.tactical.engine.state.MatchState.BUY_PHASE) {
+                for (MatchMember x : m.members()) {
+                    Player p = Bukkit.getPlayer(x.uuid());
+                    if (p != null) pub.put(x.uuid(), money.applyAsInt(p));
+                }
+            }
             for (Player viewer : m.onlinePlayers()) {
                 now.add(viewer.getUniqueId());
                 render(m, viewer);
@@ -162,8 +175,9 @@ public final class TabListService implements Service {
         TeamId left = me != null ? me.team() : TeamId.A;
         TeamId right = left.other();
         Map<UUID, MatchStats> st = stats.stats(m.id());
-        List<Row> a = column(m, left, st, true);
-        List<Row> b = column(m, right, st, true); // both teams' money is public
+        Map<UUID, Integer> pub = publicMoney.getOrDefault(m.id(), Map.of());
+        List<Row> a = column(m, left, st, null); // your own team: live money
+        List<Row> b = column(m, right, st, me == null ? null : pub); // opponents: as of the end of the last buy phase
         Component nl = Component.newline();
         TextComponent.Builder header = Component.text();
         header.append(Component.text(" ")).append(nl);
@@ -180,7 +194,14 @@ public final class TabListService implements Service {
         viewer.sendPlayerListHeaderAndFooter(header.build(), footer(m, left));
     }
 
-    private List<Row> column(GameMatch m, TeamId team, Map<UUID, MatchStats> st, boolean showMoney) {
+    private int cash(MatchMember x, Map<UUID, Integer> frozen) {
+        if (frozen != null) return frozen.getOrDefault(x.uuid(), -1);
+        Player p = Bukkit.getPlayer(x.uuid());
+        return p == null ? -1 : money.applyAsInt(p);
+    }
+
+    /** {@code frozen}: money to show instead of the live balance (opponents), or null for live money. */
+    private List<Row> column(GameMatch m, TeamId team, Map<UUID, MatchStats> st, Map<UUID, Integer> frozen) {
         MatchFlow f = m.flow();
         List<MatchMember> members = new ArrayList<>(m.members().stream().filter(x -> x.team() == team).toList());
         members.sort(Comparator.comparingInt((MatchMember x) -> st.getOrDefault(x.uuid(), new MatchStats()).kills).reversed()
@@ -189,16 +210,13 @@ public final class TabListService implements Service {
         List<Row> rows = new ArrayList<>();
         // team header: score, shield, side, legend, team money
         int teamMoney = 0;
-        for (MatchMember x : members) {
-            Player p = Bukkit.getPlayer(x.uuid());
-            if (p != null) teamMoney += Math.max(0, money.applyAsInt(p));
-        }
+        for (MatchMember x : members) teamMoney += Math.max(0, cash(x, frozen));
         Row h = new Row();
         h.bold(String.valueOf(f.scoreOf(team)), NamedTextColor.WHITE).text(" ", NamedTextColor.WHITE)
                 .icon(HudGlyphs.CHAT_TEAM, color).text(" ", NamedTextColor.WHITE)
                 .text(TeamStyle.roleName(f.sideOf(team)), color);
         for (int i = 0; i < 3; i++) h.to(Math.max(h.x + 2, STAT_RIGHT[i] + 1)).icon(STAT_ICON[i], null);
-        if (showMoney) h.stat("$" + String.format("%,d", teamMoney), STAT_RIGHT[3], HudGlyphs.CHAT_COIN, NamedTextColor.GOLD);
+        h.stat("$" + String.format("%,d", teamMoney), STAT_RIGHT[3], HudGlyphs.CHAT_COIN, NamedTextColor.GOLD);
         rows.add(h);
         for (MatchMember x : members) {
             boolean alive = f.participant(x.uuid()).map(Participant::active).orElse(false);
@@ -218,10 +236,8 @@ public final class TabListService implements Service {
             r.stat(String.valueOf(s.kills), STAT_RIGHT[0], STAT_ICON[0], num);
             r.stat(String.valueOf(s.deaths), STAT_RIGHT[1], STAT_ICON[1], num);
             r.stat(String.valueOf(s.assists), STAT_RIGHT[2], STAT_ICON[2], num);
-            if (showMoney && p != null) {
-                int cash = money.applyAsInt(p);
-                if (cash >= 0) r.stat("$" + String.format("%,d", cash), STAT_RIGHT[3], STAT_ICON[3], NamedTextColor.GOLD);
-            }
+            int cash = cash(x, frozen);
+            if (cash >= 0) r.stat("$" + String.format("%,d", cash), STAT_RIGHT[3], STAT_ICON[3], NamedTextColor.GOLD);
             rows.add(r);
         }
         return rows;
@@ -236,14 +252,18 @@ public final class TabListService implements Service {
         Component mode = MiniMessage.miniMessage().deserialize(m.rules().displayName());
         if (mode.color() == null) mode = mode.color(NamedTextColor.YELLOW);
         String round = f.isSuddenDeathRound() ? "Sudden Death" : "Round " + Math.max(1, f.round());
-        Component score = f.roundWinners().isEmpty()
-                ? Component.text("no rounds played yet", NamedTextColor.GRAY)
-                : MatchHud.roundHistory(m, first);
+        // played rounds as [W] / [L], then a [/] for every round still needed before a team can win
+        int left = Math.max(0, m.rules().roundsToWin() - Math.max(f.scoreOf(TeamId.A), f.scoreOf(TeamId.B)));
+        TextComponent.Builder score = Component.text().append(MatchHud.roundHistory(m, first));
+        for (int i = 0; i < left; i++) {
+            score.append(Component.text(" ")).append(Component.text("[/]", NamedTextColor.GRAY)
+                    .font(net.kyori.adventure.key.Key.key("tactical", "pinch")));
+        }
         return Component.text()
                 .append(Component.newline())
                 .append(mode)
                 .append(Component.text("   " + round + "   ", NamedTextColor.WHITE))
-                .append(score)
+                .append(score.build())
                 .append(Component.newline())
                 .build();
     }
