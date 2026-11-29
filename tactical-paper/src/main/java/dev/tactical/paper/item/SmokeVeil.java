@@ -29,11 +29,13 @@ import java.util.logging.Level;
 final class SmokeVeil {
 
     private static final String HANDLER = "tactical_smoke_veil";
-    private static final byte INVISIBLE = 0x20;
+    private static final byte INVISIBLE = 0x20, GLOWING = 0x40;
+    /** Mode bits per (target, viewer): drawn invisible (body, armour, held items); drawn without its glow outline. */
+    static final int HIDE = 1, NO_GLOW = 2;
 
     private final Plugin plugin;
-    /** Entity id -> viewers it is invisible to. Read on the network threads. */
-    private final Map<Integer, Set<UUID>> hiddenFrom = new ConcurrentHashMap<>();
+    /** Entity id -> viewer -> mode bits. Read on the network threads. */
+    private final Map<Integer, Map<UUID, Integer>> modes = new ConcurrentHashMap<>();
     private boolean broken;
 
     // reflection
@@ -82,7 +84,7 @@ final class SmokeVeil {
     private void fail(Throwable e) {
         if (broken) return;
         broken = true;
-        hiddenFrom.clear();
+        modes.clear();
         plugin.getLogger().log(Level.WARNING, "[smoke] per-viewer invisibility unavailable; smoke will not hide players", e);
     }
 
@@ -125,63 +127,74 @@ final class SmokeVeil {
 
     // ------------------------------------------------------------------ state (main thread)
 
-    /** Makes {@code target} invisible (body, armour, held items) to exactly {@code viewers}; re-sends where it changed. */
-    void set(Player target, Set<Player> viewers) {
-        set(target, viewers, false);
-    }
-
-    /** {@code resend}: also re-sends the hidden state to viewers that already had it (a safety net). */
-    void set(Player target, Set<Player> viewers, boolean resend) {
+    /**
+     * Sets how {@code target} is drawn for each viewer (viewers not in the map: normally); re-sends where it changed,
+     * and with {@code resend} also where it did not (a safety net).
+     */
+    void set(org.bukkit.entity.Entity target, Map<Player, Integer> wanted, boolean resend) {
         if (broken) return;
         int id = target.getEntityId();
-        Set<UUID> was = hiddenFrom.getOrDefault(id, Set.of());
-        Set<UUID> now = ConcurrentHashMap.newKeySet();
-        for (Player v : viewers) now.add(v.getUniqueId());
-        if (now.equals(was)) {
-            if (resend) for (Player v : viewers) refresh(v, target, true);
-            return;
+        Map<UUID, Integer> was = modes.getOrDefault(id, Map.of());
+        Map<UUID, Integer> now = new ConcurrentHashMap<>();
+        for (Map.Entry<Player, Integer> e : wanted.entrySet()) if (e.getValue() != 0) now.put(e.getKey().getUniqueId(), e.getValue());
+        boolean same = now.equals(was);
+        if (!same) {
+            if (now.isEmpty()) modes.remove(id);
+            else modes.put(id, now);
         }
-        if (now.isEmpty()) hiddenFrom.remove(id);
-        else hiddenFrom.put(id, now);
-        for (Player v : viewers) {
-            if (resend || !was.contains(v.getUniqueId())) refresh(v, target, true);
+        for (Map.Entry<Player, Integer> e : wanted.entrySet()) {
+            int mode = now.getOrDefault(e.getKey().getUniqueId(), 0);
+            int old = was.getOrDefault(e.getKey().getUniqueId(), 0);
+            if (mode != old || (resend && mode != 0)) refresh(e.getKey(), target, mode, old);
         }
-        for (UUID u : was) {
-            if (now.contains(u)) continue;
-            Player v = plugin.getServer().getPlayer(u);
-            if (v != null) refresh(v, target, false);
+        for (Map.Entry<UUID, Integer> e : was.entrySet()) {
+            if (now.containsKey(e.getKey())) continue;
+            Player v = plugin.getServer().getPlayer(e.getKey());
+            if (v != null && !wanted.containsKey(v)) refresh(v, target, 0, e.getValue());
         }
     }
 
-    void clear(Player target) {
-        set(target, Set.of());
+    void clear(org.bukkit.entity.Entity target) {
+        set(target, Map.of(), false);
+    }
+
+    /** Every entity this currently changes for someone. */
+    Set<Integer> targets() {
+        return modes.keySet();
     }
 
     /** Forgets everything about a player (as target and as viewer); nothing is re-sent. */
     void forget(Player p) {
-        hiddenFrom.remove(p.getEntityId());
-        for (Set<UUID> s : hiddenFrom.values()) s.remove(p.getUniqueId());
+        modes.remove(p.getEntityId());
+        for (Map<UUID, Integer> m : modes.values()) m.remove(p.getUniqueId());
     }
 
-    /** Sends the target's flags (invisible or real) and equipment (empty or real) to one viewer. */
-    private void refresh(Player viewer, Player target, boolean hidden) {
+    void forget(int entityId) {
+        modes.remove(entityId);
+    }
+
+    /** Sends the target's flags (and, if the hide bit changed, its equipment) as this viewer should see them. */
+    private void refresh(Player viewer, org.bukkit.entity.Entity target, int mode, int old) {
         try {
             byte flags = flags(target);
-            if (hidden) flags |= INVISIBLE;
+            if ((mode & HIDE) != 0) flags |= INVISIBLE;
+            if ((mode & NO_GLOW) != 0) flags &= ~GLOWING;
             Object value = newDataValue.newInstance(0, byteSerializer, flags);
             send.invoke(playerConnection.get(getHandle(viewer)), newDataPacket.newInstance(target.getEntityId(), List.of(value)));
         } catch (ReflectiveOperationException | RuntimeException e) {
             fail(e);
             return;
         }
+        if (!(target instanceof Player tp) || ((mode ^ old) & HIDE) == 0 && (mode & HIDE) == 0) return;
+        boolean hidden = (mode & HIDE) != 0;
         Map<org.bukkit.inventory.EquipmentSlot, org.bukkit.inventory.ItemStack> eq = new java.util.EnumMap<>(org.bukkit.inventory.EquipmentSlot.class);
         for (org.bukkit.inventory.EquipmentSlot s : new org.bukkit.inventory.EquipmentSlot[]{
                 org.bukkit.inventory.EquipmentSlot.HEAD, org.bukkit.inventory.EquipmentSlot.CHEST,
                 org.bukkit.inventory.EquipmentSlot.LEGS, org.bukkit.inventory.EquipmentSlot.FEET,
                 org.bukkit.inventory.EquipmentSlot.HAND, org.bukkit.inventory.EquipmentSlot.OFF_HAND}) {
-            eq.put(s, hidden ? org.bukkit.inventory.ItemStack.empty() : target.getInventory().getItem(s));
+            eq.put(s, hidden ? org.bukkit.inventory.ItemStack.empty() : tp.getInventory().getItem(s));
         }
-        viewer.sendEquipmentChange(target, eq);
+        viewer.sendEquipmentChange(tp, eq);
     }
 
     private Object getHandle(Player p) throws ReflectiveOperationException {
@@ -190,15 +203,20 @@ final class SmokeVeil {
     }
 
     /** The entity's shared flags as the server would send them. */
-    private static byte flags(Player p) {
+    private static byte flags(org.bukkit.entity.Entity e) {
         int f = 0;
-        if (p.getFireTicks() > 0) f |= 0x01;
-        if (p.isSneaking()) f |= 0x02;
-        if (p.isSprinting()) f |= 0x08;
-        if (p.isSwimming()) f |= 0x10;
-        if (p.isInvisible() || p.hasPotionEffect(PotionEffectType.INVISIBILITY)) f |= INVISIBLE;
-        if (p.isGlowing() || p.hasPotionEffect(PotionEffectType.GLOWING)) f |= 0x40;
-        if (p.isGliding()) f |= 0x80;
+        if (e.getFireTicks() > 0) f |= 0x01;
+        if (e.isSneaking()) f |= 0x02;
+        if (e instanceof Player p) {
+            if (p.isSprinting()) f |= 0x08;
+            if (p.isSwimming()) f |= 0x10;
+            if (p.isGliding()) f |= 0x80;
+        }
+        boolean invisible = e instanceof org.bukkit.entity.LivingEntity le
+                ? le.isInvisible() || le.hasPotionEffect(PotionEffectType.INVISIBILITY) : false;
+        if (invisible) f |= INVISIBLE;
+        boolean glowing = e.isGlowing() || e instanceof org.bukkit.entity.LivingEntity le2 && le2.hasPotionEffect(PotionEffectType.GLOWING);
+        if (glowing) f |= GLOWING;
         return (byte) f;
     }
 
@@ -214,7 +232,7 @@ final class SmokeVeil {
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
             Object out = msg;
-            if (!broken && !hiddenFrom.isEmpty()) {
+            if (!broken && !modes.isEmpty()) {
                 try {
                     out = rewrite(msg, viewer);
                 } catch (ReflectiveOperationException | RuntimeException e) {
@@ -225,32 +243,40 @@ final class SmokeVeil {
         }
     }
 
-    private boolean hidden(int entity, UUID viewer) {
-        Set<UUID> s = hiddenFrom.get(entity);
-        return s != null && s.contains(viewer);
+    private int mode(int entity, UUID viewer) {
+        Map<UUID, Integer> m = modes.get(entity);
+        if (m == null) return 0;
+        Integer v = m.get(viewer);
+        return v == null ? 0 : v;
     }
 
     private Object rewrite(Object msg, UUID viewer) throws ReflectiveOperationException {
         Class<?> c = msg.getClass();
         if (c == dataPacket) {
             int id = (int) dataId.invoke(msg);
-            if (!hidden(id, viewer)) return msg;
+            int mode = mode(id, viewer);
+            if (mode == 0) return msg;
             List<?> items = (List<?>) dataItems.invoke(msg);
             List<Object> out = new ArrayList<>(items.size());
             boolean changed = false;
             for (Object v : items) {
-                if ((int) valueId.invoke(v) == 0 && valueValue.invoke(v) instanceof Byte b && (b & INVISIBLE) == 0) {
-                    out.add(newDataValue.newInstance(0, byteSerializer, (byte) (b | INVISIBLE)));
-                    changed = true;
-                } else {
-                    out.add(v);
+                if ((int) valueId.invoke(v) == 0 && valueValue.invoke(v) instanceof Byte b) {
+                    byte nb = b;
+                    if ((mode & HIDE) != 0) nb |= INVISIBLE;
+                    if ((mode & NO_GLOW) != 0) nb &= ~GLOWING;
+                    if (nb != b) {
+                        out.add(newDataValue.newInstance(0, byteSerializer, nb));
+                        changed = true;
+                        continue;
+                    }
                 }
+                out.add(v);
             }
             return changed ? newDataPacket.newInstance(id, out) : msg;
         }
         if (c == equipmentPacket) {
             int id = (int) equipId.invoke(msg);
-            if (!hidden(id, viewer)) return msg;
+            if ((mode(id, viewer) & HIDE) == 0) return msg;
             List<?> slots = (List<?>) equipSlots.invoke(msg);
             List<Object> out = new ArrayList<>(slots.size());
             for (Object pair : slots) out.add(pairOf.invoke(null, pairFirst.invoke(pair), emptyItem));

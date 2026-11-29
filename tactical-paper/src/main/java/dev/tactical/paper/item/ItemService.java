@@ -77,12 +77,22 @@ public final class ItemService implements Service, Listener {
         Bukkit.getPluginManager().registerEvents(customEffects, plugin);
         throwables = new ThrowableService(plugin, matches, this);
         Bukkit.getPluginManager().registerEvents(throwables, plugin);
+        weapons = new WeaponService(plugin, this);
+        Bukkit.getPluginManager().registerEvents(weapons, plugin);
+        for (ItemDefinition d : config.items().values()) { // self-check: every item can be made on this server
+            try {
+                create(d, 1);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "[items] cannot create item '" + d.id() + "'", ex);
+            }
+        }
         throwables.start();
     }
 
     @Override
     public void disable() {
         HandlerList.unregisterAll(this);
+        if (weapons != null) HandlerList.unregisterAll(weapons);
         if (throwables != null) {
             HandlerList.unregisterAll(throwables);
             throwables.stop();
@@ -97,6 +107,7 @@ public final class ItemService implements Service, Listener {
     private CustomEffects customEffects;
     /** Timed throwable potions (see {@link ThrowableService}). */
     private ThrowableService throwables;
+    private WeaponService weapons;
 
     /** {@code /game item list} and {@code /game item give <id> [amount]} (permission tactical.admin.items). */
     public void attach(com.mojang.brigadier.builder.LiteralArgumentBuilder<io.papermc.paper.command.brigadier.CommandSourceStack> root) {
@@ -213,6 +224,7 @@ public final class ItemService implements Service, Listener {
     }
 
     public ItemStack create(ItemDefinition d, int amount) {
+        if (d.isWeapon()) return createWeapon(d);
         ItemStack item = new ItemStack(d.material(), Math.max(1, amount));
         item.editMeta(meta -> {
             meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, d.id());
@@ -298,6 +310,44 @@ public final class ItemService implements Service, Listener {
         Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(d.color().value()), 1.0f);
         ring(target, dust, d.ringRadius());
         // Only the ring: no trail while the effect lasts.
+    }
+
+    /** A weapon: the vanilla item with its own model, name, stats, blocking and lore; unbreakable. */
+    private ItemStack createWeapon(ItemDefinition d) {
+        ItemDefinition.Weapon w = d.weapon();
+        ItemStack item = new ItemStack(d.material());
+        item.editMeta(meta -> {
+            meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, d.id());
+            meta.displayName(MM.deserialize(d.name()).decoration(TextDecoration.ITALIC, false));
+        });
+        if (d.model() != null) item.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key(d.model()));
+        item.setData(DataComponentTypes.UNBREAKABLE);
+        if (w.attackDamage() > 0 || w.attackSpeed() > 0) {
+            var mods = io.papermc.paper.datacomponent.item.ItemAttributeModifiers.itemAttributes();
+            // totals as shown in the tooltip: the player's base is 1 damage and 4 attacks a second
+            if (w.attackDamage() > 0) mods.addModifier(org.bukkit.attribute.Attribute.ATTACK_DAMAGE,
+                    new org.bukkit.attribute.AttributeModifier(new org.bukkit.NamespacedKey(plugin, "weapon_damage"),
+                            w.attackDamage() - 1, org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER,
+                            org.bukkit.inventory.EquipmentSlotGroup.MAINHAND));
+            if (w.attackSpeed() > 0) mods.addModifier(org.bukkit.attribute.Attribute.ATTACK_SPEED,
+                    new org.bukkit.attribute.AttributeModifier(new org.bukkit.NamespacedKey(plugin, "weapon_speed"),
+                            w.attackSpeed() - 4, org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER,
+                            org.bukkit.inventory.EquipmentSlotGroup.MAINHAND));
+            item.setData(DataComponentTypes.ATTRIBUTE_MODIFIERS, mods.build());
+        }
+        if (w.block() != null) {
+            // right-click raises it like a 1.8 sword; the damage / knockback reduction is applied by WeaponService
+            item.setData(DataComponentTypes.BLOCKS_ATTACKS, io.papermc.paper.datacomponent.item.BlocksAttacks.blocksAttacks()
+                    .blockDelaySeconds(0f).disableCooldownScale(0f).build());
+        }
+        List<net.kyori.adventure.text.Component> desc = new java.util.ArrayList<>();
+        for (String line : d.description()) {
+            desc.add(MM.deserialize(line).colorIfAbsent(ItemLore.DESCRIPTION));
+        }
+        item.lore(ItemLore.lines(ItemCategory.WEAPON, desc, List.of()));
+        ItemLore.hideVanillaLines(item);
+        dev.tactical.paper.arena.Placeables.decorate(item);
+        return item;
     }
 
     /** A ring of particles around the player, at waist height. */

@@ -7,7 +7,7 @@
 #           Entries: name, price, max (how many a player may carry), and one of
 #             give: { material | item, amount }   enchant: { enchantment, level, applies-to }
 #             absorption: { hearts: 2 | 4 | 6 }  (Absorption I/II/III for the round; model: shop icon item model)
-schema-version: 5
+schema-version: 6
 id: initiator
 name: "Initiator"
 description: "Opens up fights."
@@ -28,7 +28,7 @@ shop:
   melee:
     stone_sword: { name: "Stone Sword", price: 300, max: 1, give: { material: stone_sword } }
     iron_sword: { name: "Iron Sword", price: 750, max: 1, give: { material: iron_sword } }
-    stone_axe: { name: "Stone Axe", price: 400, max: 1, give: { material: stone_axe } }
+    stone_great_sword: { name: "Stone Great Sword", price: 600, max: 1, give: { item: stone_great_sword } }
     iron_axe: { name: "Iron Axe", price: 900, max: 1, give: { material: iron_axe } }
     sharpness: { name: "Sharpness I", price: 800, max: 1, enchant: { enchantment: sharpness, level: 1, applies-to: [wooden_sword, stone_sword, iron_sword, stone_axe, iron_axe] } }
   utility:
@@ -39,6 +39,8 @@ shop:
     bow: { name: "Bow", price: 500, max: 1, give: { material: bow } }
     crossbow: { name: "Crossbow", price: 700, max: 1, give: { material: crossbow } }
     power: { name: "Power I", price: 600, max: 1, enchant: { enchantment: power, level: 1, applies-to: [bow] } }
+    long_bow: { name: "Longbow", price: 650, max: 1, give: { item: long_bow } }
+    compound_crossbow: { name: "Compound Crossbow", price: 850, max: 1, give: { item: compound_crossbow } }
   absorption:
     absorption_1: { name: "2 Absorption Hearts", price: 300, absorption: { hearts: 2 }, model: "tactical:absorption_1" }
     absorption_2: { name: "4 Absorption Hearts", price: 550, absorption: { hearts: 4 }, model: "tactical:absorption_2" }

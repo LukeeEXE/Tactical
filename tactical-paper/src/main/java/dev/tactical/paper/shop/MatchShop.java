@@ -123,8 +123,33 @@ public final class MatchShop {
         } else if (carried(p.getUniqueId(), e.id()) >= e.maxCarry()) {
             return BuyResult.MAX_CARRY;
         }
-        if (economy.balance(p.getUniqueId()) < e.price()) return BuyResult.TOO_POOR;
+        if (economy.balance(p.getUniqueId()) + upgradeRefund(p, e) < e.price()) return BuyResult.TOO_POOR;
         return BuyResult.OK;
+    }
+
+    /** Buying more absorption hearts replaces the hearts bought before: those are refunded (upgrade = the difference). */
+    private int upgradeRefund(Player p, ShopEntry e) {
+        if (e.kind() != ShopEntry.Kind.ABSORPTION) return 0;
+        int sum = 0;
+        for (Purchase pu : ledger.getOrDefault(p.getUniqueId(), List.of())) {
+            ShopEntry other = entry(p.getUniqueId(), pu.entryId());
+            if (other != null && other.kind() == ShopEntry.Kind.ABSORPTION) sum += other.price();
+        }
+        return sum;
+    }
+
+    private void refundAbsorption(Player p) {
+        List<Purchase> list = ledger.get(p.getUniqueId());
+        if (list == null) return;
+        for (int i = list.size() - 1; i >= 0; i--) {
+            ShopEntry other = entry(p.getUniqueId(), list.get(i).entryId());
+            if (other == null || other.kind() != ShopEntry.Kind.ABSORPTION) continue;
+            list.remove(i);
+            EconomyChange c = economy.credit(p.getUniqueId(), other.price(), "upgrade_refund:" + other.id());
+            match.recorder().record(EventTypes.PURCHASE, List.of(p.getUniqueId()), team(p.getUniqueId()),
+                    Map.of("entry", other.id(), "sold_back", true, "refund", c.delta(), "reason", "upgrade"));
+            recordChanges(List.of(c));
+        }
     }
 
     public BuyResult buy(Player p, String entryId) {
@@ -132,6 +157,7 @@ public final class MatchShop {
         if (e == null) return fail(p, entryId, BuyResult.UNKNOWN);
         BuyResult r = canBuy(p, e);
         if (r != BuyResult.OK) return fail(p, entryId, r);
+        if (e.kind() == ShopEntry.Kind.ABSORPTION) refundAbsorption(p); // the new hearts replace the old ones
         List<EconomyChange> changes = new ArrayList<>();
         if (!economy.trySpend(p.getUniqueId(), e.price(), changes, "purchase:" + e.id())) return fail(p, entryId, BuyResult.TOO_POOR);
         Purchase purchase = new Purchase(e.id(), match.flow().round(), e.amount());
@@ -142,7 +168,7 @@ public final class MatchShop {
             return fail(p, entryId, e.kind() == ShopEntry.Kind.ENCHANT ? BuyResult.NOTHING_TO_ENCHANT : BuyResult.INVENTORY_FULL);
         }
         ledger.computeIfAbsent(p.getUniqueId(), k -> new ArrayList<>()).add(purchase);
-        if (weaponSlot >= 0) moveInto(p.getInventory(), e.material(), weaponSlot);
+        if (weaponSlot >= 0) moveInto(p.getInventory(), materialOf(e), weaponSlot);
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("entry", e.id());
         d.put("price", e.price());
@@ -220,7 +246,7 @@ public final class MatchShop {
                 kept.add(pu);
                 WeaponClass cls = weaponClass(e);
                 Integer slot = cls == null ? null : freed.remove(cls);
-                if (slot != null && slot >= 0) moveInto(p.getInventory(), e.material(), slot);
+                if (slot != null && slot >= 0) moveInto(p.getInventory(), materialOf(e), slot);
             }
         }
         // Enchantments after items, so they land on the re-delivered armor/weapons.
@@ -291,9 +317,21 @@ public final class MatchShop {
         return null;
     }
 
-    private static WeaponClass weaponClass(ShopEntry e) {
-        if (e.kind() != ShopEntry.Kind.ITEM || e.material() == null) return null;
-        return weaponClass(org.bukkit.Material.matchMaterial(e.material()));
+    /** The vanilla material an entry gives: its own, or that of the custom item (weapons such as the Longbow). */
+    private String materialOf(ShopEntry e) {
+        if (e.kind() != ShopEntry.Kind.ITEM) return null;
+        if (e.material() != null) return e.material();
+        return customMaterial.computeIfAbsent(e.customItem(), k -> {
+            ItemStack it = factory.create(e, 1);
+            return it == null ? "" : it.getType().getKey().asString();
+        });
+    }
+
+    private final Map<String, String> customMaterial = new java.util.HashMap<>();
+
+    private WeaponClass weaponClass(ShopEntry e) {
+        String m = materialOf(e);
+        return m == null || m.isEmpty() ? null : weaponClass(org.bukkit.Material.matchMaterial(m));
     }
 
     private boolean singleRule(UUID player, WeaponClass cls) {

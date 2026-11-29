@@ -39,7 +39,7 @@ import java.util.UUID;
  *   <li>footer: skip vote in hotbar slot 2, the lock button (one item drawn over hotbar slots 4-6)</li>
  * </ul>
  * The viewer's inventory is put aside while the menu is open (it shows the blue team and the buttons) and given back
- * when it closes. Left-click a kit to select it (clicking it again does nothing), right-click or LOCK IN to lock.
+ * when it closes. Click a kit to select it (clicking it again does nothing); LOCK IN locks it.
  */
 final class KitSelectMenu extends Menu {
 
@@ -192,10 +192,10 @@ final class KitSelectMenu extends Menu {
                 } else if (kitId.equals(hovered)) {
                     state = "selected";
                     glow = true;
-                    lore.add(Component.text(locked == null ? "Selected - press LOCK IN (or right-click)" : "Selected", NamedTextColor.YELLOW));
+                    lore.add(Component.text(locked == null ? "Selected - press LOCK IN" : "Selected", NamedTextColor.YELLOW));
                 } else {
                     state = "available";
-                    if (locked == null) lore.add(Component.text("Click to select, right-click to lock", NamedTextColor.GRAY));
+                    if (locked == null) lore.add(Component.text("Click to select", NamedTextColor.GRAY));
                 }
                 List<String> hovering = teammatesHovering(sel, myTeam, me, kitId);
                 if (!hovering.isEmpty()) lore.add(Component.text("Selected by: " + String.join(", ", hovering), NamedTextColor.AQUA));
@@ -211,11 +211,7 @@ final class KitSelectMenu extends Menu {
                         net.kyori.adventure.text.format.TextDecoration.ITALIC, false)).toList(), glow), click -> {
                     if (locked != null) return;
                     if (click == ClickType.DOUBLE_CLICK) return; // a double click is two selects, never a lock
-                    if (click == ClickType.RIGHT || click == ClickType.SHIFT_RIGHT) {
-                        feedback(viewer, flow.lockKit(me, id), true);
-                    } else {
-                        feedback(viewer, flow.hoverKit(me, id), false);
-                    }
+                    feedback(viewer, flow.hoverKit(me, id), false); // any click selects; only LOCK IN locks
                 });
             }
         }

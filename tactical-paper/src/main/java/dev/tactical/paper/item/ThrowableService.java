@@ -49,7 +49,7 @@ import java.util.concurrent.ThreadLocalRandom;
  *       so a primed potion can burst in the air, or in your hand if you hold it too long.</li>
  *   <li>While the fuse burns the item shows fuse frames 1-5 (custom_model_data float 0) over the fuse's length.</li>
  *   <li>The burst: one of three explosion sounds, a dust cloud in the item's colour, and the effects on every player
- *       in {@code radius} blocks in line of sight: opponents (and the thrower) for a negative item, teammates (and
+ *       in {@code radius} blocks (walls do not block it): opponents (and the thrower) for a negative item, teammates (and
  *       the thrower) for a positive one. A direct hit on an opponent deals half a heart. The thrower hears one "pling" if it hit anyone.</li>
  * </ul>
  */
@@ -400,7 +400,7 @@ public final class ThrowableService implements Listener {
             // positive: teammates and the thrower; negative: opponents and the thrower (never teammates)
             if (!self && positive != teammate) continue;
             Location body = t.getLocation().add(0, 0.9, 0);
-            if (body.distance(at) > r + 0.3 || !inSight(at, t)) continue;
+            if (body.distance(at) > r + 0.3) continue; // everyone in the radius, walls or not
             Player by2 = source != null ? source : t;
             CustomEffects.withItemColor(c, () -> {
                 for (ItemEffect e : d.effects()) e.apply(t, by2);
@@ -590,9 +590,6 @@ public final class ThrowableService implements Listener {
     /** The smoke each (non-spectator) player is inside right now. */
     private final Map<UUID, Smoke> inside = new HashMap<>();
     /** Players this service made invisible (and whose equipment it hides from others). */
-    private final java.util.Set<UUID> veiled = new java.util.HashSet<>();
-    /** Viewer inside a smoke -> players outside it that are hidden from that viewer. */
-    private final Map<UUID, java.util.Set<UUID>> blinded = new HashMap<>();
 
     /**
      * Whether two players are on the same side of every smoke: both outside all smoke, or inside the same one.
@@ -698,70 +695,6 @@ public final class ThrowableService implements Listener {
         syncVeils();
     }
 
-    /**
-     * Players inside a smoke do not see anyone outside it (hidden entities; back as soon as either side changes).
-     * Spectators are never hidden from anyone nor blinded, so spectating someone stays intact.
-     */
-    private void syncBlinds() {
-        for (Player viewer : Bukkit.getOnlinePlayers()) {
-            Smoke sm = inside.get(viewer.getUniqueId());
-            java.util.Set<UUID> was = blinded.getOrDefault(viewer.getUniqueId(), java.util.Set.of());
-            java.util.Set<UUID> want = new java.util.HashSet<>();
-            if (sm != null && viewer.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
-                for (Player other : viewer.getWorld().getPlayers()) {
-                    if (other != viewer && other.getGameMode() != org.bukkit.GameMode.SPECTATOR
-                            && inside.get(other.getUniqueId()) != sm) {
-                        want.add(other.getUniqueId());
-                    }
-                }
-            }
-            if (want.equals(was)) continue;
-            for (UUID id : was) {
-                Player o = Bukkit.getPlayer(id);
-                if (o != null && !want.contains(id)) viewer.showEntity(plugin, o);
-            }
-            for (UUID id : want) {
-                Player o = Bukkit.getPlayer(id);
-                if (o != null && !was.contains(id)) viewer.hideEntity(plugin, o);
-            }
-            if (want.isEmpty()) blinded.remove(viewer.getUniqueId());
-            else blinded.put(viewer.getUniqueId(), want);
-        }
-    }
-
-    /** Becoming a spectator (e.g. dying in the smoke): everything shown again before the camera picks a target. */
-    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
-    public void onGameMode(org.bukkit.event.player.PlayerGameModeChangeEvent e) {
-        if (e.getNewGameMode() != org.bukkit.GameMode.SPECTATOR) return;
-        UUID me = e.getPlayer().getUniqueId();
-        // a spectator sees everyone normally, and is seen normally
-        if (veiled.remove(me)) veil.clear(e.getPlayer());
-        inside.remove(me);
-        for (UUID id : veiled) {
-            Player t = Bukkit.getPlayer(id);
-            Smoke sm = inside.get(id);
-            if (t == null || sm == null) continue;
-            java.util.Set<Player> viewers = new java.util.HashSet<>();
-            for (Player v : t.getWorld().getPlayers()) {
-                if (v != t && v != e.getPlayer() && v.getGameMode() != org.bukkit.GameMode.SPECTATOR
-                        && inside.get(v.getUniqueId()) != sm) viewers.add(v);
-            }
-            veil.set(t, viewers);
-        }
-        java.util.Set<UUID> was = blinded.remove(me);
-        if (was != null) {
-            for (UUID id : was) {
-                Player o = Bukkit.getPlayer(id);
-                if (o != null) e.getPlayer().showEntity(plugin, o);
-            }
-        }
-        for (Map.Entry<UUID, java.util.Set<UUID>> b : blinded.entrySet()) {
-            if (!b.getValue().remove(me)) continue;
-            Player v = Bukkit.getPlayer(b.getKey());
-            if (v != null) v.showEntity(plugin, e.getPlayer());
-        }
-    }
-
     /** Effects once per player per smoke (by the usual who-is-affected rules). */
     private void enterSmoke(Smoke sm, GameMatch m, Player p) {
         if (sm.applied.contains(p.getUniqueId())) return;
@@ -780,30 +713,54 @@ public final class ThrowableService implements Listener {
     }
 
     /**
-     * Players inside a smoke are invisible (body, armour, held items) to every non-spectator who is not in the same
-     * smoke, per viewer ({@link SmokeVeil}): players in the same smoke and spectators see them normally. Leaving: back.
+     * How players (and glowing items, e.g. the dropped bomb) are drawn for each viewer ({@link SmokeVeil}), every tick:
+     * <ul>
+     *   <li>players on different sides of a smoke's edge (one inside, the other outside or in another smoke) are
+     *       invisible to each other, armour and held items included, but can still hit each other. A glowing player
+     *       is never made invisible (you would not see the glow through the smoke otherwise);</li>
+     *   <li>a flashed viewer sees no glow outlines at all.</li>
+     * </ul>
+     * Spectators always see everything normally, and are seen normally.
      */
     private void syncVeils() {
-        syncBlinds();
-        for (UUID id : inside.keySet()) {
-            Player p = Bukkit.getPlayer(id);
-            if (p == null) continue;
-            veiled.add(id);
-            Smoke sm = inside.get(id);
-            java.util.Set<Player> viewers = new java.util.HashSet<>();
-            for (Player v : p.getWorld().getPlayers()) {
-                if (v != p && v.getGameMode() != org.bukkit.GameMode.SPECTATOR && inside.get(v.getUniqueId()) != sm) viewers.add(v);
+        if (!veil.available()) return;
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        java.util.Set<World> worlds = new java.util.HashSet<>();
+        for (Player p : Bukkit.getOnlinePlayers()) worlds.add(p.getWorld());
+        boolean resend = now % 10 == 0;
+        for (World w : worlds) {
+            List<Player> players = w.getPlayers();
+            java.util.Set<UUID> flashed = new java.util.HashSet<>();
+            for (Player v : players) if (CustomEffects.flashed(v)) flashed.add(v.getUniqueId());
+            for (Player t : players) {
+                if (t.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
+                Smoke ts = inside.get(t.getUniqueId());
+                boolean glowing = t.isGlowing() || t.hasPotionEffect(org.bukkit.potion.PotionEffectType.GLOWING);
+                Map<Player, Integer> modes = new HashMap<>();
+                for (Player v : players) {
+                    if (v == t || v.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
+                    int mode = 0;
+                    if (inside.get(v.getUniqueId()) != ts && !glowing) mode |= SmokeVeil.HIDE;
+                    if (flashed.contains(v.getUniqueId())) mode |= SmokeVeil.NO_GLOW;
+                    if (mode != 0) modes.put(v, mode);
+                }
+                if (!modes.isEmpty() || veil.targets().contains(t.getEntityId())) {
+                    veil.set(t, modes, resend);
+                    seen.add(t.getEntityId());
+                }
             }
-            veil.set(p, viewers, now % 10 == 0);
+            if (flashed.isEmpty() && veil.targets().isEmpty()) continue;
+            for (org.bukkit.entity.Item i : w.getEntitiesByClass(org.bukkit.entity.Item.class)) {
+                if (!i.isGlowing() && !veil.targets().contains(i.getEntityId())) continue;
+                Map<Player, Integer> modes = new HashMap<>();
+                if (i.isGlowing()) {
+                    for (Player v : players) if (flashed.contains(v.getUniqueId())) modes.put(v, SmokeVeil.NO_GLOW);
+                }
+                veil.set(i, modes, resend);
+                seen.add(i.getEntityId());
+            }
         }
-        java.util.Iterator<UUID> vi = veiled.iterator();
-        while (vi.hasNext()) {
-            UUID id = vi.next();
-            if (inside.containsKey(id)) continue;
-            vi.remove();
-            Player p = Bukkit.getPlayer(id);
-            if (p != null) veil.clear(p);
-        }
+        for (Integer id : new java.util.ArrayList<>(veil.targets())) if (!seen.contains(id)) veil.forget(id); // gone
     }
 
     /** Plays the end sound; players inside get their looks back right away. */
@@ -814,18 +771,6 @@ public final class ThrowableService implements Listener {
         syncVeils();
     }
 
-    /** Free line from the burst to the player's eyes or feet. */
-    private static boolean inSight(Location from, Player t) {
-        for (Location to : new Location[]{t.getEyeLocation(), t.getLocation().add(0, 0.3, 0)}) {
-            Vector dir = to.toVector().subtract(from.toVector());
-            double len = dir.length();
-            if (len < 0.01) return true;
-            RayTraceResult hit = from.getWorld().rayTraceBlocks(from, dir.normalize(), len,
-                    org.bukkit.FluidCollisionMode.NEVER, true);
-            if (hit == null) return true;
-        }
-        return false;
-    }
 
     /**
      * The lit (5 s) fuse is played as ten 0.5 s pieces, each on whatever carries the fuse at that moment (the player's
@@ -859,11 +804,8 @@ public final class ThrowableService implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         inside.remove(e.getPlayer().getUniqueId());
-        veiled.remove(e.getPlayer().getUniqueId());
         veil.forget(e.getPlayer());
         primed.remove(e.getPlayer().getUniqueId());
         primedPiece.remove(e.getPlayer().getUniqueId());
-        blinded.remove(e.getPlayer().getUniqueId());
-        for (java.util.Set<UUID> b : blinded.values()) b.remove(e.getPlayer().getUniqueId());
     }
 }

@@ -243,7 +243,7 @@ public final class MapWorlds {
         w.setGameRule(GameRules.ENTITY_DROPS, false);
         w.setGameRule(GameRules.KEEP_INVENTORY, true);
         w.setGameRule(GameRules.RANDOM_TICK_SPEED, 0);
-        w.setGameRule(GameRules.TNT_EXPLODES, false);
+        w.setGameRule(GameRules.TNT_EXPLODES, true); // placed TNT; explosions never break the map (Placeables)
         w.setGameRule(GameRules.PROJECTILES_CAN_BREAK_BLOCKS, false);
         w.setGameRule(GameRules.SPREAD_VINES, false);
         // Health regeneration is simulated by the plugin (food never changes); see RegenService.

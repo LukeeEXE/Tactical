@@ -24,7 +24,6 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.entity.TextDisplay;
@@ -38,9 +37,6 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
-import org.bukkit.util.Transformation;
-import org.joml.AxisAngle4f;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -55,14 +51,14 @@ import java.util.function.Function;
  * placed this round (never the map), without drops or silverfish. Everything placed is journaled, so the next round
  * starts from the original map.
  * <p>
- * TNT is lit the moment it is placed (80 ticks, like vanilla): the vanilla TNT entity is invisible to everyone, and
- * each viewer sees a block model instead, the regular one for the placer's team and a red-marked one for opponents,
- * with a red countdown above it (no shadow, always facing the viewer, hidden behind walls). The explosion hurts players
+ * TNT is lit the moment it is placed (80 ticks, like vanilla): a vanilla TNT entity seen by the placer's team, and a
+ * look-alike seen by opponents drawn with the enemy texture (the pack retextures {@code tnt[unstable=true]}), with a
+ * red countdown above it (no shadow, always facing the viewer, hidden behind walls). The explosion hurts players
  * like vanilla TNT (no friendly fire, the placer can hurt themselves) but never breaks the map, only placed blocks.
  */
 public final class Placeables implements Listener {
 
-    public static final String TNT_MODEL = "tactical:tnt", ENEMY_TNT_MODEL = "tactical:enemy_tnt";
+    public static final String TNT_MODEL = "tactical:tnt";
     private static final int TNT_FUSE = 80;
     private static final Component CONSTRUCTION_NAME = Component.text("Construction Block")
             .decoration(TextDecoration.ITALIC, false);
@@ -73,9 +69,10 @@ public final class Placeables implements Listener {
     private final List<Lit> lit = new ArrayList<>();
     private BukkitTask task;
 
-    private record Lit(TNTPrimed tnt, TeamId team, ItemDisplay own, ItemDisplay enemy, TextDisplay timer, MatchArena arena) {
+    /** A lit TNT: the real one (seen by the placer's team) and its look-alike for opponents (never explodes). */
+    private record Lit(TNTPrimed tnt, TNTPrimed look, TeamId team, TextDisplay timer, MatchArena arena) {
         void remove() {
-            for (Entity e : new Entity[]{tnt, own, enemy, timer}) if (e.isValid()) e.remove();
+            for (Entity e : new Entity[]{tnt, look, timer}) if (e.isValid()) e.remove();
         }
     }
 
@@ -195,14 +192,11 @@ public final class Placeables implements Listener {
         GameMatch m = a.gameMatch();
         TeamId team = m.member(p.getUniqueId()).map(MatchMember::team).orElse(null);
         Location at = b.getLocation().add(0.5, 0, 0.5);
-        TNTPrimed tnt = b.getWorld().spawn(at, TNTPrimed.class, t -> {
-            t.setFuseTicks(TNT_FUSE);
-            t.setSource(p);
-            t.setVisibleByDefault(false); // every viewer sees a block display instead
-            t.setPersistent(false);
-        });
-        tnt.setVelocity(new org.bukkit.util.Vector()); // vanilla pops it up a little; placed TNT stays put
-        ItemDisplay own = model(at, TNT_MODEL), enemy = model(at, ENEMY_TNT_MODEL);
+        // vanilla TNT entities: the pack draws tnt[unstable=false] with the regular texture, unstable=true with the
+        // enemy one (TNT never stands unstable on a map)
+        TNTPrimed tnt = prime(at, p, false);
+        TNTPrimed look = prime(at, p, true);
+        look.setVisibleByDefault(false);
         TextDisplay timer = b.getWorld().spawn(at.clone().add(0, 1.35, 0), TextDisplay.class, t -> {
             t.setBillboard(Display.Billboard.CENTER);
             t.setShadowed(false);
@@ -214,22 +208,22 @@ public final class Placeables implements Listener {
             t.text(countdown(TNT_FUSE));
         });
         b.getWorld().playSound(at, org.bukkit.Sound.ENTITY_TNT_PRIMED, 1f, 1f);
-        Lit l = new Lit(tnt, team, own, enemy, timer, a);
+        Lit l = new Lit(tnt, look, team, timer, a);
         lit.add(l);
-        showModels(l);
+        showSides(l);
     }
 
-    private ItemDisplay model(Location at, String model) {
-        ItemStack look = new ItemStack(Material.TNT);
-        look.setData(DataComponentTypes.ITEM_MODEL, Key.key(model));
-        return at.getWorld().spawn(at.clone().add(0, 0.5, 0), ItemDisplay.class, d -> {
-            d.setItemStack(look);
-            d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-            d.setVisibleByDefault(false);
-            d.setPersistent(false);
-            d.setTeleportDuration(1);
-            d.setInterpolationDuration(2);
+    private static TNTPrimed prime(Location at, Player source, boolean enemyLook) {
+        TNTPrimed t = at.getWorld().spawn(at, TNTPrimed.class, e -> {
+            e.setFuseTicks(TNT_FUSE);
+            e.setSource(source);
+            e.setPersistent(false);
+            org.bukkit.block.data.type.TNT data = (org.bukkit.block.data.type.TNT) Material.TNT.createBlockData();
+            data.setUnstable(enemyLook);
+            e.setBlockData(data);
         });
+        t.setVelocity(new org.bukkit.util.Vector()); // vanilla pops it up a little; placed TNT stays put
+        return t;
     }
 
     private static Component countdown(int ticks) {
@@ -237,19 +231,19 @@ public final class Placeables implements Listener {
         return Component.text(text, NamedTextColor.RED).shadowColor(ShadowColor.none());
     }
 
-    /** Teammates of the placer (and spectators of that team) see the regular TNT, everyone else the enemy one. */
-    private void showModels(Lit l) {
+    /** The placer's team sees the real TNT, everyone else the enemy look-alike. */
+    private void showSides(Lit l) {
         GameMatch m = l.arena().gameMatch();
         for (Player v : l.tnt().getWorld().getPlayers()) {
             TeamId vt = m.member(v.getUniqueId()).map(MatchMember::team).orElse(null);
             boolean friend = vt != null && vt == l.team();
-            if (friend != v.canSee(l.own())) {
-                if (friend) v.showEntity(plugin, l.own());
-                else v.hideEntity(plugin, l.own());
+            if (friend != v.canSee(l.tnt())) {
+                if (friend) v.showEntity(plugin, l.tnt());
+                else v.hideEntity(plugin, l.tnt());
             }
-            if (friend == v.canSee(l.enemy())) {
-                if (friend) v.hideEntity(plugin, l.enemy());
-                else v.showEntity(plugin, l.enemy());
+            if (friend == v.canSee(l.look())) {
+                if (friend) v.hideEntity(plugin, l.look());
+                else v.showEntity(plugin, l.look());
             }
         }
     }
@@ -266,23 +260,30 @@ public final class Placeables implements Listener {
                 continue;
             }
             int fuse = l.tnt().getFuseTicks();
-            Location at = l.tnt().getLocation();
-            // vanilla swell in the last 10 ticks
-            float swell = fuse < 10 ? 1f + (10 - fuse) / 10f * 0.3f : 1f;
-            for (ItemDisplay d : new ItemDisplay[]{l.own(), l.enemy()}) {
-                if (d.getLocation().distanceSquared(at.clone().add(0, 0.5, 0)) > 1.0e-4) d.teleport(at.clone().add(0, 0.5, 0));
-                if (fuse < 10) {
-                    d.setInterpolationDelay(0);
-                    d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(swell),
-                            new AxisAngle4f()));
-                }
-                // vanilla white flash every 5 ticks: full brightness
-                d.setBrightness(fuse / 5 % 2 == 0 ? new Display.Brightness(15, 15) : null);
+            if (m.flow().isPaused()) { // a paused match holds the fuse
+                fuse++;
+                l.tnt().setFuseTicks(fuse);
             }
-            if (l.timer().getLocation().distanceSquared(at.clone().add(0, 1.35, 0)) > 1.0e-4) l.timer().teleport(at.clone().add(0, 1.35, 0));
+            if (l.look().isValid()) {
+                if (l.look().getFuseTicks() != fuse) l.look().setFuseTicks(fuse);
+                if (l.look().getLocation().distanceSquared(l.tnt().getLocation()) > 0.01) l.look().teleport(l.tnt().getLocation());
+            }
+            Location above = l.tnt().getLocation().add(0, 1.35, 0);
+            if (l.timer().getLocation().distanceSquared(above) > 1.0e-4) l.timer().teleport(above);
             if (fuse % 2 == 0) l.timer().text(countdown(fuse));
-            if (m.flow().isPaused()) l.tnt().setFuseTicks(fuse + 1); // a paused match holds the fuse
-            showModels(l);
+            showSides(l);
+        }
+    }
+
+    /** The look-alike never explodes (it goes away with the real one). */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrime(org.bukkit.event.entity.ExplosionPrimeEvent e) {
+        for (Lit l : lit) {
+            if (l.look().equals(e.getEntity())) {
+                e.setCancelled(true);
+                l.look().remove();
+                return;
+            }
         }
     }
 
@@ -293,5 +294,6 @@ public final class Placeables implements Listener {
         if (a == null) return;
         for (Block b : e.blockList()) if (a.isPlaced(b)) a.breakPlaced(b);
         e.blockList().clear();
+        for (Lit l : lit) if (l.tnt().equals(e.getEntity()) && l.look().isValid()) l.look().remove();
     }
 }

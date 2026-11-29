@@ -130,7 +130,9 @@ public final class VitalsService implements Service, Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEat(PlayerItemConsumeEvent e) {
-        if (!bypass(e.getPlayer()) && e.getItem().getType().isEdible()) e.setCancelled(true); // players get no food
+        org.bukkit.Material m = e.getItem().getType();
+        if (m == org.bukkit.Material.GOLDEN_APPLE || m == org.bukkit.Material.ENCHANTED_GOLDEN_APPLE) return; // for its effects
+        if (!bypass(e.getPlayer()) && m.isEdible()) e.setCancelled(true); // players get no food
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

@@ -1,0 +1,42 @@
+# Weapons (type: weapon): a vanilla weapon with its own model and stats, sold in the kits' melee / ranged shop.
+#   material:           the vanilla item it is (sword, axe, bow, crossbow): enchantments and shop rules follow it
+#   model:              item model (textures in the bundled pack)
+#   attack-damage:      total attack damage shown in the tooltip (0 = the material's own)
+#   attack-speed:       total attacks per second (0 = the material's own)
+#   arrow-damage-bonus: extra damage per arrow it shoots (1 = half a heart)
+#   offhand:            false = cannot be held in the offhand
+#   block:              right-click blocks like a 1.8 sword: { melee: 0.5, projectiles: 0.33, knockback: 0.75 } =
+#                       50% less melee damage, 33% less projectile damage, 75% less knockback while blocking
+schema-version: 5
+items:
+  long_bow:
+    type: weapon
+    material: bow
+    name: "<white>Longbow"
+    description:
+      - "Arrows deal <white>0.5 hearts</white> more than a bow."
+      - "Cannot be held in the offhand."
+    model: "tactical:long_bow"
+    arrow-damage-bonus: 1
+    offhand: false
+  compound_crossbow:
+    type: weapon
+    material: crossbow
+    name: "<white>Compound Crossbow"
+    description:
+      - "Arrows deal <white>0.5 hearts</white> more than a crossbow."
+      - "Cannot be held in the offhand."
+    model: "tactical:compound_crossbow"
+    arrow-damage-bonus: 1
+    offhand: false
+  stone_great_sword:
+    type: weapon
+    material: stone_sword
+    name: "<white>Stone Great Sword"
+    description:
+      - "Right-click to block: <white>50%</white> less melee and"
+      - "<white>33%</white> less arrow damage, <white>75%</white> less knockback."
+    model: "tactical:stone_great_sword"
+    attack-damage: 6
+    attack-speed: 1.2
+    block: { melee: 0.5, projectiles: 0.33, knockback: 0.75 }

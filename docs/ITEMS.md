@@ -44,7 +44,7 @@ Right-click throws it with snowball physics (the elytra whoosh follows it). It d
 player and bursts `fuse-ticks` later (default 40 = 2 s). Left-click lights the fuse in your hand (`prime-ticks`,
 default 100 = 5 s); the fuse keeps burning when thrown, so it can burst in the air, or in your hand if held too long.
 The burst (one of three explosion sounds, a dust cloud in the item's `color`) applies the effects to every player within
-`radius` blocks (default 5) in line of sight: opponents for a negative item, teammates and the thrower for a positive
+`radius` blocks (default 5) (walls do not block it): opponents for a negative item, teammates and the thrower for a positive
 one. The thrower hears one "pling" if it hit anyone. While the fuse burns, the item shows fuse frames 1-5 over the
 fuse's length (item model `tactical:timed_throwable`, liquid tinted with `color`). Examples: `items/throwables.yml`.
 
@@ -117,3 +117,11 @@ Every match item gets the same tooltip style: name, a category tag (`UTILITY`, `
 in Pinch on a bordered box, the description, and usage lines ("Right-Click to Use", "Left-Click to Apply to Other
 Player"). Weapons and armor from the loadout and the shop get their tag automatically (vanilla attribute lines are
 hidden). Arrows stay plain so picked-up arrows still stack.
+
+## Weapons (`type: weapon`, `items/weapons.yml`)
+A vanilla weapon (`material`: sword, axe, bow, crossbow; enchantments and the single melee / ranged rule follow it)
+with its own `model` and stats: `attack-damage` / `attack-speed` (tooltip totals), `arrow-damage-bonus` (extra damage
+per arrow, 1 = half a heart), `offhand: false` (F, clicks and drags into the offhand are refused) and `block`
+(right-click raises it like a 1.8 sword; while blocking: `melee` / `projectiles` less damage, `knockback` less
+knockback). Bundled: Longbow and Compound Crossbow (+0.5 hearts per arrow, main hand only), Stone Great Sword (6
+damage, 1.2 attack speed, blocks 50% melee / 33% arrows / 75% knockback).

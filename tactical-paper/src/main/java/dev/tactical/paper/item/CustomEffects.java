@@ -119,6 +119,11 @@ public final class CustomEffects implements Listener {
         return d;
     }
 
+    /** Whether the player's screen is white right now (static access for other services). */
+    public static boolean flashed(Player p) {
+        return instance != null && instance.isFlashed(p);
+    }
+
     public boolean isFlashed(Player p) {
         return flashes.containsKey(p.getUniqueId());
     }
@@ -174,7 +179,10 @@ public final class CustomEffects implements Listener {
 
     /** Removes every potion effect and every custom effect still running, and frees the player from cobwebs. */
     public void cleanse(Player p) {
-        for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
+        for (PotionEffect e : p.getActivePotionEffects()) {
+            if (PotionEffectType.ABSORPTION.equals(e.getType())) continue; // bought hearts stay
+            p.removePotionEffect(e.getType());
+        }
         clearFlash(p);
         p.setFireTicks(0);
         p.setFreezeTicks(0);

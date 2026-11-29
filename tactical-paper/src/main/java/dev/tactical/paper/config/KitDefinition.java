@@ -44,10 +44,10 @@ public record KitDefinition(String id, String name, String description, boolean 
     }
 
     /**
-     * 5: the kit design (base kits and utility shops); 4: the new kit roster (older files are replaced by the bundled defaults, or removed if that kit was retired;
+     * 6: Stone Great Sword, Longbow, Compound Crossbow in the shops; 5: the kit design (base kits and utility shops); 4: the new kit roster (older files are replaced by the bundled defaults, or removed if that kit was retired;
      * either way backed up first).
      */
-    public static final int SCHEMA_VERSION = 5;
+    public static final int SCHEMA_VERSION = 6;
     public static final Pattern ID = Pattern.compile("[a-z0-9_]{1,32}");
 
     /**

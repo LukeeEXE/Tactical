@@ -72,7 +72,8 @@ The kit selection screen is drawn like the shop (title glyphs + slots on the fra
 ## Bundled kits
 
 Every kit's base kit is a wooden sword and pickaxe plus the items below; its UTILITY shop is the three entries listed
-(melee, ranged, absorption and arrows are still the shared placeholders). Items are in `items/kit_items.yml` (plus the
+(melee, ranged, absorption and arrows are shared: melee adds the Stone Great Sword, ranged the Longbow and the
+Compound Crossbow, see `items/weapons.yml`). Items are in `items/kit_items.yml` (plus the
 older shots in `shots.yml` / `healing.yml` / `utility.yml`); every item uses its effect's vanilla colour.
 
 | Kit | Category | Base kit | Utility shop (max buys) |
@@ -85,15 +86,15 @@ older shots in `shots.yml` / `healing.yml` / `utility.yml`); every item uses its
 | Medic | Support | 3x Throwable Potion of Healing | Throwable Potion of Weakness (1), Throwable Potion of Cleansing (2), Smoking Timed Throwable Potion of Healing (2) |
 | Specialist | Support | Potion of Jump Boost (30 s), Throwable Potion of Cleansing | TNT x2 (2), Construction Blocks x4 (3), Timed Throwable Potion of Blindness (2) |
 
-Kit files from older versions (schema 4 and older) are replaced by these after a backup to `backups/config/`.
+Kit files from older versions (schema 5 and older) are replaced by these after a backup to `backups/config/`.
 
 ### Placeable blocks
 Construction blocks (infested stone, renamed), cobwebs and TNT can be placed anywhere on the map during a live round
 (match items carry the adventure-mode "can place on / can break" data, hidden from the tooltip). Players can only
 break blocks players placed this round (no drops, no silverfish); the map itself stays protected and every placed
-block is gone at the next round. Placed TNT lights at once (4 s): a red countdown floats above it (no shadow, always
-facing you, hidden behind walls); your team sees the regular TNT texture, opponents the enemy one
-(`tactical:tnt` / `tactical:enemy_tnt`). Its explosion hurts players like vanilla TNT (no friendly fire; the placer
+block is gone at the next round. Placed TNT lights at once (4 s) as a normal TNT entity: a red countdown floats above it
+(no shadow, always facing you, hidden behind walls); your team sees the regular TNT texture, opponents a look-alike
+with the enemy texture (the pack draws `tnt[unstable=true]` with it). Its explosion hurts players like vanilla TNT (no friendly fire; the placer
 can hurt themselves) and only breaks placed blocks, never the map. A TNT still ticking when the round ends is removed.
 
 ## Shop rules

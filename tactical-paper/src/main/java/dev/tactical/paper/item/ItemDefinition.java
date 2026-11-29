@@ -18,7 +18,25 @@ import java.util.Optional;
  */
 public record ItemDefinition(String id, String type, Material material, String name, List<String> description,
                              TextColor color, double ringRadius, boolean trail, int cooldownTicks,
-                             ItemEffect.Polarity polarity, List<ItemEffect> effects, String model, Throw throwable) {
+                             ItemEffect.Polarity polarity, List<ItemEffect> effects, String model, Throw throwable,
+                             Weapon weapon) {
+
+    /**
+     * {@code type: weapon}: a vanilla weapon ({@code material}: a sword, axe, bow or crossbow) with its own model and
+     * stats. {@code attack-damage} / {@code attack-speed}: the totals shown in the tooltip (0 = the material's own);
+     * {@code arrow-damage-bonus}: extra damage per arrow it shoots (2 = one heart); {@code offhand: false}: cannot be
+     * held in the offhand; {@code block}: right-click blocks like a 1.8 sword, taking {@code melee} / {@code projectiles}
+     * less damage (0.5 = 50%) and {@code knockback} less knockback while blocking.
+     */
+    public record Weapon(double attackDamage, double attackSpeed, double arrowBonus, boolean offhand, Block block) {
+    }
+
+    public record Block(double melee, double projectiles, double knockback) {
+    }
+
+    public boolean isWeapon() {
+        return weapon != null;
+    }
 
     /**
      * {@code type: timed_potion} (formerly throwable): thrown like a snowball; the fuse ({@code fuse-ticks}) starts on the first surface or
@@ -163,10 +181,10 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_SHOT_MODEL = "tactical:shot";
 
     public static final List<String> TYPES = List.of("shot", "timed_potion", "throwable_potion", "timed_lingering_potion",
-            "timed_smoke_potion");
+            "timed_smoke_potion", "weapon");
 
     public ItemCategory category() {
-        return ItemCategory.UTILITY;
+        return weapon != null ? ItemCategory.WEAPON : ItemCategory.UTILITY;
     }
 
     /** Longest effect duration (for the particle trail and the {@code <duration>} lore placeholder). */
@@ -188,7 +206,8 @@ public record ItemDefinition(String id, String type, Material material, String n
 
     static Optional<ItemDefinition> parse(String id, ConfigNode n) {
         n.warnUnknownKeys(List.of("type", "material", "name", "description", "color", "ring-radius", "trail",
-                "cooldown-ticks", "effects", "model", "fuse-ticks", "prime-ticks", "radius", "cloud-radius", "cloud-ticks"));
+                "cooldown-ticks", "effects", "model", "fuse-ticks", "prime-ticks", "radius", "cloud-radius", "cloud-ticks",
+                "attack-damage", "attack-speed", "arrow-damage-bonus", "offhand", "block"));
         if (!id.matches("[a-z0-9_]{1,64}")) {
             n.error("item id '" + id + "' must be 1-64 chars of a-z, 0-9, _");
             return Optional.empty();
@@ -204,6 +223,19 @@ public record ItemDefinition(String id, String type, Material material, String n
         if (material == null || !material.isItem()) {
             n.child("material").error("unknown item '" + matName + "'");
             return Optional.empty();
+        }
+        if (type.equals("weapon")) {
+            Block block = null;
+            if (n.has("block")) {
+                ConfigNode b = n.child("block");
+                b.warnUnknownKeys(List.of("melee", "projectiles", "knockback"));
+                block = new Block(b.number("melee", 0.5, 0, 1), b.number("projectiles", 0.33, 0, 1), b.number("knockback", 0.75, 0, 1));
+            }
+            Weapon w = new Weapon(n.number("attack-damage", 0, 0, 100), n.number("attack-speed", 0, 0, 20),
+                    n.number("arrow-damage-bonus", 0, 0, 40), n.bool("offhand", true), block);
+            return Optional.of(new ItemDefinition(id, type, material, n.string("name", id), n.stringList("description"),
+                    TextColor.color(0xFFFFFF), 0.8, false, 0, ItemEffect.Polarity.POSITIVE, List.of(), model(n, material, type),
+                    null, w));
         }
         List<ItemEffect> effects = new ArrayList<>();
         for (ConfigNode en : n.child("effects").list()) ItemEffects.parse(en).ifPresent(effects::add);
@@ -237,7 +269,8 @@ public record ItemDefinition(String id, String type, Material material, String n
                                 : type.equals("timed_smoke_potion")
                                 ? new Cloud(n.number("cloud-radius", 3.0, 1.0, 8), n.integer("cloud-ticks", 300, 20, 20 * 60), true)
                                 : null)
-                        : type.equals("throwable_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true, null) : null));
+                        : type.equals("throwable_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true, null) : null,
+                null));
     }
 
     /** {@code model}: an item model id, or "none" for the material's own look; default tactical:shot for potions. */

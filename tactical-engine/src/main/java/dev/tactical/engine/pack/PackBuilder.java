@@ -590,6 +590,11 @@ public final class PackBuilder {
             files.put("assets/tactical/items/" + tnt + ".json", ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"tactical:item/"
                     + tnt + "\"}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
+        // Weapons: the Longbow and Compound Crossbow (vanilla bow / crossbow states) and the Stone Great Sword.
+        addWeaponModels(files);
+        // TNT blocks / primed TNT: the regular look, and unstable=true (never on a map) as the opponents' look
+        files.put("assets/minecraft/blockstates/tnt.json", ("{\"variants\":{\"unstable=false\":{\"model\":\"tactical:item/tnt\"},"
+                + "\"unstable=true\":{\"model\":\"tactical:item/enemy_tnt\"}}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         // Throwable potion (bursts on impact, tactical:throwable_potion): tinted liquid + bottle, like shots.
         files.put("assets/tactical/textures/item/throwable_potion_overlay.png", bundled("pack/gui/throwable_potion_overlay.png"));
         files.put("assets/tactical/textures/item/throwable_potion.png", bundled("pack/gui/throwable_potion.png"));
@@ -812,6 +817,38 @@ public final class PackBuilder {
         files.put("assets/minecraft/post_effect/entity_outline.json", bundled("pack/glow/entity_outline.json"));
         files.put("assets/minecraft/shaders/post/entityglow.fsh", bundled("pack/glow/entityglow.fsh"));
         files.put("credits/smoother_glowing.txt", "Smoother Glowing v1.5.1 - glow outline shader (26.3 overlay), supplied by the server owner.\n"
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static void addWeaponModels(Map<String, byte[]> files) throws IOException {
+        java.util.function.BiConsumer<String, String> model = (name, parent) -> files.put("assets/tactical/models/item/" + name + ".json",
+                ("{\"parent\":\"" + parent + "\",\"textures\":{\"layer0\":\"tactical:item/" + name + "\"}}")
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String[] textures = {"long_bow", "long_bow_pulling_0", "long_bow_pulling_1", "long_bow_pulling_2",
+                "compound_crossbow_standby", "compound_crossbow_arrow", "compound_crossbow_pulling_0",
+                "compound_crossbow_pulling_1", "compound_crossbow_pulling_2", "stone_great_sword"};
+        for (String t : textures) {
+            files.put("assets/tactical/textures/item/" + t + ".png", bundled("pack/weapons/" + t + ".png"));
+            model.accept(t, t.startsWith("long_bow") ? "minecraft:item/bow" : t.startsWith("compound") ? "minecraft:item/crossbow"
+                    : "minecraft:item/handheld");
+        }
+        String m = "{\"type\":\"minecraft:model\",\"model\":\"tactical:item/%s\"}";
+        files.put("assets/tactical/items/long_bow.json", ("{\"model\":{\"type\":\"minecraft:condition\",\"property\":\"minecraft:using_item\","
+                + "\"on_false\":" + m.formatted("long_bow") + ",\"on_true\":{\"type\":\"minecraft:range_dispatch\","
+                + "\"property\":\"minecraft:use_duration\",\"scale\":0.05,\"entries\":["
+                + "{\"threshold\":0.65,\"model\":" + m.formatted("long_bow_pulling_1") + "},"
+                + "{\"threshold\":0.9,\"model\":" + m.formatted("long_bow_pulling_2") + "}],"
+                + "\"fallback\":" + m.formatted("long_bow_pulling_0") + "}}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        files.put("assets/tactical/items/compound_crossbow.json", ("{\"model\":{\"type\":\"minecraft:select\",\"property\":\"minecraft:charge_type\","
+                + "\"cases\":[{\"when\":\"arrow\",\"model\":" + m.formatted("compound_crossbow_arrow") + "},"
+                + "{\"when\":\"rocket\",\"model\":" + m.formatted("compound_crossbow_arrow") + "}],"
+                + "\"fallback\":{\"type\":\"minecraft:condition\",\"property\":\"minecraft:using_item\","
+                + "\"on_false\":" + m.formatted("compound_crossbow_standby") + ",\"on_true\":{\"type\":\"minecraft:range_dispatch\","
+                + "\"property\":\"minecraft:crossbow/pull\",\"entries\":["
+                + "{\"threshold\":0.58,\"model\":" + m.formatted("compound_crossbow_pulling_1") + "},"
+                + "{\"threshold\":1.0,\"model\":" + m.formatted("compound_crossbow_pulling_2") + "}],"
+                + "\"fallback\":" + m.formatted("compound_crossbow_pulling_0") + "}}}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        files.put("assets/tactical/items/stone_great_sword.json", ("{\"model\":" + m.formatted("stone_great_sword") + "}")
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
