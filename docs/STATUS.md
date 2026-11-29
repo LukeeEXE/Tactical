@@ -134,6 +134,7 @@ See `docs/PLAYTEST-PHASE2.md` for the client checklist.
 | Construction zones | ➖ | Scrapped: construction blocks, cobwebs and TNT can be placed anywhere |
 | Bomb sites as drawn outlines (any shape, no height limit) with glowing edge displays | 🟡 | **Needs a client test** (see MAPS.md) |
 | Match tab list | Header scoreboard: two team columns (yours left): team score, side and money, then per player head (skull when dead), name (grey when dead), kills, deaths, assists, money (opponents' money frozen during the buy phase); footer `<mode>  Round <n>  [W] [L] ... [/] [/]` (your team's rounds, then the rounds still needed before a team can win); vanilla rows unlisted for match players and restored after | 🟡 **Needs a client test** (alignment) |
+| Spectator panel, mouse icons, lore colours | Dead players watching a teammate get a panel left of the hotbar on the action bar: dark box, the teammate's head and name, then [left][right] SWITCH PLAYER (left / right-click cycles); new left / right-click icons from the supplied art (chat, lore and the panel); lore description is vanilla green, usage lines vanilla yellow | 🟡 **Needs a client test** (panel position) |
 
 ### Playtest feedback round 1 (fixed)
 | # | Report | Fix |

@@ -54,11 +54,11 @@ public final class SpectatorController {
         anchors.clear();
     }
 
-    boolean isSpectating(UUID id) {
+    public boolean isSpectating(UUID id) {
         return anchors.containsKey(id);
     }
 
-    Optional<UUID> target(UUID viewer) {
+    public Optional<UUID> target(UUID viewer) {
         return Optional.ofNullable(watching.get(viewer));
     }
 

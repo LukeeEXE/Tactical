@@ -19,7 +19,7 @@ import java.util.Map;
 public final class HudGlyphs {
 
     /** Where a glyph is drawn; decides its font and vertical placement. */
-    public enum Slot { CHAT, BAR_STRIP, BAR_ICON, BAR_PANEL, BAR_SCORE, BAR_TIME, BAR_BOMB, PLANT_BAR, MONEY_PANEL, MONEY_ICON, ACTION_PANEL, TOOLTIP_TAG, BAR_PROGRESS }
+    public enum Slot { CHAT, BAR_STRIP, BAR_ICON, BAR_PANEL, BAR_SCORE, BAR_TIME, BAR_BOMB, PLANT_BAR, MONEY_PANEL, MONEY_ICON, ACTION_PANEL, TOOLTIP_TAG, BAR_PROGRESS, SPEC_PANEL, SPEC_ICON }
 
     public record Glyph(String name, char ch, Slot slot, int width, int height, BufferedImage image) {
     }
@@ -54,6 +54,8 @@ public final class HudGlyphs {
     public static final char BAR_SKULL = '\uE223';
     /** Mouse icons for item lore usage lines ("Right-Click to Use"). */
     public static final char MOUSE_LEFT = '\uE224', MOUSE_RIGHT = '\uE225';
+    /** Mouse icons on the second line of the spectator panel (action bar). */
+    public static final char SPEC_MOUSE_LEFT = '\uE230', SPEC_MOUSE_RIGHT = '\uE231';
     /** Clickable 49x7 chat buttons (forfeit vote). */
     public static final char CHAT_ACCEPT = '\uE226', CHAT_REJECT = '\uE227';
     public static final char MONEY_PANEL = '\uE240', MONEY_COIN = '\uE241';
@@ -82,8 +84,10 @@ public final class HudGlyphs {
     public static final RectSet TIME_EMPTY = new RectSet("time_empty", '\uE900', Slot.BAR_TIME, 1, 0x80);
     /** Item category tag in lore ("UTILITY"): bright 1 px border, translucent fill, tinted per category. */
     public static final RectSet TOOLTIP_TAG = new RectSet("tooltip_tag", '\uEC00', Slot.TOOLTIP_TAG, 9, 0x60, Shape.BOXED);
+    /** Spectator panel (head + name, then "<- -> SWITCH PLAYER"), left of the hotbar on the action bar. */
+    public static final RectSet SPEC_PANEL = new RectSet("spec_panel", '\uEE00', Slot.SPEC_PANEL, 22, 0x8C);
     public static final List<RectSet> RECT_SETS = List.of(TOOLTIP_TAG, STRIP_POINT_LEFT, STRIP_POINT_RIGHT, BAR_PANEL,
-            BAR_BOX, ACTION_PANEL, PROGRESS_BOX, TIME_FILL, TIME_EMPTY);
+            BAR_BOX, ACTION_PANEL, PROGRESS_BOX, TIME_FILL, TIME_EMPTY, SPEC_PANEL);
 
     public static final int MONEY_PANEL_WIDTH = 46, MONEY_PANEL_HEIGHT = 11;
 
@@ -153,10 +157,10 @@ public final class HudGlyphs {
                 image("bar_skull", BAR_SKULL, Slot.BAR_ICON, "pack/hud/skull.png"),
                 image("bar_bomb", BAR_BOMB, Slot.BAR_BOMB, "pack/hud/bomb.png"),
                 rect("money_panel", MONEY_PANEL, Slot.MONEY_PANEL, MONEY_PANEL_WIDTH, MONEY_PANEL_HEIGHT, 0x8C000000),
-                art("mouse_left", MOUSE_LEFT, Slot.CHAT,
-                        "..kkkk..", ".krrkwk.", ".krrkwk.", ".kkkkkk.", ".kwwwwk.", ".kwwwwk.", ".kwwwwk.", "..kkkk.."),
-                art("mouse_right", MOUSE_RIGHT, Slot.CHAT,
-                        "..kkkk..", ".kwkrrk.", ".kwkrrk.", ".kkkkkk.", ".kwwwwk.", ".kwwwwk.", ".kwwwwk.", "..kkkk.."),
+                image("mouse_left", MOUSE_LEFT, Slot.CHAT, "pack/hud/mouse_left.png"),
+                image("mouse_right", MOUSE_RIGHT, Slot.CHAT, "pack/hud/mouse_right.png"),
+                image("spec_mouse_left", SPEC_MOUSE_LEFT, Slot.SPEC_ICON, "pack/hud/mouse_left.png"),
+                image("spec_mouse_right", SPEC_MOUSE_RIGHT, Slot.SPEC_ICON, "pack/hud/mouse_right.png"),
                 art("money_coin", MONEY_COIN, Slot.MONEY_ICON,
                         "..kkkk..", ".kyyyyk.", "kyywyyok", "kywyyyok", "kyyyyyok", "kyyyyook", ".kooook.", "..kkkk..")));
         out.add(image("plant_empty", PLANT_EMPTY, Slot.PLANT_BAR, "pack/hud/plant/empty.png"));

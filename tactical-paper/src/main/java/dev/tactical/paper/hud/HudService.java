@@ -47,6 +47,8 @@ public final class HudService implements Service {
     private final ConfigService config;
     private final HudText text;
     private ToIntFunction<Player> money = p -> -1;
+    /** The teammate a dead player is watching (null if not spectating). */
+    private Function<Player, Player> spectating = p -> null;
     private final List<Function<Player, Hint>> hints = new CopyOnWriteArrayList<>();
     private final Map<UUID, Status> status = new HashMap<>();
     private final Map<UUID, Component> lastSent = new HashMap<>();
@@ -58,6 +60,10 @@ public final class HudService implements Service {
         this.plugin = plugin;
         this.config = config;
         this.text = text;
+    }
+
+    public void setSpectatorProvider(Function<Player, Player> provider) {
+        this.spectating = provider;
     }
 
     /** -1 = no money to show (not in a match). */
@@ -109,12 +115,14 @@ public final class HudService implements Service {
             hint = h.apply(p);
             if (hint != null) break;
         }
-        if (balance < 0 && st == null && hint == null) {
+        Player watched = spectating.apply(p);
+        if (balance < 0 && st == null && hint == null && watched == null) {
             if (lastSent.remove(p.getUniqueId()) != null) p.sendActionBar(Component.empty());
             return;
         }
         Component out = Component.empty();
         if (balance >= 0) out = out.append(moneyWidget(balance));
+        if (watched != null) out = out.append(spectatorPanel(watched));
         if (st != null && st.placed()) {
             out = out.append(st.text());
         } else if (hint != null) {
@@ -163,6 +171,35 @@ public final class HudService implements Service {
                 .append(HudShapes.centred(HudShapes.rect(HudGlyphs.ACTION_PANEL, boxWidth, "hud_actionbar", NamedTextColor.BLACK), boxWidth))
                 .append(HudShapes.centred(line1, w1))
                 .append(HudShapes.centred(line2, w2))
+                .build()
+                .shadowColor(ShadowColor.none());
+    }
+
+    /** Left edge of the spectator panel, from the centre of the screen (left of the hotbar, which is 182 px wide). */
+    private static final int SPEC_LEFT = -232, SPEC_PADDING = 5;
+
+    /**
+     * Zero-advance spectator panel left of the hotbar: the watched teammate's head and name, and under it
+     * "[left] [right] SWITCH PLAYER" (left-click: previous teammate, right-click: next), on a dark box.
+     */
+    private Component spectatorPanel(Player watched) {
+        HudConfig h = config.hud();
+        String name = watched.getName();
+        String hintText = "SWITCH PLAYER";
+        int nameX = SPEC_PADDING + h.headAdvance() + 3;
+        int iconW = 6;
+        int hintX = SPEC_PADDING + 2 * iconW + 3;
+        int width = Math.max(nameX + pinchWidth(name), hintX + pinchWidth(hintText)) - 1 + SPEC_PADDING;
+        Key bar = Key.key("tactical", "hud_actionbar");
+        return Component.text()
+                .append(TextOffsets.offset(SPEC_LEFT, HudShapes.rect(HudGlyphs.SPEC_PANEL, width, "hud_actionbar", NamedTextColor.BLACK)))
+                .append(TextOffsets.offset(SPEC_LEFT + SPEC_PADDING, Heads.text(watched.getUniqueId(), name)))
+                .append(TextOffsets.offset(SPEC_LEFT + nameX, pinch(Component.text(name, NamedTextColor.WHITE), h.bossbarTextOffsetY())))
+                .append(TextOffsets.offset(SPEC_LEFT + SPEC_PADDING,
+                        Component.text(String.valueOf(HudGlyphs.SPEC_MOUSE_LEFT)).font(bar).color(NamedTextColor.WHITE)))
+                .append(TextOffsets.offset(SPEC_LEFT + SPEC_PADDING + iconW,
+                        Component.text(String.valueOf(HudGlyphs.SPEC_MOUSE_RIGHT)).font(bar).color(NamedTextColor.WHITE)))
+                .append(TextOffsets.offset(SPEC_LEFT + hintX, pinch(Component.text(hintText, NamedTextColor.GRAY), 9)))
                 .build()
                 .shadowColor(ShadowColor.none());
     }

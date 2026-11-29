@@ -31,8 +31,8 @@ import java.util.function.ToIntFunction;
  */
 public final class ItemLore {
 
-    public static final TextColor DESCRIPTION = TextColor.color(0x5BE36F);
-    public static final TextColor USAGE = TextColor.color(0xF2D24B);
+    public static final TextColor DESCRIPTION = NamedTextColor.GREEN; // vanilla light green
+    public static final TextColor USAGE = NamedTextColor.YELLOW; // vanilla yellow
     private static final TextColor TAG_TEXT = TextColor.color(0xE4E8FA);
     private static final int TAG_PADDING = 3;
 

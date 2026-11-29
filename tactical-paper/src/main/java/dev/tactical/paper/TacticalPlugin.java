@@ -77,6 +77,7 @@ public final class TacticalPlugin extends JavaPlugin {
                 new dev.tactical.paper.item.ItemService(this, config, matches));
         ShopService shops = services.register(ShopService.class, new ShopService(this, config, maps, matches, menus, icons, hotbar, getLogger()));
         hud.setMoneyProvider(shops::balance);
+        hud.setSpectatorProvider(arena::spectatorTargetOf);
         services.register(dev.tactical.paper.hud.TabListService.class,
                 new dev.tactical.paper.hud.TabListService(this, matches, statsTracker, config, shops::balance));
         shops.setItems(items);

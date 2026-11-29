@@ -176,6 +176,13 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
 
     // ================================================================== event routing
 
+    /** The teammate a dead participant is watching right now, if any (for the spectator panel). */
+    public Player spectatorTargetOf(Player p) {
+        MatchArena a = arenaOf(p).orElse(null);
+        if (a == null || !a.spectators().isSpectating(p.getUniqueId())) return null;
+        return a.spectators().target(p.getUniqueId()).map(Bukkit::getPlayer).orElse(null);
+    }
+
     private Optional<MatchArena> arenaOf(Player p) {
         return matches.matchOf(p.getUniqueId()).map(GameMatch::id).map(arenas::get);
     }
