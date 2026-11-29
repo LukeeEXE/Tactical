@@ -7,7 +7,7 @@
 #           Entries: name, price, max (how many a player may carry), and one of
 #             give: { material | item, amount }   enchant: { enchantment, level, applies-to }
 #             absorption: { hearts: 2 | 4 | 6 }  (Absorption I/II/III for the round; model: shop icon item model)
-schema-version: 6
+schema-version: 7
 id: tactician
 name: "Tactician"
 description: "Plans the round."
@@ -25,13 +25,14 @@ base-kit:
 shop:
   # single-melee / single-ranged: hold at most one melee weapon / one bow or crossbow. Buying another replaces it
   # (refunded if it was bought this round; the base kit's weapon is simply swapped out).
+  # bow-and-crossbow: with single-ranged, one bow AND one crossbow may be held instead of one of either.
   rules: { single-melee: true, single-ranged: true }
   melee:
     stone_sword: { name: "Stone Sword", price: 300, max: 1, give: { material: stone_sword } }
-    iron_sword: { name: "Iron Sword", price: 750, max: 1, give: { material: iron_sword } }
     stone_great_sword: { name: "Stone Great Sword", price: 600, max: 1, give: { item: stone_great_sword } }
-    iron_axe: { name: "Iron Axe", price: 900, max: 1, give: { material: iron_axe } }
-    sharpness: { name: "Sharpness I", price: 800, max: 1, enchant: { enchantment: sharpness, level: 1, applies-to: [wooden_sword, stone_sword, iron_sword, stone_axe, iron_axe] } }
+    wooden_axe: { name: "Wooden Axe", price: 750, max: 1, give: { material: wooden_axe } }
+    sharpness: { name: "Sharpness I", price: 800, max: 1, enchant: { enchantment: sharpness, level: 1, applies-to: [wooden_sword, stone_sword, wooden_axe] } }
+    knockback: { name: "Knockback II", price: 600, max: 1, enchant: { enchantment: knockback, level: 2, applies-to: [wooden_sword, stone_sword, wooden_axe] } }
   utility:
     cobwebs: { name: "Cobwebs x2", price: 150, max: 3, give: { material: cobweb, amount: 2 } }
     harming_lingering: { name: "Lingering Timed Throwable Potion of Harming x2", price: 500, max: 1, give: { item: harming_lingering_timed_throwable_potion, amount: 2 } }
@@ -39,12 +40,12 @@ shop:
   ranged:
     bow: { name: "Bow", price: 500, max: 1, give: { material: bow } }
     crossbow: { name: "Crossbow", price: 700, max: 1, give: { material: crossbow } }
-    power: { name: "Power I", price: 600, max: 1, enchant: { enchantment: power, level: 1, applies-to: [bow] } }
+    punch: { name: "Punch II", price: 600, max: 1, enchant: { enchantment: punch, level: 2, applies-to: [bow] } }
     long_bow: { name: "Longbow", price: 650, max: 1, give: { item: long_bow } }
-    compound_crossbow: { name: "Compound Crossbow", price: 850, max: 1, give: { item: compound_crossbow } }
+    compound_crossbow: { name: "Compound Crossbow", price: 600, max: 1, give: { item: compound_crossbow } }
   absorption:
     absorption_1: { name: "2 Absorption Hearts", price: 300, absorption: { hearts: 2 }, model: "tactical:absorption_1" }
     absorption_2: { name: "4 Absorption Hearts", price: 550, absorption: { hearts: 4 }, model: "tactical:absorption_2" }
     absorption_3: { name: "6 Absorption Hearts", price: 800, absorption: { hearts: 6 }, model: "tactical:absorption_3" }
   arrows:
-    arrows: { name: "Arrows x8", price: 100, max: 3, give: { material: arrow, amount: 8 } }
+    arrows: { name: "Arrows x6", price: 100, max: 3, give: { material: arrow, amount: 6 } }

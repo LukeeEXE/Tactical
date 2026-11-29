@@ -123,5 +123,6 @@ A vanilla weapon (`material`: sword, axe, bow, crossbow; enchantments and the si
 with its own `model` and stats: `attack-damage` / `attack-speed` (tooltip totals), `arrow-damage-bonus` (extra damage
 per arrow, 1 = half a heart), `offhand: false` (F, clicks and drags into the offhand are refused) and `block`
 (right-click raises it like a 1.8 sword; while blocking: `melee` / `projectiles` less damage, `knockback` less
-knockback). Bundled: Longbow and Compound Crossbow (+0.5 hearts per arrow, main hand only), Stone Great Sword (6
+knockback). Bundled: Longbow (+0.5 hearts per arrow, main hand only), Compound Crossbow (main hand only, no extra damage;
+items schema 6 removes its old bonus), Stone Great Sword (6
 damage, 1.2 attack speed, blocks 50% melee / 33% arrows / 75% knockback).

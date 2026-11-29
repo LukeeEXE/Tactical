@@ -72,8 +72,10 @@ The kit selection screen is drawn like the shop (title glyphs + slots on the fra
 ## Bundled kits
 
 Every kit's base kit is a wooden sword and pickaxe plus the items below; its UTILITY shop is the three entries listed
-(melee, ranged, absorption and arrows are shared: melee adds the Stone Great Sword, ranged the Longbow and the
-Compound Crossbow, see `items/weapons.yml`). Items are in `items/kit_items.yml` (plus the
+(melee, ranged, absorption and arrows are shared: melee is Stone Sword $300 -> Stone Great Sword $600 -> Wooden Axe
+$750 plus Sharpness I $800 / Knockback II $600; ranged is Bow $500, Crossbow $700, Punch II $600, Longbow $650,
+Compound Crossbow $600; Arrows x6 $100. Weapons: `items/weapons.yml`). The Marksman's shop has
+`bow-and-crossbow: true`: one bow (or Longbow) AND one crossbow (or Compound Crossbow). Items are in `items/kit_items.yml` (plus the
 older shots in `shots.yml` / `healing.yml` / `utility.yml`); every item uses its effect's vanilla colour.
 
 | Kit | Category | Base kit | Utility shop (max buys) |
@@ -86,7 +88,7 @@ older shots in `shots.yml` / `healing.yml` / `utility.yml`); every item uses its
 | Medic | Support | 3x Throwable Potion of Healing | Throwable Potion of Weakness (1), Throwable Potion of Cleansing (2), Smoking Timed Throwable Potion of Healing (2) |
 | Specialist | Support | Potion of Jump Boost (30 s), Throwable Potion of Cleansing | TNT x2 (2), Construction Blocks x4 (3), Timed Throwable Potion of Blindness (2) |
 
-Kit files from older versions (schema 5 and older) are replaced by these after a backup to `backups/config/`.
+Kit files from older versions (schema 6 and older) are replaced by these after a backup to `backups/config/`.
 
 ### Placeable blocks
 Construction blocks (infested stone, renamed), cobwebs and TNT can be placed anywhere on the map during a live round

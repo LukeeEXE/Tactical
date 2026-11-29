@@ -7,7 +7,7 @@
 #   offhand:            false = cannot be held in the offhand
 #   block:              right-click blocks like a 1.8 sword: { melee: 0.5, projectiles: 0.33, knockback: 0.75 } =
 #                       50% less melee damage, 33% less projectile damage, 75% less knockback while blocking
-schema-version: 5
+schema-version: 6
 items:
   long_bow:
     type: weapon
@@ -24,10 +24,9 @@ items:
     material: crossbow
     name: "<white>Compound Crossbow"
     description:
-      - "Arrows deal <white>0.5 hearts</white> more than a crossbow."
+      - "A lighter crossbow."
       - "Cannot be held in the offhand."
     model: "tactical:compound_crossbow"
-    arrow-damage-bonus: 1
     offhand: false
   stone_great_sword:
     type: weapon

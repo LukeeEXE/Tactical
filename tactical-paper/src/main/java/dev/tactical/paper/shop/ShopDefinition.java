@@ -24,8 +24,9 @@ public record ShopDefinition(String id, Map<String, String> categories, Map<Stri
      * {@code shop.rules}: {@code single-melee} = a player holds at most one melee weapon (buying one replaces the one
      * they have, refunding it if it was bought this round), {@code single-ranged} = the same for bows and crossbows.
      */
-    public record Rules(boolean singleMelee, boolean singleRanged) {
-        public static final Rules DEFAULT = new Rules(true, true);
+    /** {@code bow-and-crossbow}: with single-ranged, one bow AND one crossbow may be held (instead of one of either). */
+    public record Rules(boolean singleMelee, boolean singleRanged, boolean bowAndCrossbow) {
+        public static final Rules DEFAULT = new Rules(true, true, false);
     }
 
     /** Category id, display name and how many slots the shop screen has for it. */
@@ -85,8 +86,8 @@ public record ShopDefinition(String id, Map<String, String> categories, Map<Stri
             }
         }
         ConfigNode r = shop.child("rules");
-        r.warnUnknownKeys(List.of("single-melee", "single-ranged"));
-        Rules rules = new Rules(r.bool("single-melee", true), r.bool("single-ranged", true));
+        r.warnUnknownKeys(List.of("single-melee", "single-ranged", "bow-and-crossbow"));
+        Rules rules = new Rules(r.bool("single-melee", true), r.bool("single-ranged", true), r.bool("bow-and-crossbow", false));
         return new ShopDefinition(kitId, categoryNames(), entries, rules);
     }
 

@@ -1,5 +1,5 @@
 # Healing shot used by the default kits (see shots.yml for the format).
-schema-version: 5
+schema-version: 6
 items:
   heal_shot:
     type: shot
