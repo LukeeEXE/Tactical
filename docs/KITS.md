@@ -82,7 +82,8 @@ REQUESTS the item (items you already own, e.g. gifted ones, cannot be requested)
 the request. Teammates get "<name> requests <item> ($price) [ACCEPT]": hovering the item name shows its tooltip, the
 ACCEPT button (the forfeit vote's texture, `/buyrequest <uuid> <entry>`) buys it for you with THEIR money. A request
 stands until someone buys it, you buy it yourself, you cancel it, you die or the buy phase ends. Gifted items can never
-be sold back.
+be sold back; upgrading one (buying another weapon of that kind) gives its price back to the teammate who paid for
+it. After a death the gift is lost, so a later upgrade refunds nobody.
 
 | Kit | Category | Base kit | Utility shop (max buys) |
 |---|---|---|---|

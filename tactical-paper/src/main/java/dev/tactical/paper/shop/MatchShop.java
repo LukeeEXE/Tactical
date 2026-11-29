@@ -43,10 +43,17 @@ import java.util.function.ToIntFunction;
 public final class MatchShop {
 
     /** One purchase. {@code amount} is what the player still has of it (reconciled at round end). */
-    /** {@code gifted}: bought by a teammate for this player (from a buy request); never sold back. */
-    public record Purchase(String entryId, int round, int amount, boolean gifted) {
+    /**
+     * {@code giver}: the teammate who bought it for this player (from a buy request), null if bought by the player.
+     * A gift is never sold back; upgrading it (buying another weapon of that kind) refunds the giver.
+     */
+    public record Purchase(String entryId, int round, int amount, UUID giver) {
         public Purchase(String entryId, int round, int amount) {
-            this(entryId, round, amount, false);
+            this(entryId, round, amount, null);
+        }
+
+        public boolean gifted() {
+            return giver != null;
         }
     }
 
@@ -221,6 +228,25 @@ public final class MatchShop {
         return sum;
     }
 
+    /** The giver of a gifted weapon gets its price back (while still in this match). */
+    private void refundGiver(Player owner, ShopEntry e, Purchase pu) {
+        if (!match.isMember(pu.giver())) return;
+        EconomyChange c = economy.credit(pu.giver(), e.price(), "gift_refund:" + e.id());
+        match.recorder().record(EventTypes.PURCHASE, List.of(pu.giver(), owner.getUniqueId()), team(pu.giver()),
+                Map.of("entry", e.id(), "gift_refund", true, "refund", c.delta(), "owner", owner.getUniqueId()));
+        recordChanges(List.of(c));
+        Player giver = org.bukkit.Bukkit.getPlayer(pu.giver());
+        if (giver != null) {
+            giver.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN,
+                    net.kyori.adventure.text.format.NamedTextColor.GOLD, net.kyori.adventure.text.Component.text()
+                            .append(net.kyori.adventure.text.Component.text(owner.getName(), teamColor(owner)))
+                            .append(net.kyori.adventure.text.Component.text(" upgraded the " + e.name() + " you bought: +$"
+                                    + String.format("%,d", e.price()) + " back", net.kyori.adventure.text.format.NamedTextColor.GOLD))
+                            .build()));
+            giver.playSound(giver, org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+        }
+    }
+
     private void refundAbsorption(Player p) {
         List<Purchase> list = ledger.get(p.getUniqueId());
         if (list == null) return;
@@ -254,7 +280,7 @@ public final class MatchShop {
         if (!economy.trySpend(payer.getUniqueId(), e.price(), changes, (gift ? "gift:" : "purchase:") + e.id())) {
             return fail(payer, entryId, BuyResult.TOO_POOR);
         }
-        Purchase purchase = new Purchase(e.id(), match.flow().round(), e.amount(), gift);
+        Purchase purchase = new Purchase(e.id(), match.flow().round(), e.amount(), gift ? payer.getUniqueId() : null);
         WeaponClass cls = weaponClass(p.getUniqueId(), e);
         int weaponSlot = cls != null && singleRule(p.getUniqueId(), cls) ? replaceWeapons(p, cls, e.id()) : -1;
         if (!apply(p, e, purchase.amount())) {
@@ -376,7 +402,7 @@ public final class MatchShop {
             int left = remaining.computeIfAbsent(key, k -> Math.max(0, count(p.getInventory(), k) - baseCount.applyAsInt(p.getUniqueId(), k)));
             int have = Math.min(left, pu.amount());
             remaining.put(key, left - have);
-            out.set(i, new Purchase(pu.entryId(), pu.round(), have, pu.gifted()));
+            out.set(i, new Purchase(pu.entryId(), pu.round(), have, pu.giver()));
         }
         out.removeIf(pu -> pu.amount() <= 0);
         ledger.put(p.getUniqueId(), out);
@@ -454,6 +480,13 @@ public final class MatchShop {
         for (Purchase pu : new ArrayList<>(list)) {
             ShopEntry old = entry(p.getUniqueId(), pu.entryId());
             if (old == null || old.id().equals(buying) || weaponClass(p.getUniqueId(), old) != cls) continue;
+            if (pu.gifted() && pu.amount() > 0) { // upgrading a gift: the teammate who paid for it gets the money back
+                refundGiver(p, old, pu);
+                remove(p.getInventory(), old.itemKey(), pu.amount());
+                List<Purchase> l = ledger.get(p.getUniqueId());
+                if (l != null) l.remove(pu);
+                continue;
+            }
             if (pu.round() == match.flow().round() && sellBack(p, old.id())) continue; // refunded and removed
             remove(p.getInventory(), old.itemKey(), pu.amount());
             List<Purchase> l = ledger.get(p.getUniqueId());
