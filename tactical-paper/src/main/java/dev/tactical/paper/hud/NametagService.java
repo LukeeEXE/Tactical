@@ -210,8 +210,8 @@ public final class NametagService implements Service, Listener {
     private static final net.kyori.adventure.text.format.TextColor ABSORPTION = net.kyori.adventure.text.format.TextColor.color(0xFFC94A);
 
     /**
-     * Absorption first (gold segments, 2 hearts each), then health (one segment per 2 hearts of max health, tinted with
-     * the latest effect's colour), then the total in hearts ("13.5") on a dark box built from digit glyphs.
+     * Health (one segment per 2 hearts of max health, tinted with the latest effect's colour), then absorption to its
+     * right (gold segments, 2 hearts each), then the total in hearts ("13.5") on a dark box built from digit glyphs.
      */
     static Component healthBar(Player p) {
         var attr = p.getAttribute(Attribute.MAX_HEALTH);
@@ -226,13 +226,13 @@ public final class NametagService implements Service, Listener {
                 : net.kyori.adventure.text.format.TextColor.color(effect.asRGB());
         TextComponent.Builder out = Component.text();
         int drawn = 0;
-        for (int i = 0; i < absorbSegments; i++, drawn++) {
-            if (drawn > 0) out.append(TextOffsets.space(-2)); // advance 14 -> 12: shared border
-            out.append(segment(Math.max(0, Math.min(4, absorb - 4 * i))).color(ABSORPTION));
-        }
         for (int i = 0; i < healthSegments; i++, drawn++) {
-            if (drawn > 0) out.append(TextOffsets.space(-2));
+            if (drawn > 0) out.append(TextOffsets.space(-2)); // advance 14 -> 12: shared border
             out.append(segment(Math.max(0, Math.min(4, halves - 4 * i))).color(barColor));
+        }
+        for (int i = 0; i < absorbSegments; i++, drawn++) { // absorption to the right of the health
+            out.append(TextOffsets.space(-2));
+            out.append(segment(Math.max(0, Math.min(4, absorb - 4 * i))).color(ABSORPTION));
         }
         out.append(TextOffsets.space(-1)); // the number box right against the bar
         out.append(number(halves + absorb));

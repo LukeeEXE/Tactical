@@ -774,8 +774,20 @@ public final class PackBuilder {
     private static void addBundledShaders(Map<String, byte[]> files, boolean smoothGlow) throws IOException {
         for (String name : BUNDLED_SHADERS) files.put("assets/minecraft/shaders/core/" + name, bundled("pack/shaders/core/" + name));
         // Dust particles (bomb-site ring, editor previews): two supplied shapes, large while young, small when fading.
-        files.put("assets/tactical/textures/particle/dust_big.png", bundled("pack/particle/dust_big.png"));
-        files.put("assets/tactical/textures/particle/dust_small.png", bundled("pack/particle/dust_small.png"));
+        files.put("assets/tactical/textures/particle/dust_big.png", markDust(bundled("pack/particle/dust_big.png")));
+        files.put("assets/tactical/textures/particle/dust_small.png", markDust(bundled("pack/particle/dust_small.png")));
+        // particle shader: dust in the shared effect colours keeps (almost) its exact colour
+        StringBuilder palette = new StringBuilder();
+        java.util.List<Integer> colours = EffectPalette.all();
+        for (int c : colours) {
+            if (palette.length() > 0) palette.append(", ");
+            palette.append(String.format(java.util.Locale.ROOT, "vec3(%.4f, %.4f, %.4f)",
+                    ((c >> 16) & 255) / 255.0, ((c >> 8) & 255) / 255.0, (c & 255) / 255.0));
+        }
+        files.put("assets/minecraft/shaders/core/particle.vsh", new String(bundled("pack/shaders/core/particle.vsh"),
+                java.nio.charset.StandardCharsets.UTF_8).replace("%PALETTE_SIZE%", String.valueOf(colours.size()))
+                .replace("%PALETTE%", palette).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        files.put("assets/minecraft/shaders/core/particle.fsh", bundled("pack/shaders/core/particle.fsh"));
         byte[] dustLook = ("{\"textures\":[\"tactical:dust_big\",\"tactical:dust_big\","
                 + "\"tactical:dust_big\",\"tactical:dust_big\",\"tactical:dust_small\",\"tactical:dust_small\","
                 + "\"tactical:dust_small\",\"tactical:dust_small\"]}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -789,6 +801,23 @@ public final class PackBuilder {
         files.put("assets/minecraft/shaders/post/entityglow.fsh", bundled("pack/glow/entityglow.fsh"));
         files.put("credits/smoother_glowing.txt", "Smoother Glowing v1.5.1 - glow outline shader (26.3 overlay), supplied by the server owner.\n"
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** Marks a dust texture for the particle shader: pure white visible pixels get blue 254. */
+    static byte[] markDust(byte[] png) throws IOException {
+        java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(src.getWidth(), src.getHeight(),
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        img.getGraphics().drawImage(src, 0, 0, null);
+        for (int y = 0; y < img.getHeight(); y++) {
+            for (int x = 0; x < img.getWidth(); x++) {
+                int argb = img.getRGB(x, y);
+                if ((argb >>> 24) != 0 && (argb & 0xFFFFFF) == 0xFFFFFF) img.setRGB(x, y, (argb & 0xFF000000) | 0xFFFFFE);
+            }
+        }
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", out);
+        return out.toByteArray();
     }
 
     private static byte[] bundled(String resource) throws IOException {

@@ -426,13 +426,14 @@ public final class ThrowableService implements Listener {
 
     private static final String CLOUD_START = "tactical:throwable.cloud_start", CLOUD_LOOP = "tactical:throwable.cloud_loop",
             CLOUD_END = "tactical:throwable.cloud_end";
-    private static final long CLOUD_LOOP_TICKS = 80, CLOUD_GROW_TICKS = 10, CLOUD_APPLY_EVERY = 20;
+    private static final long CLOUD_LOOP_TICKS = 80, CLOUD_APPLY_EVERY = 20;
+    private static final int CLOUD_WAIT_TICKS = 10; // vanilla lingering clouds wait half a second before working
 
     /**
-     * A lingering cloud: a vanilla area-effect cloud for the look (particles in the item's colour, no vanilla
-     * effects), growing to its radius over half a second like a vanilla one; the plugin applies the item's effects
-     * every second to players standing in it (same who-is-affected rules as the burst). The first application per
-     * player plays the effect sound, later ones are silent.
+     * A lingering cloud: a plain vanilla area-effect cloud (its look, size, wait time, duration and who stands in it are
+     * all vanilla), in the item's colour. Whenever the cloud would apply its effect, the plugin takes over: vanilla
+     * applies nothing, and players allowed by the usual who-is-affected rules get the item's effects, at most once a
+     * second each. The first application per player plays the effect sound, later ones are silent.
      */
     private static final class Cloud {
         final ItemDefinition def;
@@ -440,6 +441,7 @@ public final class ThrowableService implements Listener {
         final org.bukkit.entity.AreaEffectCloud look;
         final long start, end;
         final java.util.Set<UUID> reached = new java.util.HashSet<>();
+        final Map<UUID, Long> lastApplied = new HashMap<>();
 
         Cloud(ItemDefinition def, UUID thrower, org.bukkit.entity.AreaEffectCloud look, long start, long end) {
             this.def = def;
@@ -465,18 +467,21 @@ public final class ThrowableService implements Listener {
             ground.subtract(0, 1, 0);
         }
         ground.setY(Math.floor(ground.getY()));
+        // vanilla only applies (and asks us) when the cloud carries an effect: one stand-in, never actually given
+        org.bukkit.potion.PotionEffectType standIn = d.effects().stream()
+                .filter(e -> e instanceof PotionItemEffect).map(e -> ((PotionItemEffect) e).effect())
+                .findFirst().orElse(org.bukkit.potion.PotionEffectType.LUCK);
         org.bukkit.entity.AreaEffectCloud look = w.spawn(ground, org.bukkit.entity.AreaEffectCloud.class, c -> {
+            c.addCustomEffect(new org.bukkit.potion.PotionEffect(standIn, 20, 0), true);
             c.setColor(Color.fromRGB(d.color().value()));
-            c.setRadius(0.5f);
-            c.setRadiusPerTick(0f);
-            c.setRadiusOnUse(0f);
-            c.setDurationOnUse(0);
-            c.setWaitTime(0);
-            c.setDuration(spec.ticks() + 5);
-            c.setReapplicationDelay(Integer.MAX_VALUE);
+            c.setRadius((float) spec.radius());
+            c.setWaitTime(CLOUD_WAIT_TICKS);
+            c.setDuration(spec.ticks());
+            c.setReapplicationDelay((int) CLOUD_APPLY_EVERY);
             c.setPersistent(false);
+            c.setSource(Bukkit.getPlayer(thrower));
         });
-        Cloud cloud = new Cloud(d, thrower, look, now, now + spec.ticks());
+        Cloud cloud = new Cloud(d, thrower, look, now, now + CLOUD_WAIT_TICKS + spec.ticks());
         clouds.add(cloud);
         w.playSound(look, CLOUD_LOOP, SoundCategory.PLAYERS, 1f, 1f);
     }
@@ -485,7 +490,6 @@ public final class ThrowableService implements Listener {
         Iterator<Cloud> it = clouds.iterator();
         while (it.hasNext()) {
             Cloud c = it.next();
-            ItemDefinition.Cloud spec = c.def.throwable().cloud();
             if (!c.look.isValid() || now >= c.end || matches.matchOf(c.thrower).isEmpty()) {
                 it.remove();
                 Location at = c.look.isValid() ? c.look.getLocation() : null;
@@ -497,39 +501,40 @@ public final class ThrowableService implements Listener {
                 continue;
             }
             long age = now - c.start;
-            if (age <= CLOUD_GROW_TICKS) { // spreads out from the burst, like a vanilla cloud
-                c.look.setRadius((float) (0.5 + (spec.radius() - 0.5) * age / CLOUD_GROW_TICKS));
-            }
             if (age > 0 && age % CLOUD_LOOP_TICKS == 0 && c.end - now > 20) {
                 c.look.getWorld().playSound(c.look, CLOUD_LOOP, SoundCategory.PLAYERS, 1f, 1f);
             }
-            if (age % CLOUD_APPLY_EVERY == 0) applyCloud(c, spec);
         }
     }
 
-    /** Effects to everyone in the cloud: within its radius around the centre, standing in its few blocks of height. */
-    private void applyCloud(Cloud c, ItemDefinition.Cloud spec) {
+    /** The vanilla cloud found who stands in it: vanilla gives nothing, allowed players get the item's effects. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onCloudApply(org.bukkit.event.entity.AreaEffectCloudApplyEvent e) {
+        Cloud c = null;
+        for (Cloud x : clouds) if (x.look.equals(e.getEntity())) c = x;
+        if (c == null) return;
+        List<org.bukkit.entity.LivingEntity> standing = new ArrayList<>(e.getAffectedEntities());
+        e.getAffectedEntities().clear();
         GameMatch m = matches.matchOf(c.thrower).orElse(null);
         MatchMember by = m == null ? null : m.member(c.thrower).orElse(null);
         if (by == null) return;
-        Location centre = c.look.getLocation();
-        double r = Math.min(spec.radius(), c.look.getRadius());
         boolean positive = c.def.polarity() == ItemEffect.Polarity.POSITIVE;
         Player source = Bukkit.getPlayer(c.thrower);
         Color color = Color.fromRGB(c.def.color().value());
-        for (MatchMember mm : m.members()) {
-            Player t = Bukkit.getPlayer(mm.uuid());
-            if (t == null || !t.getWorld().equals(centre.getWorld())) continue;
-            if (!m.flow().participant(mm.uuid()).map(Participant::active).orElse(false)) continue;
+        for (org.bukkit.entity.LivingEntity le : standing) {
+            if (!(le instanceof Player t)) continue;
+            MatchMember mm = m.member(t.getUniqueId()).orElse(null);
+            if (mm == null || !m.flow().participant(mm.uuid()).map(Participant::active).orElse(false)) continue;
             boolean self = mm.uuid().equals(c.thrower);
             if (!self && positive != (mm.team() == by.team())) continue;
-            Location l = t.getLocation();
-            double dx = l.getX() - centre.getX(), dz = l.getZ() - centre.getZ();
-            if (dx * dx + dz * dz > r * r || l.getY() < centre.getY() - 0.5 || l.getY() > centre.getY() + 2.5) continue;
+            Long last = c.lastApplied.get(mm.uuid());
+            if (last != null && now - last < CLOUD_APPLY_EVERY) continue;
+            c.lastApplied.put(mm.uuid(), now);
             Player by2 = source != null ? source : t;
             boolean first = c.reached.add(mm.uuid());
+            ItemDefinition def = c.def;
             Runnable apply = () -> CustomEffects.withItemColor(color, () -> {
-                for (ItemEffect e : c.def.effects()) e.apply(t, by2);
+                for (ItemEffect fx : def.effects()) fx.apply(t, by2);
             });
             if (first) apply.run();
             else CustomEffects.withSoundsMuted(apply);
