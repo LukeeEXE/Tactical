@@ -138,13 +138,17 @@ draw), crossbows "Hold Right-Click to Load" then "Right-Click to Shoot 4.5 [hear
 
 ## Match tab list
 Players in a match see a scoreboard made of fake tab rows (two columns of 20: your team left, the opponents right):
-the team row (banner, team name, kills / deaths / assists icons, "$"), then one row per player with their head,
-name, a dotted line and the numbers (dead: skull and grey name). Opponents' money is frozen during the buy phase.
-The footer shows the mode, the round and the round breakdown. The header and empty rows show a default skin unless
-`plugins/Tactical/hud/tab.yml` has a signed blank skin:
+the team row (banner, team name, kills / deaths / assists icons, "$"), then one row per player with their head, their
+kit's icon, name and the numbers (dead: the head turns into a skull and the name goes grey). Opponents' money is
+frozen during the buy phase. The footer shows the mode, the round and the round breakdown.
+
+The header, empty rows and dead players' heads use an invisible head: a skin whose head is the colour #25281E, which
+the pack's GUI shader does not draw. Set it in `plugins/Tactical/hud/tab.yml`:
 ```yaml
 blank-skin:
   value: "<base64 textures value>"
   signature: "<its signature>"
 ```
-(e.g. a plain grey skin uploaded on mineskin.org; restart to apply).
+To make one: upload `docs/blank_head_skin.png` (64x64, all #25281E, no hat layer) on mineskin.org (classic arms,
+any visibility) and copy the texture **value** and **signature** it shows into the file, then restart. Without it these
+rows show a default skin, and dead players keep their head with the skull next to the name.

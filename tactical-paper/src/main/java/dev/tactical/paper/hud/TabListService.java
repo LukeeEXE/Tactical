@@ -43,7 +43,8 @@ import java.util.function.ToIntFunction;
 public final class TabListService implements Service {
 
     private static final int COL = 220;
-    private static final int DOTS_END = 108;
+    /** The client draws a row's head 8 px wide and starts the text 1 px after it. */
+    private static final int HEAD_STEP = 9;
     /** Centres of the kills / deaths / assists columns (icon in the header, number in the rows). */
     private static final int[] STAT_CENTER = {126, 150, 174};
     private static final char[] STAT_ICON = {HudGlyphs.STAT_KILLS, HudGlyphs.STAT_DEATHS, HudGlyphs.STAT_ASSISTS};
@@ -280,6 +281,24 @@ public final class TabListService implements Service {
         sent.put(viewer.getUniqueId(), want);
     }
 
+    /** The kit's icon texture as an inline sprite (8 px), or null without a kit. */
+    private Component kitIcon(String kitId) {
+        if (kitId == null) return null;
+        dev.tactical.paper.config.KitDefinition k = config.kits().get(kitId);
+        if (k == null) return null;
+        net.kyori.adventure.key.Key sprite;
+        if (k.iconModel() != null && net.kyori.adventure.key.Key.parseable(k.iconModel())) {
+            net.kyori.adventure.key.Key m = net.kyori.adventure.key.Key.key(k.iconModel());
+            sprite = net.kyori.adventure.key.Key.key(m.namespace(), "item/" + m.value());
+        } else {
+            org.bukkit.Material mat = org.bukkit.Material.matchMaterial(k.iconMaterial());
+            if (mat == null || mat.isBlock()) return null;
+            sprite = net.kyori.adventure.key.Key.key("minecraft", "item/" + mat.getKey().getKey());
+        }
+        return Component.object(net.kyori.adventure.text.object.ObjectContents.sprite(
+                net.kyori.adventure.key.Key.key("minecraft", "items"), sprite));
+    }
+
     private int cash(MatchMember x, Map<UUID, Integer> frozen) {
         if (frozen != null) return frozen.getOrDefault(x.uuid(), -1);
         Player p = Bukkit.getPlayer(x.uuid());
@@ -304,12 +323,19 @@ public final class TabListService implements Service {
             boolean alive = f.participant(x.uuid()).map(Participant::active).orElse(false);
             MatchStats s = st.getOrDefault(x.uuid(), new MatchStats());
             Row r = new Row();
-            if (!alive) r.icon(HudGlyphs.CHAT_KILL, NamedTextColor.GRAY).text(" ", NamedTextColor.GRAY);
+            // dead: the head turns into the skull (blank skin + the skull drawn where the head goes)
+            boolean skullHead = !alive && !blankSkin.isEmpty();
+            if (skullHead) {
+                int adv = ChatStyle.advance(HudGlyphs.CHAT_KILL);
+                r.b.append(TextOffsets.space(-HEAD_STEP)).append(ChatStyle.icon(HudGlyphs.CHAT_KILL).color(NamedTextColor.GRAY))
+                        .append(TextOffsets.space(HEAD_STEP - adv));
+            } else if (!alive) {
+                r.icon(HudGlyphs.CHAT_KILL, NamedTextColor.GRAY).text(" ", NamedTextColor.GRAY);
+            }
+            Component kit = kitIcon(f.participant(x.uuid()).map(Participant::currentKit).orElse(null));
+            if (kit != null) r.component(kit, 8).to(r.x + 2);
             String name = x.name().length() > 16 ? x.name().substring(0, 16) : x.name();
             r.text(name, alive ? color : NamedTextColor.DARK_GRAY);
-            r.text(" ", NamedTextColor.GRAY);
-            int dots = Math.max(0, (DOTS_END - r.x) / 2);
-            if (dots > 0) r.text(".".repeat(dots), NamedTextColor.GRAY);
             TextColor num = alive ? NamedTextColor.WHITE : NamedTextColor.GRAY;
             int[] values = {s.kills, s.deaths, s.assists};
             for (int i = 0; i < 3; i++) {
@@ -318,7 +344,7 @@ public final class TabListService implements Service {
             }
             int cash = cash(x, frozen);
             if (cash >= 0) r.rightAligned(MONEY_RIGHT, String.format("%,d", cash), num);
-            rows.add(new Line(x.virtual() ? null : x.uuid(), x.name(), r));
+            rows.add(new Line(x.virtual() || skullHead ? null : x.uuid(), x.name(), r));
         }
         return rows;
     }

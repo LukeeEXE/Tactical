@@ -460,3 +460,10 @@ All positions are estimates and need a client check; every value is adjustable i
 | Kit tooltip alignment | Utility icons are padded to the widest icon's width, so the item names after them line up | 🟡 needs a client test |
 | Enchantment books | Shop enchant upgrades describe their effect (Sharpness: +0.5 hearts per hit; Knockback / Punch: about 3 blocks further per level; Power, Quick Charge, Piercing, Multishot, Flame, Fire Aspect, Efficiency, Protection) | 🟡 |
 | Kill feed | `/killfeed chat|screen|both` (stored per player, default chat). Screen: top right, one row per elimination on the boss bar lines (first row on the first boss bar), newest at the bottom, gone after 5 s, at most 5 rows. Row = killer head + name + weapon icon on a pointed box in the killer's team colour, then victim head + name on a box in theirs (slanted edges meet). Weapon icon: the bow/crossbow an arrow came from, a thrown item, TNT for explosions, else the held item (utility uses its tooltip icon, weapons their item texture). Deaths without a killer show a skull and the victim. Position / rows / time in `hud/hud.yml` → `killfeed` | 🟡 needs a client test |
+
+### Tab list: skull head, kit icons, no dots
+| Request | Change | Status |
+|---|---|---|
+| Dead players | Their tab head becomes the skull (invisible skin + the skull drawn on the head spot) instead of a skull next to the head; needs `hud/tab.yml` `blank-skin` (see KITS.md, `docs/blank_head_skin.png`) | 🟡 needs a client test |
+| Kit icon | The player's kit icon (8 px, its item texture) between the head and the name | 🟡 needs a client test |
+| Dots | The dotted line between the name and the numbers is gone | ✅ |
