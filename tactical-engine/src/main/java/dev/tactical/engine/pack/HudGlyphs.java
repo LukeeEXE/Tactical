@@ -66,6 +66,8 @@ public final class HudGlyphs {
             LORE_HEART = '\uE263';
     /** Chat: the kit menu's player icon (kit selection messages) and a check mark (assists). */
     public static final char CHAT_PLAYER = '\uE264', CHAT_CHECK = '\uE265';
+    /** The warning icon in its message colours (drawn in their own colours, not tinted). */
+    public static final char CHAT_WARNING_AQUA = '\uE266', CHAT_WARNING_RED = '\uE267', CHAT_WARNING_YELLOW = '\uE268';
     /** Mouse icons on the second line of the spectator panel (action bar). */
     public static final char SPEC_MOUSE_LEFT = '\uE230', SPEC_MOUSE_RIGHT = '\uE231';
     /** Clickable 49x7 chat buttons (forfeit vote). */
@@ -193,8 +195,10 @@ public final class HudGlyphs {
                 image("lore_smoke", LORE_SMOKE, Slot.CHAT, "pack/hud/lore/smoke.png"),
                 image("lore_smoke_overlay", LORE_SMOKE_OVERLAY, Slot.CHAT, "pack/hud/lore/smoke_overlay.png"),
                 image("chat_player", CHAT_PLAYER, Slot.CHAT, "pack/gui/kit_icon.png"),
-                art("chat_check", CHAT_CHECK, Slot.CHAT,
-                        ".......w", "......ww", ".....ww.", "w...ww..", "ww.ww...", ".www....", "..w....."),
+                image("chat_check", CHAT_CHECK, Slot.CHAT, "pack/hud/chat_tick_small.png"),
+                image("chat_warning_aqua", CHAT_WARNING_AQUA, Slot.CHAT, "pack/hud/chat_warning_aqua.png"),
+                image("chat_warning_red", CHAT_WARNING_RED, Slot.CHAT, "pack/hud/chat_warning_red.png"),
+                image("chat_warning_yellow", CHAT_WARNING_YELLOW, Slot.CHAT, "pack/hud/chat_warning_yellow.png"),
                 art("lore_heart", LORE_HEART, Slot.CHAT,
                         ".rr.rr.", "rrrrrRr", "rrrrrRr", ".rrrRr.", "..rRr..", "...r..."),
                 image("spec_mouse_left", SPEC_MOUSE_LEFT, Slot.SPEC_ICON, "pack/hud/mouse_left.png"),

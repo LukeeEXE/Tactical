@@ -32,10 +32,30 @@ public final class ChatStyle {
         return HudGlyphs.chatAdvance(glyph);
     }
 
+    /**
+     * The warning icon in the message's colour: its aqua, red or yellow art (drawn untinted) for those colours, else
+     * the grey icon tinted. Returns {@code 0} when no coloured art fits.
+     */
+    private static char colouredWarning(TextColor c) {
+        int r = c.red(), g = c.green(), b = c.blue();
+        if (b > 150 && g > 150 && r < 120) return HudGlyphs.CHAT_WARNING_AQUA;         // aqua / dark aqua
+        if (r > 150 && g < 110 && b < 110) return HudGlyphs.CHAT_WARNING_RED;           // red
+        if (r > 120 && g < 40 && b < 40) return HudGlyphs.CHAT_WARNING_RED;             // dark red
+        if (r > 200 && g > 150 && b < 110) return HudGlyphs.CHAT_WARNING_YELLOW;        // yellow / gold
+        return 0;
+    }
+
     /** {@code [icon] body} with the icon and its brackets in the message's colour. */
     public static Component line(char glyph, TextColor iconColor, Component body) {
+        Component ic = icon(glyph).color(iconColor);
+        if (glyph == HudGlyphs.CHAT_WARNING) {
+            char coloured = colouredWarning(iconColor);
+            if (coloured != 0) ic = icon(coloured); // its own colours
+        } else if (glyph == HudGlyphs.CHAT_CHECK) {
+            ic = icon(glyph); // the green tick art
+        }
         return Component.text()
-                .append(Component.text("[", iconColor)).append(icon(glyph).color(iconColor)).append(Component.text("] ", iconColor))
+                .append(Component.text("[", iconColor)).append(ic).append(Component.text("] ", iconColor))
                 .append(body)
                 .build();
     }
