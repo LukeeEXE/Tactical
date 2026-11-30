@@ -260,13 +260,21 @@ public final class ItemService implements Service, Listener {
                 .cooldownGroup(SHOT_COOLDOWN_GROUP).build());
         if (d.material() == org.bukkit.Material.POTION || d.material() == org.bukkit.Material.SPLASH_POTION
                 || d.material() == org.bukkit.Material.LINGERING_POTION) {
-            item.setData(DataComponentTypes.POTION_CONTENTS, PotionContents.potionContents()
-                    .customColor(Color.fromRGB(d.color().value())).build());
+            PotionContents.Builder pc = PotionContents.potionContents().customColor(Color.fromRGB(d.color().value()));
+            if (vanillaThrown(d)) { // a vanilla splash / lingering potion: the game applies these effects itself
+                for (ItemEffect fx : d.effects()) {
+                    if (fx instanceof PotionItemEffect pe) {
+                        pc.addCustomEffect(new org.bukkit.potion.PotionEffect(pe.effect(), Math.max(1, pe.durationTicks()), Math.max(0, pe.level() - 1)));
+                    }
+                }
+            }
+            item.setData(DataComponentTypes.POTION_CONTENTS, pc.build());
         }
         if (d.model() != null) item.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key(d.model()));
         item.lore(ItemLore.lines(d.category(), description(d), d.throwable() != null
                 ? (!d.throwable().primable() ? List.of(ItemLore.Usage.RIGHT_CLICK_THROW)
                         : List.of(ItemLore.Usage.RIGHT_CLICK_THROW, ItemLore.Usage.LEFT_CLICK_PRIME))
+                : vanillaThrown(d) ? List.of(ItemLore.Usage.RIGHT_CLICK_THROW)
                 : d.type().equals("potion") ? List.of(ItemLore.Usage.RIGHT_CLICK_DRINK)
                 : List.of(ItemLore.Usage.RIGHT_CLICK_USE, ItemLore.Usage.LEFT_CLICK_APPLY)));
         ItemLore.hideVanillaLines(item);
@@ -299,6 +307,12 @@ public final class ItemService implements Service, Listener {
         return (s == Math.floor(s) ? String.valueOf((long) s) : String.format(Locale.ROOT, "%.1f", s)) + "s";
     }
 
+    /** {@code type: potion} on a splash / lingering potion: thrown and applied by the game itself. */
+    static boolean vanillaThrown(ItemDefinition d) {
+        return d.type().equals("potion") && (d.material() == org.bukkit.Material.SPLASH_POTION
+                || d.material() == org.bukkit.Material.LINGERING_POTION);
+    }
+
     // ------------------------------------------------------------------ drinkable potions
 
     /** Drinkable potions only work once the round is live (not in the buy phase or before). */
@@ -309,7 +323,8 @@ public final class ItemService implements Service, Listener {
         if (d == null || !d.type().equals("potion")) return;
         if (liveMatchOf(e.getPlayer()).isPresent()) return;
         e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
-        dev.tactical.paper.hud.ActionBars.status(e.getPlayer(), Component.text("You can drink it once the round starts",
+        dev.tactical.paper.hud.ActionBars.status(e.getPlayer(), Component.text(vanillaThrown(d)
+                        ? "You can throw it once the round starts" : "You can drink it once the round starts",
                 net.kyori.adventure.text.format.NamedTextColor.RED), 30);
     }
 

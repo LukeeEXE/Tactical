@@ -170,11 +170,10 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
                 k -> BossBar.bossBar(Component.empty(), 1f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS));
     }
 
-    /** The lines under a player's content row: [0] the time (+ kill feed row 2), [1..] kill feed rows 3+. */
+    /** The lines under a player's content row: [0] the time, [1] the kill feed (lifted onto the top line by the pack). */
     private BossBar[] linesOf(GameMatch match, UUID player) {
-        int n = Math.max(2, config.hud().killfeedRows());
         return lines.computeIfAbsent(match.id(), k -> new HashMap<>()).computeIfAbsent(player, k -> {
-            BossBar[] out = new BossBar[n - 1];
+            BossBar[] out = new BossBar[2];
             for (int i = 0; i < out.length; i++) out[i] = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
             return out;
         });
@@ -226,10 +225,7 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
         int gap = h.sectionGap();
         Component timerSlot = timerSlot(progress, f.stateDurationTicks() > 0 && !f.isPaused());
         Component bomb = bombIcon(match);
-        List<KillFeed.Row> feedRows = feed.rows(match);
-        // the content row is centred: its right end is half its width right of the screen centre
-        int rowWidth = 2 * stripSlot(match) + 4 * gap + 2 * HudGlyphs.BAR_BOX.height() + timerBoxWidth();
-        int rowEnd = (rowWidth + 1) / 2;
+        Component feedLine = feed.line(feed.rows(match));
         for (TeamId viewer : TeamId.values()) {
             // Under the timer: the plant/defuse progress for the team doing it, otherwise the bomb icon (if planted).
             var mine = progress0.filter(p -> p.team() == viewer);
@@ -248,15 +244,12 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
                         .shadowColor(ShadowColor.none());
                 Player viewerPlayer = Bukkit.getPlayer(member.uuid());
                 boolean showFeed = viewerPlayer != null && KillFeed.wantsScreen(viewerPlayer);
-                if (showFeed && !feedRows.isEmpty()) row = row.append(feed.placed(feedRows.get(0), rowEnd));
                 BossBar bar = rowOf(match, member.uuid());
                 if (!row.equals(bar.name())) bar.name(row);
                 BossBar[] below = linesOf(match, member.uuid());
-                for (int i = 0; i < below.length; i++) {
-                    Component c = i == 0 ? textRow : Component.empty();
-                    if (showFeed && i + 1 < feedRows.size()) c = Component.text().append(c).append(feed.placed(feedRows.get(i + 1), 0)).build();
-                    if (!c.equals(below[i].name())) below[i].name(c);
-                }
+                if (!textRow.equals(below[0].name())) below[0].name(textRow);
+                Component feedName = showFeed ? feedLine : Component.empty();
+                if (!feedName.equals(below[1].name())) below[1].name(feedName);
             }
         }
     }

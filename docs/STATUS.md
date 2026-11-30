@@ -468,3 +468,12 @@ All positions are estimates and need a client check; every value is adjustable i
 | Kit icon | The player's kit icon (8 px, its item texture) between the head and the name | 🟡 needs a client test |
 | Dots | The dotted line between the name and the numbers is gone | ✅ |
 | Grey warning icon | Grey (and dark grey) messages use the new grey warning art, untinted | 🟡 needs a client test |
+
+### Kill feed v2, invisibility shot, vanilla harming splash
+| Request | Change | Status |
+|---|---|---|
+| Timer moved on kills | The feed used a translation offset that still advanced by the row's width, which re-centred the top boss bar. The feed now has its own boss bar line (zero advance), so the timer row never moves | 🟡 needs a client test |
+| Feed rows closer | Pack text shader (`core/text.vsh`, GUI only): feed rows carry a colour code (red & 15 = 3, green & 15 = 13, blue & 7 = row) and are lifted from the third boss bar line onto the first, 12 px apart (heads and sprites take the text colour, so they move too) | 🟡 needs a client test |
+| Feed further right | `killfeed.right` default 430 (was 300; the old offset bug also put it ~50 px further left) | 🟡 |
+| Invisibility shot | 3 s; opponents see your held items (armour still hidden); any hit from another player (melee, arrows, throwables) ends it | 🟡 needs a playtest |
+| Bruiser harming splash | A vanilla splash potion of Harming I (thrown and applied by the game: up to 3 hearts, less further from the impact; no friendly fire); cannot be thrown before the round is live. Items schema 10 migrates existing files | 🟡 needs a playtest |

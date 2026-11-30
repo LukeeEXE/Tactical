@@ -780,7 +780,7 @@ public final class ThrowableService implements Listener {
                 if (t.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
                 Smoke ts = inside.get(t.getUniqueId());
                 boolean glowing = t.isGlowing() || t.hasPotionEffect(org.bukkit.potion.PotionEffectType.GLOWING);
-                // the invisibility shot: armour and held items are hidden from opponents too
+                // the invisibility shot: armour is hidden from opponents too (held items stay visible)
                 GameMatch tm = t.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY)
                         ? matches.matchOf(t.getUniqueId()).orElse(null) : null;
                 MatchMember tMember = tm == null ? null : tm.member(t.getUniqueId()).orElse(null);
@@ -788,9 +788,11 @@ public final class ThrowableService implements Listener {
                 for (Player v : players) {
                     if (v == t || v.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
                     int mode = 0;
-                    if (inside.get(v.getUniqueId()) != ts && !glowing) mode |= SmokeVeil.HIDE;
+                    boolean smokeHide = inside.get(v.getUniqueId()) != ts && !glowing;
+                    if (smokeHide) mode |= SmokeVeil.HIDE;
                     if (tMember != null && tm.member(v.getUniqueId()).map(MatchMember::team).orElse(null) != tMember.team()) {
                         mode |= SmokeVeil.HIDE;
+                        if (!smokeHide) mode |= SmokeVeil.KEEP_HANDS; // invisibility shot: armour hidden, held items shown
                     }
                     if (flashed.contains(v.getUniqueId())) mode |= SmokeVeil.NO_GLOW;
                     if (mode != 0) modes.put(v, mode);

@@ -144,12 +144,32 @@ public final class KillFeed {
     }
 
     /**
-     * A row placed so it ends {@code right} px right of the screen centre, from a pen position {@code penFromCentre}
-     * px right of the centre. Zero advance.
+     * The whole feed for one boss bar line (zero advance, so the client centres it on the screen centre): every row
+     * ends {@code right} px right of the centre and is colour-coded with its row number, which the pack's text shader
+     * reads to lift the rows onto the first boss bar line, 12 px apart.
      */
-    public Component placed(Row row, int penFromCentre) {
+    public Component line(List<Row> rows) {
         int right = config.hud().killfeedRight();
-        return TextOffsets.offset(right - row.width() - penFromCentre, row.component());
+        TextComponent.Builder b = Component.text();
+        for (int k = 0; k < rows.size() && k < 8; k++) {
+            Row row = rows.get(k);
+            int x = right - row.width();
+            b.append(TextOffsets.space(x)).append(mark(row.component(), k, true)).append(TextOffsets.space(-x - row.width()));
+        }
+        return b.build().shadowColor(ShadowColor.none());
+    }
+
+    /** Re-colours a row so red & 15 == 3, green & 15 == 13 and blue & 7 == row (a barely visible change). */
+    private static Component mark(Component c, int row, boolean root) {
+        net.kyori.adventure.text.format.TextColor col = c.color();
+        if (col == null && root) col = NamedTextColor.WHITE;
+        if (col != null) {
+            int r = (col.red() & ~15) | 3, g = (col.green() & ~15) | 13, bl = (col.blue() & ~7) | row;
+            c = c.color(net.kyori.adventure.text.format.TextColor.color(r, g, bl));
+        }
+        List<Component> kids = new ArrayList<>(c.children().size());
+        for (Component ch : c.children()) kids.add(mark(ch, row, false));
+        return c.children(kids);
     }
 
     // ------------------------------------------------------------------ drawing

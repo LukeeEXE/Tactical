@@ -284,6 +284,15 @@ public final class CustomEffects implements Listener {
     }
 
     /** Any vanilla effect a player gets (shots, kits, anything else) plays its sound. */
+    /** Getting hit by another player (melee, arrows, throwables) ends the invisibility shot. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHitWhileInvisible(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player victim) || !victim.hasPotionEffect(PotionEffectType.INVISIBILITY)) return;
+        Player attacker = dev.tactical.paper.arena.KillMethods.attacker(e.getDamager());
+        if (attacker == null || attacker.equals(victim)) return;
+        victim.removePotionEffect(PotionEffectType.INVISIBILITY);
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEffectSound(EntityPotionEffectEvent e) {
         if (!(e.getEntity() instanceof Player p)) return;

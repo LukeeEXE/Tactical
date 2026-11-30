@@ -31,6 +31,6 @@ money:
   text-offset-y: 32      # Pinch shift of the amount
   left: 45               # pixels right of the screen centre where the money panel starts (ends with the hunger bar)
 killfeed:                # on-screen kill feed (players choose with /killfeed chat|screen|both)
-  right: 300             # pixels right of the screen centre where the feed rows end (they grow to the left)
+  right: 430             # pixels right of the screen centre where the feed rows end (they grow to the left)
   rows: 5                # most kills shown at once; the first row lines up with the first boss bar
   seconds: 5             # how long a kill stays in the feed

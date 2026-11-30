@@ -1,7 +1,7 @@
 # Items of the kit roster (base kits and kit shops, see kits/*.yml). Same options as the other item files: shots.yml
 # (shots), throwable_potions.yml (burst on impact), throwables.yml (timed), lingering_potions.yml and smoke_potions.yml.
 # Every item uses the vanilla colour of its first effect.
-schema-version: 9
+schema-version: 10
 items:
   # --------------------------------------------------------------- drinkable potions (type: potion, vanilla bottle)
   speed_potion:
@@ -27,19 +27,20 @@ items:
     name: "<white>Shot of Invisibility"
     description:
       - "Turn invisible for <white><duration></white>; opponents"
-      - "do not see your armour either."
+      - "do not see your armour. Getting hit"
+      - "makes you visible again."
     trail: false
     effects:
-      - { type: potion, effect: invisibility, level: 1, duration-ticks: 80 }
+      - { type: potion, effect: invisibility, level: 1, duration-ticks: 60 }
 
   # --------------------------------------------------------------- throwable potions (burst on impact)
-  harming_throwable_potion:
-    type: throwable_potion
-    material: potion
+  harming_throwable_potion:            # a vanilla splash potion (type potion + material splash_potion)
+    type: potion
+    material: splash_potion
     name: "<white>Splash Potion of Harming"
     description:
-      - "Deals <white>3 hearts</white> to opponents in <white>4 blocks</white>."
-    radius: 4
+      - "Deals up to <white>3 hearts</white> to opponents it"
+      - "splashes (less further from the impact)."
     effects:
       - { type: potion, effect: instant_damage, level: 1, duration-ticks: 1 }
   mining_fatigue_throwable_potion:

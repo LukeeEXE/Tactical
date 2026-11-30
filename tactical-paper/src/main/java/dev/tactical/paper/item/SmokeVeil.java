@@ -32,6 +32,8 @@ final class SmokeVeil {
     private static final byte INVISIBLE = 0x20, GLOWING = 0x40;
     /** Mode bits per (target, viewer): drawn invisible (body, armour, held items); drawn without its glow outline. */
     static final int HIDE = 1, NO_GLOW = 2;
+    /** With HIDE: blank only the armour, the held items still show (invisibility shot). */
+    static final int KEEP_HANDS = 4;
 
     private final Plugin plugin;
     /** Entity id -> viewer -> mode bits. Read on the network threads. */
@@ -185,14 +187,16 @@ final class SmokeVeil {
             fail(e);
             return;
         }
-        if (!(target instanceof Player tp) || ((mode ^ old) & HIDE) == 0 && (mode & HIDE) == 0) return;
+        if (!(target instanceof Player tp) || ((mode ^ old) & (HIDE | KEEP_HANDS)) == 0 && (mode & HIDE) == 0) return;
+        boolean keepHands = (mode & KEEP_HANDS) != 0;
         boolean hidden = (mode & HIDE) != 0;
         Map<org.bukkit.inventory.EquipmentSlot, org.bukkit.inventory.ItemStack> eq = new java.util.EnumMap<>(org.bukkit.inventory.EquipmentSlot.class);
         for (org.bukkit.inventory.EquipmentSlot s : new org.bukkit.inventory.EquipmentSlot[]{
                 org.bukkit.inventory.EquipmentSlot.HEAD, org.bukkit.inventory.EquipmentSlot.CHEST,
                 org.bukkit.inventory.EquipmentSlot.LEGS, org.bukkit.inventory.EquipmentSlot.FEET,
                 org.bukkit.inventory.EquipmentSlot.HAND, org.bukkit.inventory.EquipmentSlot.OFF_HAND}) {
-            eq.put(s, hidden ? org.bukkit.inventory.ItemStack.empty() : tp.getInventory().getItem(s));
+            boolean hand = s == org.bukkit.inventory.EquipmentSlot.HAND || s == org.bukkit.inventory.EquipmentSlot.OFF_HAND;
+            eq.put(s, hidden && !(keepHands && hand) ? org.bukkit.inventory.ItemStack.empty() : tp.getInventory().getItem(s));
         }
         viewer.sendEquipmentChange(tp, eq);
     }
@@ -276,10 +280,17 @@ final class SmokeVeil {
         }
         if (c == equipmentPacket) {
             int id = (int) equipId.invoke(msg);
-            if ((mode(id, viewer) & HIDE) == 0) return msg;
+            int m = mode(id, viewer);
+            if ((m & HIDE) == 0) return msg;
+            boolean keepHands = (m & KEEP_HANDS) != 0;
             List<?> slots = (List<?>) equipSlots.invoke(msg);
             List<Object> out = new ArrayList<>(slots.size());
-            for (Object pair : slots) out.add(pairOf.invoke(null, pairFirst.invoke(pair), emptyItem));
+            for (Object pair : slots) {
+                Object slot = pairFirst.invoke(pair);
+                String n = String.valueOf(slot);
+                boolean hand = n.equalsIgnoreCase("MAINHAND") || n.equalsIgnoreCase("OFFHAND");
+                out.add(keepHands && hand ? pair : pairOf.invoke(null, slot, emptyItem));
+            }
             return newEquipment.newInstance(id, out);
         }
         if (c == bundlePacket) {

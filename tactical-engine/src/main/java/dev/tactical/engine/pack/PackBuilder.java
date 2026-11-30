@@ -809,7 +809,7 @@ public final class PackBuilder {
     }
 
     /** Core shader overrides shipped with the plugin (ported to the current client's shader interface). */
-    static final List<String> BUNDLED_SHADERS = List.of("position_tex_color.vsh", "position_tex_color.fsh", "entity.vsh", "entity.fsh", "item.vsh", "item.fsh");
+    static final List<String> BUNDLED_SHADERS = List.of("position_tex_color.vsh", "position_tex_color.fsh", "entity.vsh", "entity.fsh", "item.vsh", "item.fsh", "text.vsh");
 
     private static void addBundledShaders(Map<String, byte[]> files, boolean smoothGlow) throws IOException {
         for (String name : BUNDLED_SHADERS) files.put("assets/minecraft/shaders/core/" + name, bundled("pack/shaders/core/" + name));
