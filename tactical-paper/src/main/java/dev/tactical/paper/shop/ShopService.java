@@ -197,8 +197,9 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
         match.bus().subscribe(dev.tactical.paper.match.MatchEvents.AssistAwarded.class, a -> {
             shop.recordChanges(shop.economy().onAssist(a.assister()));
             Player assister = Bukkit.getPlayer(a.assister());
-            if (assister != null) { // [check] You assisted in eliminating <victim>.
-                assister.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_CHECK,
+            if (assister != null) { // [sword] You assisted in eliminating <victim>.
+                // the tab list's kill sword, tinted aqua like the message
+                assister.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.STAT_KILLS,
                         NamedTextColor.AQUA, Component.text()
                                 .append(Component.text("You assisted in eliminating ", NamedTextColor.AQUA))
                                 .append(dev.tactical.paper.hud.ChatStyle.player(match, a.victim()))
