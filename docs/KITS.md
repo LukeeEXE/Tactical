@@ -143,12 +143,11 @@ kit's icon, name and the numbers (dead: the head turns into a skull and the name
 frozen during the buy phase. The footer shows the mode, the round and the round breakdown.
 
 The header, empty rows and dead players' heads use an invisible head: a skin whose head is the colour #25281E, which
-the pack's GUI shader does not draw. Set it in `plugins/Tactical/hud/tab.yml`:
+the pack's GUI shader does not draw. One is built in; to use another, set it in `plugins/Tactical/hud/tab.yml`:
 ```yaml
 blank-skin:
   value: "<base64 textures value>"
   signature: "<its signature>"
 ```
 To make one: upload `docs/blank_head_skin.png` (64x64, all #25281E, no hat layer) on mineskin.org (classic arms,
-any visibility) and copy the texture **value** and **signature** it shows into the file, then restart. Without it these
-rows show a default skin, and dead players keep their head with the skull next to the name.
+any visibility) and copy the texture **value** and **signature** it shows into the file, then restart.

@@ -67,7 +67,11 @@ public final class TabListService implements Service {
     private final FakeTabEntries fake;
     /** What each viewer's client currently has in its fake rows: per slot the skin owner (null = blank) and text. */
     private final Map<UUID, Slot[]> sent = new java.util.HashMap<>();
-    private java.util.Collection<com.destroystokyo.paper.profile.ProfileProperty> blankSkin = List.of();
+    /** Built-in invisible head (docs/blank_head_skin.png: head in #25281E, which the GUI shader does not draw). */
+    private static final String BLANK_VALUE = "ewogICJ0aW1lc3RhbXAiIDogMTc5NjA1NjcwOTY1MiwKICAicHJvZmlsZUlkIiA6ICJiMWQ4MTJlYzI4YTU0NDNhOTUxODhmNDkyZjVjYzIyMSIsCiAgInByb2ZpbGVOYW1lIiA6ICJzcGlmZnRvcGlhMyIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9lMmYzZTI0NTljY2QyNWIxY2YyZjU4ZWJkN2VmZTQyNWZmMjg3NjA5YzM1NWZkYWZlNjE0MzExODM4ZTRiNTRhIgogICAgfQogIH0KfQ==";
+    private static final String BLANK_SIGNATURE = "MSNnygnO3qqLDQfe7cS3WVi62rgBpqxFsQgTuRqyPuotKl4BXBAkN0obIgGslY6FyulsY4wLAMavpz8gmib+geszbeJTAOmQx3ziyICB3xO1zuufsaBmHqBKYaPocO72/O2BgSElKKhQkAWaxc47yJiJhc6JE83PUIOXA6hYNyWgH7+dAOarIlXm5G6pHvmHpB/wbSCxfKXCJHq8MUyRfeb5sClyAjSq+ZK+sH9xyUAy7gpAo73sW3ubHWILGiZxHjslUsZotp4iERXSI/BZOvDcOTecJG9xMcQY+5vTOIMk7/J+nEKLyB5Z3VpKH8FQ4C3O56GxViVMETdlKjwDU3am0s5PtZmmVVGfKr6iNlyxHxRlfPNgyqFTSH0qpo4o59liADr6P4qTA9H0uYXAyVk2rjXH3T5NjFokKwOm5h54xLtoHBH0MBQcXS9NF4yDBVVtK662/5AcYliFavC+hVV2OxozOsXiRRiuJhBPHe3QYtiAsNFCFaubHDWOwvK8rr7zLD8qTaxpmjTGjGr5luqsQsUaYiTjZW/bopzFsyHaA+nlF9n6zFt10+oURjmU9GmLd1rZFjfti64WZT+6MKG46Qpfcuene9Usn3OvHf9frXHW8XlAfmUdhKPeE1uKAtqRBebAATvKvB6jGPcM+YPzjqo+khzHSU0FMc51OuA=";
+    private java.util.Collection<com.destroystokyo.paper.profile.ProfileProperty> blankSkin =
+            List.of(new com.destroystokyo.paper.profile.ProfileProperty("textures", BLANK_VALUE, BLANK_SIGNATURE));
 
     /**
      * Two columns of as many rows as the bigger team needs: the client only splits the rows into two columns once
@@ -142,7 +146,7 @@ public final class TabListService implements Service {
 
     /**
      * Optional {@code hud/tab.yml}: {@code blank-skin: { value, signature }}, a signed skin (e.g. plain grey from
-     * mineskin.org) for the header and empty rows; without it they show a default skin.
+     * mineskin.org) overriding the built-in invisible head for the header, empty rows and dead players.
      */
     private void loadBlankSkin() {
         java.io.File f = config.root().resolve("hud").resolve("tab.yml").toFile();
