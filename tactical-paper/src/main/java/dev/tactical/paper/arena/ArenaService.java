@@ -445,6 +445,18 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         }
     }
 
+    /** The bomb can only be raised (to plant) while standing on a bomb site. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onRaiseBomb(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        MatchArena a = arenaOf(e.getPlayer()).orElse(null);
+        if (a == null || !a.bomb().isBombItem(e.getItem())) return;
+        if (a.bomb().siteAt(e.getPlayer().getLocation()).isPresent()) return;
+        e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+        dev.tactical.paper.hud.ActionBars.status(e.getPlayer(), net.kyori.adventure.text.Component.text(
+                "You can only plant on a bomb site", net.kyori.adventure.text.format.NamedTextColor.RED), 30);
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onSpectatorInteract(PlayerInteractEvent e) {
         MatchArena a = arenaOf(e.getPlayer()).orElse(null);

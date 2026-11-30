@@ -7,7 +7,7 @@
 #           Entries: name, price, max (how many a player may carry), and one of
 #             give: { material | item, amount }   enchant: { enchantment, level, applies-to }
 #             absorption: { hearts: 2 | 4 | 6 }  (Absorption I/II/III for the round; model: shop icon item model)
-schema-version: 7
+schema-version: 8
 id: marksman
 name: "Marksman"
 description: "Long-range shooter."
@@ -19,7 +19,7 @@ icon:
   model: "tactical:kit_icon_marksman"
 base-kit:
   - { slot: 0, material: wooden_sword }
-  - { slot: 1, material: wooden_pickaxe }
+  - { slot: 1, material: iron_pickaxe, enchantments: { efficiency: 2 } }
   - { slot: 2, item: glowing_throwable_potion }
 shop:
   # single-melee / single-ranged: hold at most one melee weapon / one bow or crossbow. Buying another replaces it

@@ -9,6 +9,8 @@ public enum MatchState {
     LOADING,
     KIT_SELECT,
     BUY_PHASE,
+    /** Shopping is over; players wait behind the barriers for the round to go live (countdown at the end). */
+    ROUND_STARTING,
     ROUND_LIVE,
     BOMB_PLANTED,
     ROUND_END,

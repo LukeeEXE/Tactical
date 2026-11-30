@@ -500,8 +500,7 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
                 b.append(Component.text(" ")).append(ChatStyle.icon(HudGlyphs.ROUND_DIVIDER));
             }
             boolean won = winners.get(i) == team;
-            b.append(Component.text(" ")).append(Component.text(won ? "[W]" : "[L]", won ? NamedTextColor.GREEN : NamedTextColor.RED)
-                    .font(Key.key("tactical", "pinch")));
+            b.append(Component.text(" ")).append(ChatStyle.roundBox(won ? "W" : "L", won ? NamedTextColor.GREEN : NamedTextColor.RED));
         }
         return b.build();
     }

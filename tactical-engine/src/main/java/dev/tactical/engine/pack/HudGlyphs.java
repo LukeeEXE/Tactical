@@ -64,6 +64,8 @@ public final class HudGlyphs {
             LORE_THROWABLE = '\uE25B', LORE_THROWABLE_OVERLAY = '\uE25C', LORE_TIMED = '\uE25D', LORE_TIMED_OVERLAY = '\uE25E',
             LORE_LINGERING = '\uE25F', LORE_LINGERING_OVERLAY = '\uE260', LORE_SMOKE = '\uE261', LORE_SMOKE_OVERLAY = '\uE262',
             LORE_HEART = '\uE263';
+    /** Chat: the kit menu's player icon (kit selection messages) and a check mark (assists). */
+    public static final char CHAT_PLAYER = '\uE264', CHAT_CHECK = '\uE265';
     /** Mouse icons on the second line of the spectator panel (action bar). */
     public static final char SPEC_MOUSE_LEFT = '\uE230', SPEC_MOUSE_RIGHT = '\uE231';
     /** Clickable 49x7 chat buttons (forfeit vote). */
@@ -190,6 +192,9 @@ public final class HudGlyphs {
                 image("lore_lingering_overlay", LORE_LINGERING_OVERLAY, Slot.CHAT, "pack/hud/lore/lingering_overlay.png"),
                 image("lore_smoke", LORE_SMOKE, Slot.CHAT, "pack/hud/lore/smoke.png"),
                 image("lore_smoke_overlay", LORE_SMOKE_OVERLAY, Slot.CHAT, "pack/hud/lore/smoke_overlay.png"),
+                image("chat_player", CHAT_PLAYER, Slot.CHAT, "pack/gui/kit_icon.png"),
+                art("chat_check", CHAT_CHECK, Slot.CHAT,
+                        ".......w", "......ww", ".....ww.", "w...ww..", "ww.ww...", ".www....", "..w....."),
                 art("lore_heart", LORE_HEART, Slot.CHAT,
                         ".rr.rr.", "rrrrrRr", "rrrrrRr", ".rrrRr.", "..rRr..", "...r..."),
                 image("spec_mouse_left", SPEC_MOUSE_LEFT, Slot.SPEC_ICON, "pack/hud/mouse_left.png"),

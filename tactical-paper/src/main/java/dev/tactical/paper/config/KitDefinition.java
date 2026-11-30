@@ -44,10 +44,10 @@ public record KitDefinition(String id, String name, String description, boolean 
     }
 
     /**
-     * 7: melee Stone / Great Sword / Wooden Axe + Sharpness I / Knockback II, Punch II, arrows x6, Marksman bow + crossbow; 6: Stone Great Sword, Longbow, Compound Crossbow in the shops; 5: the kit design (base kits and utility shops); 4: the new kit roster (older files are replaced by the bundled defaults, or removed if that kit was retired;
+     * 8: iron pickaxe with Efficiency II in every base kit (base-kit items can have enchantments); 7: melee Stone / Great Sword / Wooden Axe + Sharpness I / Knockback II, Punch II, arrows x6, Marksman bow + crossbow; 6: Stone Great Sword, Longbow, Compound Crossbow in the shops; 5: the kit design (base kits and utility shops); 4: the new kit roster (older files are replaced by the bundled defaults, or removed if that kit was retired;
      * either way backed up first).
      */
-    public static final int SCHEMA_VERSION = 7;
+    public static final int SCHEMA_VERSION = 8;
     public static final Pattern ID = Pattern.compile("[a-z0-9_]{1,32}");
 
     /**
@@ -55,8 +55,12 @@ public record KitDefinition(String id, String name, String description, boolean 
      * {@code leggings}, {@code boots}, {@code offhand}, or {@code auto} (first free slot; armor is worn).
      * Exactly one of {@code material} (vanilla) and {@code item} (custom item id) is set.
      */
-    public record KitItem(String slot, String material, String item, int amount) {
+    public record KitItem(String slot, String material, String item, int amount, java.util.Map<String, Integer> enchantments) {
         public static final List<String> NAMED_SLOTS = List.of("helmet", "chestplate", "leggings", "boots", "offhand", "auto");
+
+        public KitItem(String slot, String material, String item, int amount) {
+            this(slot, material, item, amount, java.util.Map.of());
+        }
     }
 
     public static Optional<KitDefinition> parse(ConfigNode root, String expectedId) {
@@ -79,7 +83,16 @@ public record KitDefinition(String id, String name, String description, boolean 
         }
         List<KitItem> base = new ArrayList<>();
         for (ConfigNode n : root.child("base-kit").list()) {
-            n.warnUnknownKeys(List.of("slot", "material", "item", "amount"));
+            n.warnUnknownKeys(List.of("slot", "material", "item", "amount", "enchantments"));
+            java.util.Map<String, Integer> enchants = new java.util.LinkedHashMap<>();
+            for (var en : n.child("enchantments").children().entrySet()) {
+                try {
+                    enchants.put(en.getKey().toLowerCase(Locale.ROOT),
+                            Math.max(1, Math.min(255, Integer.parseInt(en.getValue().scalar().orElse("1").trim()))));
+                } catch (NumberFormatException ex) {
+                    en.getValue().error("enchantment level must be a whole number");
+                }
+            }
             String slot = n.string("slot", "auto").toLowerCase(Locale.ROOT);
             boolean numeric = slot.matches("\\d{1,2}") && Integer.parseInt(slot) <= 35;
             if (!numeric && !KitItem.NAMED_SLOTS.contains(slot)) {
@@ -98,7 +111,7 @@ public record KitDefinition(String id, String name, String description, boolean 
                     n.child("material").error("unknown item '" + mat + "'");
                     continue;
                 }
-                base.add(new KitItem(slot, m.getKey().asString(), null, amount));
+                base.add(new KitItem(slot, m.getKey().asString(), null, amount, java.util.Map.copyOf(enchants)));
             } else {
                 String item = n.requireString("item");
                 if (item != null) base.add(new KitItem(slot, null, item.toLowerCase(Locale.ROOT), amount));

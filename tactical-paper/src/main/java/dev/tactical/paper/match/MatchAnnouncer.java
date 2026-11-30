@@ -41,12 +41,13 @@ final class MatchAnnouncer {
                 if (logStates.getAsBoolean()) log.info("[match=" + match.id() + "] " + e.from() + " -> " + e.to()
                         + (e.durationTicks() > 0 ? " (" + e.durationTicks() / ModeRules.TICKS_PER_SECOND + "s)" : ""));
             }
-            case MatchFlowEvent.KitSelectionOpened e -> all(match, HudGlyphs.CHAT_WARNING, "chat.kit-select",
+            case MatchFlowEvent.KitSelectionOpened e -> all(match, HudGlyphs.CHAT_PLAYER, "chat.kit-select",
                     "seconds", e.durationTicks() / ModeRules.TICKS_PER_SECOND,
                     "phase", e.phase() == KitSelectionPhase.MATCH_START ? "first half"
                             : e.phase() == KitSelectionPhase.SECOND_HALF ? "second half" : "sudden death");
             case MatchFlowEvent.KitLocked e -> {
-                if (!e.automatic()) all(match, HudGlyphs.CHAT_WARNING, "chat.kit-locked", "player", ChatStyle.player(match, e.player()), "kit", e.kit());
+                if (!e.automatic()) all(match, HudGlyphs.CHAT_PLAYER, "chat.kit-locked", "player", ChatStyle.player(match, e.player()),
+                        "kit", ChatStyle.kitName(e.kit()));
             }
             case MatchFlowEvent.RoundStarted e -> {
                 for (Player p : match.onlinePlayers()) {
@@ -58,6 +59,7 @@ final class MatchAnnouncer {
                 }
             }
             case MatchFlowEvent.RoundLive e -> all(match, HudGlyphs.CHAT_WARNING, "chat.round-live", "round", e.round());
+            case MatchFlowEvent.BuyPhaseEnded e -> { }
             case MatchFlowEvent.PlayerEliminated e -> {
                 String method = match.takeKillMethod(e.victim()).orElse(
                         e.cause() == EliminationCause.OUT_OF_BOUNDS ? "void" : "generic");
@@ -86,7 +88,7 @@ final class MatchAnnouncer {
                 for (Player p : match.onlinePlayers()) {
                     MatchMember me = match.member(p.getUniqueId()).orElse(null);
                     boolean won = me != null && me.team() == e.winnerTeam();
-                    send(p, won ? HudGlyphs.CHAT_WARNING : HudGlyphs.CHAT_WARNING, won ? "chat.round-won" : "chat.round-lost",
+                    send(p, won ? HudGlyphs.CHAT_CHECK : HudGlyphs.CHAT_WARNING, won ? "chat.round-won" : "chat.round-lost",
                             "team", ChatStyle.team(match, e.winnerTeam()), "round", e.round(),
                             "reason", e.reason().name().toLowerCase(Locale.ROOT).replace('_', ' '),
                             "score_a", Component.text(e.scoreA(), TeamStyle.color(dev.tactical.engine.team.TeamId.A)),
@@ -118,10 +120,10 @@ final class MatchAnnouncer {
         p.sendMessage(line(icon, key, placeholders));
     }
 
-    /** The warning icon takes the colour of its message's own text; other icons keep their art colours. */
+    /** Icons and brackets take the colour of the message's own text (death messages: grey brackets, art icon). */
     private Component line(char icon, String key, Object... placeholders) {
         Component body = messages.render(key, placeholders);
-        if (icon != HudGlyphs.CHAT_WARNING) return ChatStyle.line(icon, body);
+        if (icon == HudGlyphs.CHAT_KILL) return ChatStyle.line(icon, body); // death messages: art icon, grey brackets
         return ChatStyle.line(icon, messageColor(key), body);
     }
 

@@ -173,7 +173,7 @@ public final class ConfigService implements Service {
                 // file-only messages
             }
             messages = Collections.unmodifiableMap(bundled);
-            loadFile(root.resolve("messages/en_US.yml"), "messages", 1, report).ifPresent(node -> {
+            loadFile(root.resolve("messages/en_US.yml"), "messages", 2, report).ifPresent(node -> {
                 Map<String, String> m = new LinkedHashMap<>(bundled);
                 for (String k : node.keys()) {
                     if (!k.equals("schema-version")) node.child(k).scalar().ifPresent(v -> m.put(k, v));
@@ -269,7 +269,7 @@ public final class ConfigService implements Service {
             if (parsed.isEmpty()) return Optional.empty();
             int fileVersion = parsed.get().integer(ConfigMigrator.VERSION_KEY, 1, 1, Integer.MAX_VALUE);
             if (fileVersion == version) return parsed;
-            if ((kind.equals("hud") || kind.equals("kit")) && fileVersion < version) {
+            if ((kind.equals("hud") || kind.equals("kit") || kind.equals("messages")) && fileVersion < version) {
                 // Layout tuning / placeholder kits whose format changed: start over from the bundled default, if any.
                 String bundledPath = "defaults/" + root.relativize(file).toString().replace('\\', '/');
                 try (var in = ConfigService.class.getClassLoader().getResourceAsStream(bundledPath)) {

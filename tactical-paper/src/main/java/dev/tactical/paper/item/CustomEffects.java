@@ -294,6 +294,17 @@ public final class CustomEffects implements Listener {
 
     // ------------------------------------------------------------------ mining fatigue
 
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFoodEffect(EntityPotionEffectEvent e) {
+        // golden apples: their effects without swirl particles around the player
+        if (e.getCause() != EntityPotionEffectEvent.Cause.FOOD || !(e.getEntity() instanceof Player p)) return;
+        PotionEffect n = e.getNewEffect();
+        if (n == null || !n.hasParticles()) return;
+        e.setCancelled(true);
+        PotionEffect quiet = new PotionEffect(n.getType(), n.getDuration(), n.getAmplifier(), n.isAmbient(), false, true);
+        Bukkit.getScheduler().runTask(plugin, () -> p.addPotionEffect(quiet));
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEffect(EntityPotionEffectEvent e) {
         if (!(e.getEntity() instanceof Player p)) return;

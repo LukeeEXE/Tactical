@@ -34,9 +34,9 @@ import java.util.UUID;
  * body and footer glyphs of {@code tactical:gui_shop}), the slots sit on its frames.
  * <ul>
  *   <li>red box (chest row 1, cols 2-6): the red team's picks; blue box (the viewer's top inventory row, cols 2-6):
- *       the blue team's picks (kits are public)</li>
+ *       the blue team's picks (the opponents' picks stay hidden until everyone locked, then show for 5 s)</li>
  *   <li>rows 3-5: one category per row (Defense, Damage, Support): its icon in col 1, up to six kits in cols 2-7</li>
- *   <li>footer: skip vote in hotbar slot 2, the lock button (one item drawn over hotbar slots 4-6)</li>
+ *   <li>footer: the lock button (one item drawn over hotbar slots 3-5, centred)</li>
  * </ul>
  * The viewer's inventory is put aside while the menu is open (it shows the blue team and the buttons) and given back
  * when it closes. Click a kit to select it (clicking it again does nothing); LOCK IN locks it.
@@ -53,8 +53,8 @@ final class KitSelectMenu extends Menu {
      * themselves sit in the 3rd inventory row, hidden under the footer, and are drawn 22 px lower onto these slots, so
      * the in-game hotbar (visible behind the screen) never shows them.
      */
-    static final int SKIP_SLOT = 2, LOCK_LEFT = 4, LOCK_RIGHT = 6;
-    static final int SKIP_ITEM_SLOT = 29, LOCK_ITEM_SLOT = 32;
+    static final int SKIP_SLOT = -1, LOCK_LEFT = 3, LOCK_RIGHT = 5; // the lock button is centred; no skip button
+    static final int SKIP_ITEM_SLOT = 29, LOCK_ITEM_SLOT = 31;
 
     private final GameMatch match;
     private final ConfigService config;
@@ -124,7 +124,7 @@ final class KitSelectMenu extends Menu {
     public boolean onPlayerSlotClick(Player viewer, int slot, ClickType click) {
         MatchFlow flow = match.flow();
         UUID me = viewer.getUniqueId();
-        if ((slot == SKIP_SLOT || slot == SKIP_ITEM_SLOT) && flow.skipVoteAvailable()) {
+        if (slot == SKIP_SLOT && flow.skipVoteAvailable()) { // (no skip button)
             if (flow.voteSkip(me)) viewer.playSound(viewer.getLocation(), Sound.UI_BUTTON_CLICK, 1f, 1.2f);
             return true;
         }
@@ -151,7 +151,7 @@ final class KitSelectMenu extends Menu {
         UUID me = viewer.getUniqueId();
         TeamId myTeam = match.member(me).map(MatchMember::team).orElse(TeamId.A);
 
-        renderTeam(view, sel, TeamId.A, RED_SLOTS, NamedTextColor.RED);
+        renderTeam(view, sel, TeamId.A, RED_SLOTS, NamedTextColor.RED, myTeam);
         if (stash != null) renderInventory(viewer);
 
         String hovered = sel.hoveredBy(me).orElse(null);
@@ -226,11 +226,12 @@ final class KitSelectMenu extends Menu {
         KitSelection sel = selOpt.get();
         UUID me = viewer.getUniqueId();
         PlayerInventory inv = viewer.getInventory();
-        ItemStack[] blue = teamItems(sel, TeamId.B, NamedTextColor.BLUE, BLUE_SLOTS.length);
+        TeamId viewerTeam = match.member(me).map(MatchMember::team).orElse(TeamId.A);
+        ItemStack[] blue = teamItems(sel, TeamId.B, NamedTextColor.BLUE, BLUE_SLOTS.length, viewerTeam);
         for (int i = 0; i < BLUE_SLOTS.length; i++) setIfChanged(inv, BLUE_SLOTS[i], blue[i]);
         MatchFlow flow = match.flow();
-        ItemStack skip = null;
-        if (flow.skipVoteAvailable()) {
+        ItemStack skip = null; // no skip button any more (the footer has only the centred lock button)
+        if (false) {
             skip = new ItemStack(Material.PAPER);
             skip.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key("tactical",
                     flow.hasVotedSkip(me) ? "kit_skip_pressed" : "kit_skip"));
@@ -269,13 +270,18 @@ final class KitSelectMenu extends Menu {
         return item;
     }
 
-    private void renderTeam(MenuView view, KitSelection sel, TeamId team, int[] slots, NamedTextColor color) {
-        ItemStack[] items = teamItems(sel, team, color, slots.length);
+    private void renderTeam(MenuView view, KitSelection sel, TeamId team, int[] slots, NamedTextColor color, TeamId viewerTeam) {
+        ItemStack[] items = teamItems(sel, team, color, slots.length, viewerTeam);
         for (int i = 0; i < slots.length; i++) if (items[i] != null) view.set(slots[i], items[i]);
     }
 
     /** Heads of the team's players with what they picked (null where the team has fewer players). */
-    private ItemStack[] teamItems(KitSelection sel, TeamId team, NamedTextColor color, int max) {
+    /**
+     * The team's slots: each player's pick (their head until they pick). The opponents' picks stay hidden (heads, and
+     * only whether they locked) until every player of both teams has locked a kit; then they show for the last 5 s.
+     */
+    private ItemStack[] teamItems(KitSelection sel, TeamId team, NamedTextColor color, int max, TeamId viewerTeam) {
+        boolean hidden = team != viewerTeam && !sel.allLocked();
         ItemStack[] out = new ItemStack[max];
         int i = 0;
         for (MatchMember m : match.members()) {
@@ -283,6 +289,11 @@ final class KitSelectMenu extends Menu {
             List<Component> lore = new ArrayList<>();
             String l = sel.lockedBy(m.uuid()).orElse(null);
             String h = sel.hoveredBy(m.uuid()).orElse(null);
+            if (hidden) {
+                lore.add(l != null ? Component.text("Locked in", NamedTextColor.GREEN) : Component.text("Choosing...", NamedTextColor.GRAY));
+                out[i++] = icons.head(m.uuid(), m.name(), !m.virtual(), Component.text(m.name(), color), lore);
+                continue;
+            }
             if (l != null) lore.add(Component.text("LOCKED: " + kitName(l), NamedTextColor.GREEN));
             else if (h != null) lore.add(Component.text("Selecting: " + kitName(h), NamedTextColor.YELLOW));
             else lore.add(Component.text("Choosing...", NamedTextColor.GRAY));
@@ -352,16 +363,32 @@ final class KitSelectMenu extends Menu {
      * utility row, with how many times each can be bought): one line per item with its small icon and amount.
      */
     private List<Component> utilityLore(KitDefinition def) {
+        return utilityLore(config, def);
+    }
+
+    /** The kit's tooltip as in the kit menu (category tag, description, utility lists), without the state lines. */
+    public static List<Component> tooltip(dev.tactical.paper.config.ConfigService config, KitDefinition def) {
+        List<Component> lore = new ArrayList<>();
+        lore.add(dev.tactical.paper.item.ItemLore.tag(def.category().displayName().toUpperCase(java.util.Locale.ROOT),
+                TextColor.color(def.category().color())));
+        lore.add(Component.empty());
+        if (!def.description().isEmpty()) lore.add(Component.text(def.description(), NamedTextColor.GRAY)
+                .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+        lore.addAll(utilityLore(config, def));
+        return lore;
+    }
+
+    static List<Component> utilityLore(dev.tactical.paper.config.ConfigService config, KitDefinition def) {
         List<Component> out = new ArrayList<>();
         List<Component> start = new ArrayList<>();
         for (KitDefinition.KitItem ki : def.baseKit()) {
-            Component line = itemLine(ki.item(), ki.material(), ki.amount(), null, 0);
+            Component line = itemLine(config, ki.item(), ki.material(), ki.amount(), null, 0);
             if (line != null) start.add(line);
         }
         List<Component> buy = new ArrayList<>();
         for (dev.tactical.paper.shop.ShopEntry e : def.shop().entries(dev.tactical.paper.shop.ShopDefinition.Category.UTILITY)) {
             if (e.kind() != dev.tactical.paper.shop.ShopEntry.Kind.ITEM || !e.enabled()) continue;
-            Component line = itemLine(e.customItem(), e.material(), e.amount(), e.name(), e.maxCarry());
+            Component line = itemLine(config, e.customItem(), e.material(), e.amount(), e.name(), e.maxCarry());
             if (line != null) buy.add(line);
         }
         if (!start.isEmpty()) {
@@ -378,7 +405,8 @@ final class KitSelectMenu extends Menu {
     }
 
     /** " [icon] Name  x2"; weapons, tools and armour are not utility (null). */
-    private Component itemLine(String customId, String material, int amount, String nameOverride, int maxBuys) {
+    private static Component itemLine(dev.tactical.paper.config.ConfigService config, String customId, String material,
+                                      int amount, String nameOverride, int maxBuys) {
         Component icon;
         String name;
         if (customId != null) {

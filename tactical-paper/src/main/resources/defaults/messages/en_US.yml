@@ -1,6 +1,6 @@
 # Player-facing text in MiniMessage format (https://docs.advntr.dev/minimessage/format.html).
 # Placeholders look like <name>. Missing keys fall back to the built-in English text.
-schema-version: 1
+schema-version: 2
 prefix: "<dark_gray>[<red>Tactical</red>]</dark_gray> "
 no-permission: "<red>You do not have permission to do that."
 match.created: "<green>Created <match> (<mode>) with <players> participants."
@@ -17,11 +17,12 @@ match.paused: "<yellow>Match paused by <by>.<reason>"
 match.resume-countdown: "<yellow>Resuming in <seconds>s..."
 match.resumed: "<green>Match resumed."
 # --- Match chat (shown as "[icon] text"; players are rendered as <shield> <head> Name in their team colour) ---
-chat.kit-select: "<gold>Choose your kit for the <phase>!</gold> <gray><seconds>s"
+chat.kit-select: "<gold>Choose your kit for the <phase>!</gold>"
 chat.kit-locked: "<player> <gray>locked</gray> <white><kit></white><gray>.</gray>"
-chat.round-start: "<aqua>Round <round> started!</aqua> <gray>You are</gray> <role><gray>.</gray>"
-chat.round-start-sudden-death: "<dark_red>Sudden death!</dark_red> <gray>You are</gray> <role><gray>.</gray>"
-chat.round-live: "<yellow>Round <round> is live!</yellow>"
+chat.round-start: "<aqua>Round <round> started!</aqua>"
+chat.round-start-sudden-death: "<dark_red>Sudden death!</dark_red>"
+chat.round-live: "<aqua>Round <round> is live!</aqua>"
+chat.assist: "<aqua>You assisted in eliminating</aqua> <victim><aqua>.</aqua>"
 chat.kill: "<victim> <gray>was slain by</gray> <killer><gray>.</gray>"
 chat.died: "<victim> <gray>was eliminated.</gray>"
 # Kill messages per method (chat.kill.<method>); a method without its own line uses chat.kill.
@@ -41,8 +42,8 @@ chat.bomb-planted: "<player> <red>planted the bomb at <white><site></white>!</re
 chat.bomb-planted-enemy: "<red>The bomb has been planted!</red>"
 chat.bomb-defused: "<player> <aqua>defused the bomb!</aqua>"
 chat.bomb-exploded: "<red>The bomb exploded!</red>"
-chat.round-won: "<team> <white>won round <round>!</white> <score_a> <dark_gray>-</dark_gray> <score_b>"
-chat.round-lost: "<team> <red>won round <round>.</red> <score_a> <dark_gray>-</dark_gray> <score_b>"
+chat.round-won: "<green>Your team won round <round>!</green>"
+chat.round-lost: "<red>Your team lost round <round>.</red>"
 chat.halftime: "<gold>Halftime! Teams switch sides.</gold>"
 chat.sudden-death: "<dark_red>Sudden death!</dark_red> <gray>Pick your first- or second-half kit.</gray>"
 chat.match-aborted: "<red>Match ended: <reason>.</red>"

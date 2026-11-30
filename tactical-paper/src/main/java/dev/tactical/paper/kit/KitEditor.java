@@ -77,6 +77,12 @@ public final class KitEditor {
 
     // ------------------------------------------------------------------ helpers
 
+    private static Map<String, Integer> enchantsOf(ItemStack it) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        it.getEnchantments().forEach((e, lvl) -> out.put(e.getKey().getKey(), lvl));
+        return out;
+    }
+
     private static ItemStack button(Material m, String name, TextColor color, String... lore) {
         ItemStack i = new ItemStack(m);
         i.editMeta(meta -> {
@@ -231,7 +237,8 @@ public final class KitEditor {
                     if (it == null || it.getType().isAir()) continue;
                     String custom = items.idOf(it).orElse(null);
                     next.add(custom != null ? new KitDefinition.KitItem(String.valueOf(s), null, custom, it.getAmount())
-                            : new KitDefinition.KitItem(String.valueOf(s), it.getType().getKey().getKey(), null, it.getAmount()));
+                            : new KitDefinition.KitItem(String.valueOf(s), it.getType().getKey().getKey(), null, it.getAmount(),
+                            enchantsOf(it)));
                 }
                 baseKit = next;
                 dirty = true;
@@ -246,6 +253,7 @@ public final class KitEditor {
                     if (ki.item() != null) m.put("item", ki.item());
                     else m.put("material", ki.material().replace("minecraft:", ""));
                     if (ki.amount() > 1) m.put("amount", ki.amount());
+                    if (!ki.enchantments().isEmpty()) m.put("enchantments", new LinkedHashMap<>(ki.enchantments()));
                     kitList.add(m);
                 }
                 save(viewer, id, y -> {

@@ -31,6 +31,9 @@ public sealed interface MatchFlowEvent {
 
     record RoundStarted(long tick, int round, boolean suddenDeath, Map<TeamId, Side> sides) implements MatchFlowEvent {}
 
+    /** The buy phase is over: the shop closes, the round goes live after {@link MatchFlow#ROUND_STARTING_TICKS}. */
+    record BuyPhaseEnded(long tick, int round) implements MatchFlowEvent {}
+
     record RoundLive(long tick, int round) implements MatchFlowEvent {}
 
     record PlayerEliminated(long tick, int round, UUID victim, UUID killer, EliminationCause cause) implements MatchFlowEvent {}

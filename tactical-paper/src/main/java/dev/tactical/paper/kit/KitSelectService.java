@@ -50,6 +50,17 @@ public final class KitSelectService implements Service, Listener, MatchLifecycle
     public void enable() {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         matches.addHook(this);
+        // kit names in chat: capitals, hovering shows the kit's tooltip from the kit menu
+        dev.tactical.paper.hud.ChatStyle.setKitNames(id -> {
+            dev.tactical.paper.config.KitDefinition def = config.kits().get(id);
+            String name = def == null ? id : def.name();
+            net.kyori.adventure.text.Component text = net.kyori.adventure.text.Component.text(
+                    name.toUpperCase(java.util.Locale.ROOT), net.kyori.adventure.text.format.NamedTextColor.WHITE);
+            if (def == null) return text;
+            org.bukkit.inventory.ItemStack icon = icons.kit(def, "available", net.kyori.adventure.text.Component.text(name,
+                    net.kyori.adventure.text.format.TextColor.color(def.category().color())), KitSelectMenu.tooltip(config, def), false);
+            return text.hoverEvent(icon.asHoverEvent());
+        });
     }
 
     @Override

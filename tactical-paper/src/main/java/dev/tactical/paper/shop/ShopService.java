@@ -194,8 +194,35 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                 this::createItem, this::itemKey);
         shops.put(match.id(), shop);
         match.bus().subscribe(MatchFlowEvent.class, e -> onEvent(shop, e));
-        match.bus().subscribe(dev.tactical.paper.match.MatchEvents.AssistAwarded.class,
-                a -> shop.recordChanges(shop.economy().onAssist(a.assister())));
+        match.bus().subscribe(dev.tactical.paper.match.MatchEvents.AssistAwarded.class, a -> {
+            shop.recordChanges(shop.economy().onAssist(a.assister()));
+            Player assister = Bukkit.getPlayer(a.assister());
+            if (assister != null) { // [check] You assisted in eliminating <victim>.
+                assister.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_CHECK,
+                        NamedTextColor.AQUA, Component.text()
+                                .append(Component.text("You assisted in eliminating ", NamedTextColor.AQUA))
+                                .append(dev.tactical.paper.hud.ChatStyle.player(match, a.victim()))
+                                .append(Component.text(".", NamedTextColor.AQUA)).build()));
+            }
+        });
+        // the last 3 s before the round goes live: "Starting in" / "> 3 <" (red, yellow, green)
+        match.flow().addTickable(f -> {
+            if (f.state() != MatchState.ROUND_STARTING || f.isPaused()) return;
+            int left = f.stateTicksRemaining();
+            if (left % 20 != 0 || left < 20 || left > 60) return;
+            int n = left / 20;
+            net.kyori.adventure.text.format.TextColor c = n == 3 ? NamedTextColor.RED : n == 2 ? NamedTextColor.YELLOW : NamedTextColor.GREEN;
+            net.kyori.adventure.title.Title title = net.kyori.adventure.title.Title.title(
+                    Component.text("Starting in", NamedTextColor.AQUA),
+                    Component.text().append(Component.text("\u25B6 ", NamedTextColor.WHITE)).append(Component.text(n, c))
+                            .append(Component.text(" \u25C0", NamedTextColor.WHITE)).build(),
+                    net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1100),
+                            java.time.Duration.ofMillis(150)));
+            for (Player p : match.onlinePlayers()) {
+                p.showTitle(title);
+                p.playSound(p, org.bukkit.Sound.BLOCK_NOTE_BLOCK_HAT, 1f, n == 1 ? 1.6f : 1.2f);
+            }
+        });
         int[] ticks = {0};
         match.flow().addTickable(f -> {
             if (hitboxPhase(match)) followHitboxes(match);
@@ -235,6 +262,12 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
             case MatchFlowEvent.KitSelectionOpened ko ->
                     Bukkit.getScheduler().runTaskLater(plugin, () -> spawnHitboxes(match), 3L);
             case MatchFlowEvent.KitSelectionClosed kc -> removeHitboxes(match);
+            case MatchFlowEvent.BuyPhaseEnded be -> { // shopping is over: close the shop now (the round goes live in 10 s)
+                shop.clearRequests();
+                removeHitboxes(match);
+                menus.closeWhere(m -> m instanceof ShopMenu s && s.shop() == shop);
+                for (Player p : match.onlinePlayers()) hotbar.remove(p, HotbarItems.SHOP);
+            }
             case MatchFlowEvent.RoundLive rl -> {
                 shop.clearRequests(); // buy requests last the buy phase
                 removeHitboxes(match);
@@ -262,8 +295,8 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                         shop.rememberLayout(p); // includes changes made during the round
                     }
                     int delta = changes.stream().filter(c -> c.player().equals(p.getUniqueId())).mapToInt(EconomyChange::delta).sum();
-                    if (delta > 0) p.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING, NamedTextColor.GOLD,
-                            Component.text("+" + String.format("%,d", delta), NamedTextColor.GOLD).append(Component.text(" round reward", NamedTextColor.GRAY))));
+                    if (delta > 0) p.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN, NamedTextColor.GOLD,
+                            Component.text("+$" + String.format("%,d", delta), NamedTextColor.GOLD).append(Component.text(" round reward", NamedTextColor.GRAY))));
                 }
             }
             case MatchFlowEvent.HalftimeStarted ht -> {

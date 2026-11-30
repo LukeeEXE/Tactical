@@ -341,12 +341,12 @@ public final class TabListService implements Service {
             if (i > 0) line.append(Component.text(" ").font(pinch));
             if (i == half) line.append(ChatStyle.icon(HudGlyphs.ROUND_DIVIDER)).append(Component.text(" ").font(pinch));
             boolean won = winners.get(i) == first;
-            line.append(Component.text(won ? "[W]" : "[L]", won ? NamedTextColor.GREEN : NamedTextColor.RED).font(pinch));
+            line.append(ChatStyle.roundBox(won ? "W" : "L", won ? NamedTextColor.GREEN : NamedTextColor.RED));
         }
         int left = Math.max(0, m.rules().roundsToWin() - Math.max(f.scoreOf(TeamId.A), f.scoreOf(TeamId.B)));
         for (int i = 0; i < left; i++) {
             if (i > 0 || !winners.isEmpty()) line.append(Component.text(" ").font(pinch));
-            line.append(Component.text("[/]", NamedTextColor.GRAY).font(pinch));
+            line.append(ChatStyle.roundBox("/", NamedTextColor.GRAY));
         }
         return Component.text().append(Component.newline()).append(line.build()).append(Component.newline()).build();
     }

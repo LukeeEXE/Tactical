@@ -360,6 +360,18 @@ public final class ThrowableService implements Listener {
 
     // ------------------------------------------------------------------ burst
 
+    /** Healing from your own throwables: half as long on yourself, half as long again on teammates. */
+    private static final double HEAL_SELF = 0.5, HEAL_TEAM = 1.5;
+
+    /** Applies an effect; healing (regeneration) lasts shorter on the thrower and longer on teammates. */
+    private static void applyHealing(ItemEffect e, Player target, Player source, UUID thrower) {
+        if (e instanceof PotionItemEffect pe && org.bukkit.potion.PotionEffectType.REGENERATION.equals(pe.effect())) {
+            pe.apply(target, source, target.getUniqueId().equals(thrower) ? HEAL_SELF : HEAL_TEAM);
+        } else {
+            e.apply(target, source);
+        }
+    }
+
     /** Half the angle of view that counts as "looking at" a flash burst (degrees). */
     private static final double FLASH_VIEW_ANGLE = 60;
 
@@ -422,7 +434,7 @@ public final class ThrowableService implements Listener {
             Player by2 = source != null ? source : t;
             CustomEffects.withItemColor(c, () -> {
                 for (ItemEffect e : d.effects()) {
-                    if (e instanceof FlashItemEffect ? sees : inRadius) e.apply(t, by2);
+                    if (e instanceof FlashItemEffect ? sees : inRadius) applyHealing(e, t, by2, thrower);
                 }
             });
             hit++;
@@ -548,6 +560,7 @@ public final class ThrowableService implements Listener {
         e.getAffectedEntities().clear();
         GameMatch m = matches.matchOf(c.thrower).orElse(null);
         MatchMember by = m == null ? null : m.member(c.thrower).orElse(null);
+        final UUID throwerId = c.thrower;
         if (by == null) return;
         boolean positive = c.def.polarity() == ItemEffect.Polarity.POSITIVE;
         Player source = Bukkit.getPlayer(c.thrower);
@@ -565,7 +578,7 @@ public final class ThrowableService implements Listener {
             boolean first = c.reached.add(mm.uuid());
             ItemDefinition def = c.def;
             Runnable apply = () -> CustomEffects.withItemColor(color, () -> {
-                for (ItemEffect fx : def.effects()) fx.apply(t, by2);
+                for (ItemEffect fx : def.effects()) applyHealing(fx, t, by2, throwerId);
             });
             if (first) apply.run();
             else CustomEffects.withSoundsMuted(apply);
@@ -739,7 +752,7 @@ public final class ThrowableService implements Listener {
         Player source = Bukkit.getPlayer(sm.thrower);
         Player by2 = source != null ? source : p;
         CustomEffects.withItemColor(Color.fromRGB(sm.def.color().value()), () -> {
-            for (ItemEffect e : sm.def.effects()) e.apply(p, by2);
+            for (ItemEffect e : sm.def.effects()) applyHealing(e, p, by2, sm.thrower);
         });
     }
 

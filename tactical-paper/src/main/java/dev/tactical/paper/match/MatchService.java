@@ -385,19 +385,26 @@ public final class MatchService implements Service, Listener {
         UUID id = event.getPlayer().getUniqueId();
         GameMatch m = matchOf(id).orElse(null);
         if (m == null || m.flow().isFinished()) return;
+        // remembered on the player: if the match is over when they come back, they go to the lobby
+        event.getPlayer().getPersistentDataContainer().set(leftMatchKey, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
         m.flow().playerDisconnected(id);
         long window = TimeUnit.SECONDS.toMillis(config.general().rejoinWindowSeconds());
         m.startRejoinWindow(id, System.currentTimeMillis() + window);
     }
 
+    private final org.bukkit.NamespacedKey leftMatchKey = new org.bukkit.NamespacedKey("tactical", "left_match");
+
     @EventHandler(priority = EventPriority.NORMAL)
     public void onJoin(PlayerJoinEvent event) {
         Player p = event.getPlayer();
         GameMatch m = matchOf(p.getUniqueId()).orElse(null);
+        boolean leftAMatch = p.getPersistentDataContainer().has(leftMatchKey);
+        p.getPersistentDataContainer().remove(leftMatchKey);
         if (m == null || m.flow().isFinished() || m.rejoinDeadline(p.getUniqueId()).isEmpty()) {
             if (m != null) membership.remove(p.getUniqueId());
-            // Logged out inside a (now deleted or foreign) match world: never leave them stranded there.
-            if (dev.tactical.paper.map.MapWorlds.isInstance(p.getWorld())) lobby.sendToLobby(p);
+            // Logged out during a match that is over now (or inside a deleted / foreign match world): back to the
+            // lobby, reset, wherever the server put them.
+            if (leftAMatch || dev.tactical.paper.map.MapWorlds.isInstance(p.getWorld())) lobby.sendToLobby(p);
             return;
         }
         m.cancelRejoinWindow(p.getUniqueId());

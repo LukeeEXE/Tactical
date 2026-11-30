@@ -32,12 +32,40 @@ public final class ChatStyle {
         return HudGlyphs.chatAdvance(glyph);
     }
 
-    /** {@code [icon] body} with the icon tinted (e.g. in the message's colour). */
+    /** {@code [icon] body} with the icon and its brackets in the message's colour. */
     public static Component line(char glyph, TextColor iconColor, Component body) {
         return Component.text()
-                .append(Component.text("[", NamedTextColor.WHITE)).append(icon(glyph).color(iconColor)).append(Component.text("] ", NamedTextColor.WHITE))
+                .append(Component.text("[", iconColor)).append(icon(glyph).color(iconColor)).append(Component.text("] ", iconColor))
                 .append(body)
                 .build();
+    }
+
+    private static volatile java.util.function.Function<String, Component> kitNames =
+            id -> Component.text(id.toUpperCase(java.util.Locale.ROOT), NamedTextColor.WHITE);
+
+    /** Installed by the kit menu: a kit's name in capitals with its kit-menu tooltip on hover. */
+    public static void setKitNames(java.util.function.Function<String, Component> f) {
+        kitNames = f;
+    }
+
+    /** A kit's name for chat (capitals; hovering shows the kit's tooltip). */
+    public static Component kitName(String kitId) {
+        return kitNames.apply(kitId);
+    }
+
+    /**
+     * A round box "[W]", "[L]" or "[/]" in Pinch, all the same width: 1 px inside each bracket and narrower letters
+     * padded to the width of W.
+     */
+    public static Component roundBox(String letter, TextColor color) {
+        net.kyori.adventure.key.Key pinch = Key.key("tactical", dev.tactical.paper.item.ItemLore.pinchFont());
+        int widest = dev.tactical.paper.item.ItemLore.pinchWidth("W");
+        int w = dev.tactical.paper.item.ItemLore.pinchWidth(letter);
+        int left = 1 + (widest - w) / 2, right = 1 + (widest - w) - (widest - w) / 2;
+        return Component.text()
+                .append(Component.text("[", color).font(pinch)).append(dev.tactical.paper.hud.TextOffsets.space(left))
+                .append(Component.text(letter, color).font(pinch)).append(dev.tactical.paper.hud.TextOffsets.space(right))
+                .append(Component.text("]", color).font(pinch)).build();
     }
 
     /** The team icon (one grey icon, tinted with the team's colour). Used everywhere a team is marked. */
@@ -45,10 +73,10 @@ public final class ChatStyle {
         return icon(HudGlyphs.CHAT_TEAM).color(TeamStyle.color(team));
     }
 
-    /** {@code [icon] body} */
+    /** {@code [icon] body}: an icon in its own art colours, light grey brackets (e.g. death messages). */
     public static Component line(char glyph, Component body) {
         return Component.text()
-                .append(Component.text("[", NamedTextColor.WHITE)).append(icon(glyph)).append(Component.text("] ", NamedTextColor.WHITE))
+                .append(Component.text("[", NamedTextColor.GRAY)).append(icon(glyph)).append(Component.text("] ", NamedTextColor.GRAY))
                 .append(body)
                 .build();
     }

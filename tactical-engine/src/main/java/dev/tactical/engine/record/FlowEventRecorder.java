@@ -34,6 +34,7 @@ public final class FlowEventRecorder {
                     map("phase", e.phase(), "kits", e.kits()), null);
             case RoundStarted e -> rec(EventTypes.ROUND_START, List.of(), null,
                     map("round", e.round(), "sudden_death", e.suddenDeath(), "sides", e.sides()), RecordingSink.Priority.CRITICAL);
+            case BuyPhaseEnded e -> rec("BUY_PHASE_ENDED", List.of(), null, map("round", e.round()), null);
             case RoundLive e -> rec(EventTypes.ROUND_LIVE, List.of(), null, map("round", e.round()), null);
             case PlayerEliminated e -> {
                 List<UUID> actors = new ArrayList<>();

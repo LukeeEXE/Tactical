@@ -20,7 +20,8 @@ public final class MatchStateMachine {
         allow(CREATED, LOADING, ABORTED);
         allow(LOADING, KIT_SELECT, ABORTED);
         allow(KIT_SELECT, BUY_PHASE, MATCH_END, ABORTED); // MATCH_END: a team forfeits
-        allow(BUY_PHASE, ROUND_LIVE, ROUND_END, MATCH_END, ABORTED); // ROUND_END: admin force-end during buy
+        allow(BUY_PHASE, ROUND_STARTING, ROUND_LIVE, ROUND_END, MATCH_END, ABORTED); // ROUND_END: admin force-end during buy
+        allow(ROUND_STARTING, ROUND_LIVE, ROUND_END, MATCH_END, ABORTED);
         allow(ROUND_LIVE, BOMB_PLANTED, ROUND_END, MATCH_END, ABORTED);
         allow(BOMB_PLANTED, ROUND_END, MATCH_END, ABORTED);
         allow(ROUND_END, BUY_PHASE, HALFTIME, SUDDEN_DEATH_KIT_SELECT, MATCH_END, ABORTED);

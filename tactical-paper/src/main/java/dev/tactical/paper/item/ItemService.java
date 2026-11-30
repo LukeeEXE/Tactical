@@ -214,7 +214,15 @@ public final class ItemService implements Service, Listener {
     private ItemStack stack(dev.tactical.paper.config.KitDefinition.KitItem ki) {
         if (ki.item() != null) return create(ki.item(), ki.amount()).orElse(null);
         org.bukkit.Material m = org.bukkit.Material.matchMaterial(ki.material());
-        return m == null ? null : dev.tactical.paper.shop.MatchShop.prepare(new ItemStack(m, ki.amount()));
+        if (m == null) return null;
+        ItemStack item = new ItemStack(m, ki.amount());
+        for (var en : ki.enchantments().entrySet()) { // e.g. the pickaxe's Efficiency II
+            org.bukkit.enchantments.Enchantment ench = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                    .getRegistry(io.papermc.paper.registry.RegistryKey.ENCHANTMENT)
+                    .get(net.kyori.adventure.key.Key.key(en.getKey()));
+            if (ench != null) item.addUnsafeEnchantment(ench, en.getValue());
+        }
+        return dev.tactical.paper.shop.MatchShop.prepare(item);
     }
 
     /** Old ids (before the rename after the textures) still work, e.g. on items already in inventories or kits. */
@@ -272,8 +280,17 @@ public final class ItemService implements Service, Listener {
         TagResolver placeholders = TagResolver.resolver(
                 Placeholder.unparsed("duration", seconds(d.durationTicks())),
                 Placeholder.unparsed("level", String.valueOf(first.level())));
+        // helpful items in light green, harmful ones in light red; "<white>3 hearts</white>" becomes "3" + a heart
+        // (dark red on harmful items); times and other values stay white
+        boolean negative = d.polarity() == ItemEffect.Polarity.NEGATIVE;
+        TagResolver all = TagResolver.resolver(placeholders, TagResolver.resolver("heart",
+                (args, ctx) -> net.kyori.adventure.text.minimessage.tag.Tag.selfClosingInserting(
+                        dev.tactical.paper.hud.ChatStyle.icon(dev.tactical.engine.pack.HudGlyphs.LORE_HEART)
+                                .color(negative ? LoreIcons.DAMAGE : net.kyori.adventure.text.format.NamedTextColor.WHITE))));
+        String amountColor = negative ? "<#962424>" : "<white>";
         return d.description().stream()
-                .map(line -> MM.deserialize(line, placeholders).colorIfAbsent(ItemLore.DESCRIPTION))
+                .map(line -> line.replaceAll("<white>(\\d+(?:\\.\\d+)?) hearts?</white>", amountColor + "$1<heart>" + amountColor.replace("<", "</")))
+                .map(line -> MM.deserialize(line, all).colorIfAbsent(negative ? ItemLore.NEGATIVE : ItemLore.DESCRIPTION))
                 .toList();
     }
 
@@ -392,13 +409,13 @@ public final class ItemService implements Service, Listener {
         List<net.kyori.adventure.text.Component> desc = new java.util.ArrayList<>();
         for (String line : d.description()) {
             if (line.toLowerCase(java.util.Locale.ROOT).contains("offhand")) continue; // shown as its own usage line
-            desc.add(MM.deserialize(line).colorIfAbsent(ItemLore.DESCRIPTION));
+            desc.add(MM.deserialize(line).colorIfAbsent(ItemLore.NEGATIVE));
         }
         double melee = w.attackDamage() > 0 ? w.attackDamage() : LoreIcons.meleeDamage(d.material());
-        double arrow = LoreIcons.arrowDamage(d.material());
-        List<net.kyori.adventure.text.Component> damage = LoreIcons.weaponLines(d.material(), melee,
-                arrow > 0 ? arrow + w.arrowBonus() : 0, w.offhand());
-        item.lore(ItemLore.lines(ItemCategory.WEAPON, desc, List.of(), damage));
+        LoreIcons.WeaponLore wl = LoreIcons.weapon(d.material(), melee, w.arrowBonus(), w.attackSpeed(), w.offhand());
+        List<net.kyori.adventure.text.Component> allDesc = new java.util.ArrayList<>(wl.description());
+        allDesc.addAll(desc); // the weapon's own lines after its damage
+        item.lore(ItemLore.lines(ItemCategory.WEAPON, allDesc, List.of(), wl.usage()));
         ItemLore.hideVanillaLines(item);
         dev.tactical.paper.arena.Placeables.decorate(item);
         return item;

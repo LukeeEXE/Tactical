@@ -41,7 +41,9 @@ import java.util.random.RandomGenerator;
 public final class MatchFlow {
 
     /** After everyone has locked (and skip agreed, where required), the remaining time is cut to this. */
-    public static final int LOCKED_GRACE_TICKS = 3 * ModeRules.TICKS_PER_SECOND;
+    public static final int LOCKED_GRACE_TICKS = 5 * ModeRules.TICKS_PER_SECOND; // everyone sees all picks for 5 s
+    /** Between the end of the buy phase and the live round (shop closed, barriers still up). */
+    public static final int ROUND_STARTING_TICKS = 10 * ModeRules.TICKS_PER_SECOND;
 
     private final MatchId id;
     private final ModeRules rules;
@@ -208,6 +210,10 @@ public final class MatchFlow {
         switch (s) {
             case KIT_SELECT, HALFTIME, SUDDEN_DEATH_KIT_SELECT -> closeKitSelectionAndStartRound();
             case BUY_PHASE -> {
+                transition(MatchState.ROUND_STARTING, ROUND_STARTING_TICKS);
+                emit(new MatchFlowEvent.BuyPhaseEnded(tick, round));
+            }
+            case ROUND_STARTING -> {
                 transition(MatchState.ROUND_LIVE, rules.roundTicks());
                 emit(new MatchFlowEvent.RoundLive(tick, round));
             }
@@ -272,7 +278,7 @@ public final class MatchFlow {
     /** Whether a forfeit is allowed now: the match is being played and enough rounds are finished. */
     public boolean forfeitAvailable() {
         boolean playing = switch (state()) {
-            case KIT_SELECT, BUY_PHASE, ROUND_LIVE, BOMB_PLANTED, ROUND_END, HALFTIME, SUDDEN_DEATH_KIT_SELECT -> true;
+            case KIT_SELECT, BUY_PHASE, ROUND_STARTING, ROUND_LIVE, BOMB_PLANTED, ROUND_END, HALFTIME, SUDDEN_DEATH_KIT_SELECT -> true;
             default -> false;
         };
         return playing && roundsPlayed() >= forfeitMinRounds();
@@ -476,7 +482,7 @@ public final class MatchFlow {
 
     /** Administrative round end with a chosen winner. */
     public boolean forceEndRound(Side winnerSide) {
-        if (!state().isRoundActive() && state() != MatchState.BUY_PHASE) {
+        if (!state().isRoundActive() && state() != MatchState.BUY_PHASE && state() != MatchState.ROUND_STARTING) {
             return false;
         }
         endRound(new RoundOutcome(winnerSide, RoundEndReason.FORCED));
@@ -492,7 +498,7 @@ public final class MatchFlow {
         if (wasAlive && state().isRoundActive()) {
             p.setAlive(false);
             emit(new MatchFlowEvent.PlayerEliminated(tick, round, player, null, EliminationCause.DISCONNECT));
-        } else if (wasAlive && state() == MatchState.BUY_PHASE) {
+        } else if (wasAlive && (state() == MatchState.BUY_PHASE || state() == MatchState.ROUND_STARTING)) {
             p.setAlive(false);
         }
         checkSelectionComplete();

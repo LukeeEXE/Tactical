@@ -438,7 +438,7 @@ public final class BombController {
     void tick() {
         ticks++;
         MatchState s = flow.state();
-        if (s == MatchState.BUY_PHASE || s == MatchState.ROUND_LIVE) {
+        if (s == MatchState.BUY_PHASE || s == MatchState.ROUND_STARTING || s == MatchState.ROUND_LIVE) {
             tickCarrier(s);
             tickPickup();
         }
@@ -474,6 +474,10 @@ public final class BombController {
         if (!hasBombItem(p)) p.getInventory().addItem(createItem()); // restore if something removed it
         boolean holding = s == MatchState.ROUND_LIVE && p.isHandRaised() && isBombItem(p.getActiveItem());
         Optional<BombSite> site = siteAt(p.getLocation());
+        // a plant has to START on the site: raising the bomb outside and walking in does not count
+        if (holding && !wasHolding) raisedOutside = site.isEmpty();
+        wasHolding = holding;
+        if (holding && raisedOutside) holding = false;
         if (holding && site.isPresent() && onGround(p)) {
             PlantProgress.Step step = plant.tick(carrier, site.get().id());
             switch (step) {
@@ -496,6 +500,8 @@ public final class BombController {
             dev.tactical.paper.hud.ActionBars.status(p, Component.text("Plant cancelled", NamedTextColor.GRAY));
         }
     }
+
+    private boolean wasHolding, raisedOutside;
 
     private double plantFraction() {
         return plant.fraction();
@@ -756,7 +762,7 @@ public final class BombController {
     boolean onManualDrop(Player p) {
         if (carrier == null || !carrier.equals(p.getUniqueId())) return false;
         MatchState s = flow.state();
-        if (s != MatchState.BUY_PHASE && s != MatchState.ROUND_LIVE) return false;
+        if (s != MatchState.BUY_PHASE && s != MatchState.ROUND_STARTING && s != MatchState.ROUND_LIVE) return false;
         dropFromCarrier("dropped");
         return true;
     }

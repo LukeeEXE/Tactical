@@ -32,7 +32,9 @@ import java.util.function.ToIntFunction;
 public final class ItemLore {
 
     public static final TextColor DESCRIPTION = NamedTextColor.GREEN; // vanilla light green
-    public static final TextColor USAGE = NamedTextColor.YELLOW; // vanilla yellow
+    public static final TextColor USAGE = NamedTextColor.WHITE;
+    /** Descriptions of items that hurt (negative effects, weapons): light red; helpful ones are light green. */
+    public static final TextColor NEGATIVE = NamedTextColor.RED;
     private static final TextColor TAG_TEXT = TextColor.color(0xE4E8FA);
     private static final int TAG_PADDING = 3;
 
@@ -124,10 +126,17 @@ public final class ItemLore {
 
     private static final net.kyori.adventure.text.minimessage.MiniMessage MM = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage();
 
-    /** Description lines in MiniMessage ({@code <white>} for values), in the description colour. */
+    /** Description lines in MiniMessage ({@code <white>} for values), in the (positive) description colour. */
     public static List<Component> description(String... lines) {
         List<Component> out = new ArrayList<>();
         for (String l : lines) out.add(MM.deserialize(l).colorIfAbsent(DESCRIPTION));
+        return out;
+    }
+
+    /** As {@link #description}, light red: items that hurt. */
+    public static List<Component> negative(String... lines) {
+        List<Component> out = new ArrayList<>();
+        for (String l : lines) out.add(MM.deserialize(l).colorIfAbsent(NEGATIVE));
         return out;
     }
 
@@ -139,9 +148,9 @@ public final class ItemLore {
                     List.of(Usage.LEFT_CLICK_BREAK));
         }
         return switch (m) {
-            case COBWEB -> lines(ItemCategory.UTILITY, description("Slows down everyone who walks into it.",
+            case COBWEB -> lines(ItemCategory.UTILITY, negative("Slows down everyone who walks into it.",
                     "Break it with a sword or a pickaxe."), List.of(Usage.RIGHT_CLICK_PLACE));
-            case TNT -> lines(ItemCategory.UTILITY, description("Lights the moment it is placed and explodes",
+            case TNT -> lines(ItemCategory.UTILITY, negative("Lights the moment it is placed and explodes",
                     "after <white>4s</white>: it hurts opponents and you, never", "your teammates or the map."),
                     List.of(Usage.RIGHT_CLICK_PLACE));
             case INFESTED_STONE -> lines(ItemCategory.UTILITY, description("A block to place anywhere on the map:",
@@ -166,9 +175,8 @@ public final class ItemLore {
         }
         ItemCategory c = ItemCategory.of(item.getType());
         if (c != ItemCategory.WEAPON && c != ItemCategory.ARMOR) return item; // ammo stays plain so picked-up arrows stack
-        List<Component> damage = LoreIcons.weaponLines(item.getType(), LoreIcons.meleeDamage(item.getType()),
-                LoreIcons.arrowDamage(item.getType()), true);
-        item.lore(lines(c, List.of(), List.of(), damage));
+        LoreIcons.WeaponLore w = LoreIcons.weapon(item.getType(), LoreIcons.meleeDamage(item.getType()), 0, 0, true);
+        item.lore(lines(c, w.description(), List.of(), w.usage()));
         hideVanillaLines(item);
         return item;
     }

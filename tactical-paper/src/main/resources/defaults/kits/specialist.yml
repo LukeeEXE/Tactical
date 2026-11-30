@@ -7,7 +7,7 @@
 #           Entries: name, price, max (how many a player may carry), and one of
 #             give: { material | item, amount }   enchant: { enchantment, level, applies-to }
 #             absorption: { hearts: 2 | 4 | 6 }  (Absorption I/II/III for the round; model: shop icon item model)
-schema-version: 7
+schema-version: 8
 id: specialist
 name: "Specialist"
 description: "Utility expert."
@@ -19,7 +19,7 @@ icon:
   model: "tactical:kit_icon_specialist"
 base-kit:
   - { slot: 0, material: wooden_sword }
-  - { slot: 1, material: wooden_pickaxe }
+  - { slot: 1, material: iron_pickaxe, enchantments: { efficiency: 2 } }
   - { slot: 2, item: jump_boost_potion }
   - { slot: 3, item: cleanse_throwable_potion }
 shop:
