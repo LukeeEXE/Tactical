@@ -79,7 +79,9 @@
      ],
      "texture": "#0"
     }
-   }
+   },
+   "shade": false,
+   "light_emission": 15
   }
  ]
 }
