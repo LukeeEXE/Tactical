@@ -1,7 +1,7 @@
 # Items of the kit roster (base kits and kit shops, see kits/*.yml). Same options as the other item files: shots.yml
 # (shots), throwable_potions.yml (burst on impact), throwables.yml (timed), lingering_potions.yml and smoke_potions.yml.
 # Every item uses the vanilla colour of its first effect.
-schema-version: 7
+schema-version: 8
 items:
   # --------------------------------------------------------------- drinkable potions (type: potion, vanilla bottle)
   speed_potion:
@@ -12,7 +12,7 @@ items:
       - "Increase your movement speed by <white>20%</white>"
       - "for <white><duration></white>."
     effects:
-      - { type: potion, effect: speed, level: 1, duration-ticks: 600 }
+      - { type: potion, effect: speed, level: 1, duration-ticks: 900 }
   jump_boost_potion:
     type: potion
     material: potion
@@ -20,17 +20,17 @@ items:
     description:
       - "Jump higher for <white><duration></white>."
     effects:
-      - { type: potion, effect: jump_boost, level: 1, duration-ticks: 600 }
+      - { type: potion, effect: jump_boost, level: 1, duration-ticks: 900 }
   invisibility_shot:
     type: shot
     material: potion
     name: "<white>Shot of Invisibility"
     description:
-      - "Turn invisible for <white><duration></white>; your armour"
-      - "still shows."
+      - "Turn invisible for <white><duration></white>; opponents"
+      - "do not see your armour either."
     trail: false
     effects:
-      - { type: potion, effect: invisibility, level: 1, duration-ticks: 200 }
+      - { type: potion, effect: invisibility, level: 1, duration-ticks: 80 }
 
   # --------------------------------------------------------------- throwable potions (burst on impact)
   harming_throwable_potion:

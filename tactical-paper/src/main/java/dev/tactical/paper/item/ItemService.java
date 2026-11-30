@@ -284,6 +284,24 @@ public final class ItemService implements Service, Listener {
 
     // ------------------------------------------------------------------ drinkable potions
 
+    /** Drinkable potions only work once the round is live (not in the buy phase or before). */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onStartDrinking(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        ItemDefinition d = definitionOf(e.getItem()).orElse(null);
+        if (d == null || !d.type().equals("potion")) return;
+        if (liveMatchOf(e.getPlayer()).isPresent()) return;
+        e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+        dev.tactical.paper.hud.ActionBars.status(e.getPlayer(), Component.text("You can drink it once the round starts",
+                net.kyori.adventure.text.format.NamedTextColor.RED), 30);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDrinkTooEarly(org.bukkit.event.player.PlayerItemConsumeEvent e) {
+        ItemDefinition d = definitionOf(e.getItem()).orElse(null);
+        if (d != null && d.type().equals("potion") && liveMatchOf(e.getPlayer()).isEmpty()) e.setCancelled(true);
+    }
+
     /** A {@code type: potion} item was drunk: its effects (with sound and colour), and no empty bottle left over. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDrink(org.bukkit.event.player.PlayerItemConsumeEvent e) {

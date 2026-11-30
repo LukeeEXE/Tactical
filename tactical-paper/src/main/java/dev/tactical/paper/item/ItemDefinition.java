@@ -71,7 +71,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 7;
+    public static final int SCHEMA_VERSION = 8;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -90,6 +90,34 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 7;
+        }
+
+        /** items/*.yml 7 -> 8: drinkable potions last 45 s; the invisibility shot 4 s and it hides armour. */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> items)) return;
+            java.util.Map<String, Integer> durations = java.util.Map.of("speed_potion", 900, "jump_boost_potion", 900,
+                    "invisibility_shot", 80);
+            for (java.util.Map.Entry<String, Integer> d : durations.entrySet()) {
+                if (!(items.get(d.getKey()) instanceof java.util.Map<?, ?> item)) continue;
+                if (item.get("effects") instanceof List<?> effects) {
+                    for (Object e : effects) {
+                        if (e instanceof java.util.Map<?, ?> em && em.containsKey("duration-ticks")) {
+                            ((java.util.Map<String, Object>) em).put("duration-ticks", d.getValue());
+                        }
+                    }
+                }
+                if (d.getKey().equals("invisibility_shot")) {
+                    ((java.util.Map<String, Object>) item).put("description",
+                            List.of("Turn invisible for <white><duration></white>; opponents", "do not see your armour either."));
+                }
+            }
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 6;
