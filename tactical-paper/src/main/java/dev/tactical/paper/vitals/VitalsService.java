@@ -153,6 +153,14 @@ public final class VitalsService implements Service, Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent e) {
         apply(e.getPlayer());
+        // no recipe book: players know no recipes (the pack also hides its button)
+        var known = e.getPlayer().getDiscoveredRecipes();
+        if (!known.isEmpty()) e.getPlayer().undiscoverRecipes(new java.util.ArrayList<>(known));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDiscover(org.bukkit.event.player.PlayerRecipeDiscoverEvent e) {
+        e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

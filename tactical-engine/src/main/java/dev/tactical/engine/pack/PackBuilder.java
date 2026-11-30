@@ -606,6 +606,9 @@ public final class PackBuilder {
         files.put("assets/tactical/models/item/site_glow.json", bundled("pack/site/site_glow_model.json"));
         files.put("assets/tactical/items/site_glow.json", "{\"model\":{\"type\":\"minecraft:model\",\"model\":\"tactical:item/site_glow\"}}"
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        // No recipe book button (the book is disabled: players know no recipes)
+        files.put("assets/minecraft/textures/gui/sprites/recipe_book/button.png", transparentPng(20, 18));
+        files.put("assets/minecraft/textures/gui/sprites/recipe_book/button_highlighted.png", transparentPng(20, 18));
         // Tab list: no ping bars (the match scoreboard is drawn with tab rows; MCC-style, like the other columns)
         for (String ping : new String[]{"ping_1", "ping_2", "ping_3", "ping_4", "ping_5", "ping_unknown"}) {
             files.put("assets/minecraft/textures/gui/sprites/icon/" + ping + ".png", transparentPng(10, 8));

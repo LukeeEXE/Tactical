@@ -237,7 +237,7 @@ public final class MatchShop {
         recordChanges(List.of(c));
         Player giver = org.bukkit.Bukkit.getPlayer(pu.giver());
         if (giver != null) {
-            giver.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN,
+            giver.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING,
                     net.kyori.adventure.text.format.NamedTextColor.GOLD, net.kyori.adventure.text.Component.text()
                             .append(net.kyori.adventure.text.Component.text(owner.getName(), teamColor(owner)))
                             .append(net.kyori.adventure.text.Component.text(" upgraded the " + e.name() + " you bought: +$"

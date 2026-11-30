@@ -409,10 +409,12 @@ final class KitSelectMenu extends Menu {
                                       int amount, String nameOverride, int maxBuys) {
         Component icon;
         String name;
+        boolean negative; // items that hurt (negative effects, TNT, cobwebs) in red
         if (customId != null) {
             dev.tactical.paper.item.ItemDefinition d = config.items().get(dev.tactical.paper.item.ItemDefinition.renamedId(customId));
             if (d == null) d = config.items().get(customId);
             if (d == null || d.isWeapon()) return null;
+            negative = d.polarity() == dev.tactical.paper.item.ItemEffect.Polarity.NEGATIVE;
             icon = dev.tactical.paper.item.LoreIcons.icon(d, amount);
             name = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
                     .serialize(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(d.name()));
@@ -425,12 +427,13 @@ final class KitSelectMenu extends Menu {
                     || n.endsWith("_PICKAXE") || n.endsWith("_SHOVEL") || n.endsWith("_HOE")) return null;
             icon = dev.tactical.paper.item.LoreIcons.icon(m, amount);
             name = m == org.bukkit.Material.INFESTED_STONE ? "Construction Block" : pretty(m);
+            negative = m == org.bukkit.Material.TNT || m == org.bukkit.Material.COBWEB;
         }
         if (nameOverride != null) name = nameOverride.replaceAll("\\s*x\\d+$", ""); // the amount is on the icon
         var b = Component.text().append(Component.text(" "));
         if (icon != null) b.append(icon).append(Component.text(" "));
         else if (amount > 1) b.append(Component.text(amount + "x ", NamedTextColor.WHITE));
-        b.append(Component.text(name, dev.tactical.paper.item.ItemLore.DESCRIPTION));
+        b.append(Component.text(name, negative ? dev.tactical.paper.item.ItemLore.NEGATIVE : dev.tactical.paper.item.ItemLore.DESCRIPTION));
         if (maxBuys > 0) b.append(Component.text("  x" + maxBuys, NamedTextColor.GRAY));
         return b.build();
     }

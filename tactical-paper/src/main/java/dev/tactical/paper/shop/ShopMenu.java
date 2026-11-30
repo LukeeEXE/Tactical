@@ -159,7 +159,7 @@ final class ShopMenu extends Menu {
         lastRequest.put(viewer.getUniqueId(), nowMs);
         Component who = Component.text(viewer.getName(), shop.teamColor(viewer));
         if (shop.cancelRequest(viewer.getUniqueId(), e.id())) {
-            Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN, NamedTextColor.GRAY,
+            Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING, NamedTextColor.GRAY,
                     Component.text().append(who).append(Component.text(" cancelled the request for ", NamedTextColor.GRAY))
                             .append(itemName(e)).build());
             for (Player t : shop.teammates(viewer)) t.sendMessage(line);
@@ -182,11 +182,11 @@ final class ShopMenu extends Menu {
                         NamedTextColor.GREEN)));
         for (Player t : shop.teammates(viewer)) {
             if (t.equals(viewer)) {
-                t.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN, NamedTextColor.GOLD,
+                t.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING, NamedTextColor.GOLD,
                         Component.text().append(body).append(Component.text(" - right-click it again to cancel", NamedTextColor.DARK_GRAY)).build()));
                 continue;
             }
-            t.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN, NamedTextColor.GOLD,
+            t.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING, NamedTextColor.GOLD,
                     Component.text().append(body).append(Component.text(" ")).append(accept).build()));
             t.playSound(t, Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.6f);
         }

@@ -153,7 +153,7 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
             return 0;
         }
         String name = shop.entryOf(requester.getUniqueId(), entryId).map(ShopEntry::name).orElse(entryId);
-        net.kyori.adventure.text.Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN,
+        net.kyori.adventure.text.Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING,
                 net.kyori.adventure.text.format.NamedTextColor.GREEN, net.kyori.adventure.text.Component.text()
                         .append(net.kyori.adventure.text.Component.text(giver.getName(), shop.teamColor(giver)))
                         .append(net.kyori.adventure.text.Component.text(" bought ", net.kyori.adventure.text.format.NamedTextColor.GRAY))
@@ -206,17 +206,20 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                                 .append(Component.text(".", NamedTextColor.AQUA)).build()));
             }
         });
-        // the last 3 s before the round goes live: "Starting in" / "> 3 <" (red, yellow, green)
+        // the last 5 s before the round goes live: "Starting in" / "> 5 <": 5 and 4 white, then 3 red, 2 yellow, 1 green
+        // (arrows in the number's colour, the number bold)
         match.flow().addTickable(f -> {
             if (f.state() != MatchState.ROUND_STARTING || f.isPaused()) return;
             int left = f.stateTicksRemaining();
-            if (left % 20 != 0 || left < 20 || left > 60) return;
+            if (left % 20 != 0 || left < 20 || left > 100) return; // 5 .. 1
             int n = left / 20;
-            net.kyori.adventure.text.format.TextColor c = n == 3 ? NamedTextColor.RED : n == 2 ? NamedTextColor.YELLOW : NamedTextColor.GREEN;
+            net.kyori.adventure.text.format.TextColor c = n == 3 ? NamedTextColor.RED : n == 2 ? NamedTextColor.YELLOW
+                    : n == 1 ? NamedTextColor.GREEN : NamedTextColor.WHITE; // 5 and 4 white
             net.kyori.adventure.title.Title title = net.kyori.adventure.title.Title.title(
                     Component.text("Starting in", NamedTextColor.AQUA),
-                    Component.text().append(Component.text("\u25B6 ", NamedTextColor.WHITE)).append(Component.text(n, c))
-                            .append(Component.text(" \u25C0", NamedTextColor.WHITE)).build(),
+                    Component.text().append(Component.text("\u25B6 ", c))
+                            .append(Component.text(n, c).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD))
+                            .append(Component.text(" \u25C0", c)).build(),
                     net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO, java.time.Duration.ofMillis(1100),
                             java.time.Duration.ofMillis(150)));
             for (Player p : match.onlinePlayers()) {
@@ -296,7 +299,7 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                         shop.rememberLayout(p); // includes changes made during the round
                     }
                     int delta = changes.stream().filter(c -> c.player().equals(p.getUniqueId())).mapToInt(EconomyChange::delta).sum();
-                    if (delta > 0) p.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_COIN, NamedTextColor.GOLD,
+                    if (delta > 0) p.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING, NamedTextColor.GOLD,
                             Component.text("+$" + String.format("%,d", delta), NamedTextColor.GOLD).append(Component.text(" round reward", NamedTextColor.GRAY))));
                 }
             }
