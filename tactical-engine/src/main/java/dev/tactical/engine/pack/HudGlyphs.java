@@ -42,7 +42,7 @@ public final class HudGlyphs {
     public static final int RECT_MAX = 256;
 
     /** RECT: rounded rectangle. POINT_LEFT / POINT_RIGHT: one end cut at 45 degrees to a point (top row longest). */
-    public enum Shape { RECT, POINT_LEFT, POINT_RIGHT, BOXED }
+    public enum Shape { RECT, POINT_LEFT, POINT_RIGHT, BOXED, SLANT_LEFT }
 
     // ---- private-use characters (stable: the plugin and the pack agree on these)
     public static final char CHAT_KILL = '\uE200', CHAT_ROUND = '\uE201', CHAT_WIN = '\uE202', CHAT_LOSS = '\uE203',
@@ -68,6 +68,8 @@ public final class HudGlyphs {
     public static final char CHAT_PLAYER = '\uE264', CHAT_CHECK = '\uE265';
     /** The warning icon in its message colours (drawn in their own colours, not tinted). */
     public static final char CHAT_WARNING_AQUA = '\uE266', CHAT_WARNING_RED = '\uE267', CHAT_WARNING_YELLOW = '\uE268';
+    /** Money messages (rewards, requests, gifts, refunds): the orange warning art, drawn untinted. */
+    public static final char CHAT_MONEY = '\uE269';
     /** Mouse icons on the second line of the spectator panel (action bar). */
     public static final char SPEC_MOUSE_LEFT = '\uE230', SPEC_MOUSE_RIGHT = '\uE231';
     /** Clickable 49x7 chat buttons (forfeit vote). */
@@ -102,8 +104,11 @@ public final class HudGlyphs {
     public static final RectSet SPEC_PANEL = new RectSet("spec_panel", '\uEE00', Slot.SPEC_PANEL, 22, 0x8C);
     /** Light stripe behind one row of the tab list scoreboard (tinted white; the text line's rows -1..6). */
     public static final RectSet TAB_ROW = new RectSet("tab_row", '\uF300', Slot.TAB_ROW, 8, 0x30);
+    /** Kill feed victim box (tinted with the victim's team colour): its left edge is slanted to fit against the
+     *  killer's pointed {@link #STRIP_POINT_RIGHT} box (row y starts {@code height - y} px in). */
+    public static final RectSet FEED_VICTIM = new RectSet("feed_victim", '\uF400', Slot.BAR_STRIP, 10, 0x66, Shape.SLANT_LEFT);
     public static final List<RectSet> RECT_SETS = List.of(TOOLTIP_TAG, STRIP_POINT_LEFT, STRIP_POINT_RIGHT, BAR_PANEL,
-            BAR_BOX, ACTION_PANEL, PROGRESS_BOX, TIME_FILL, TIME_EMPTY, SPEC_PANEL, TAB_ROW);
+            BAR_BOX, ACTION_PANEL, PROGRESS_BOX, TIME_FILL, TIME_EMPTY, SPEC_PANEL, TAB_ROW, FEED_VICTIM);
 
     public static final int MONEY_PANEL_WIDTH = 46, MONEY_PANEL_HEIGHT = 11;
 
@@ -199,6 +204,7 @@ public final class HudGlyphs {
                 image("chat_warning_aqua", CHAT_WARNING_AQUA, Slot.CHAT, "pack/hud/chat_warning_aqua.png"),
                 image("chat_warning_red", CHAT_WARNING_RED, Slot.CHAT, "pack/hud/chat_warning_red.png"),
                 image("chat_warning_yellow", CHAT_WARNING_YELLOW, Slot.CHAT, "pack/hud/chat_warning_yellow.png"),
+                image("chat_money", CHAT_MONEY, Slot.CHAT, "pack/hud/chat_money.png"),
                 art("lore_heart", LORE_HEART, Slot.CHAT,
                         ".rr.rr.", "rrrrrRr", "rrrrrRr", ".rrrRr.", "..rRr..", "...r..."),
                 image("spec_mouse_left", SPEC_MOUSE_LEFT, Slot.SPEC_ICON, "pack/hud/mouse_left.png"),
@@ -302,6 +308,7 @@ public final class HudGlyphs {
                     case POINT_LEFT -> x >= y && !(w > 2 && h > 2 && x == w - 1 && (y == 0 || y == h - 1));
                     case POINT_RIGHT -> x < w - y && !(w > 2 && h > 2 && x == 0 && (y == 0 || y == h - 1));
                     case BOXED -> !(w > 2 && h > 2 && (x == 0 || x == w - 1) && (y == 0 || y == h - 1));
+                    case SLANT_LEFT -> x >= h - y && !(w > 2 && h > 2 && x == w - 1 && (y == 0 || y == h - 1));
                 };
                 boolean border = shape == Shape.BOXED && (x == 0 || x == w - 1 || y == 0 || y == h - 1);
                 img.setRGB(x, y, !in ? 0 : border ? (argb | 0xFF000000) : argb);

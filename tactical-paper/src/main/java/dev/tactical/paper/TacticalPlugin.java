@@ -109,6 +109,7 @@ public final class TacticalPlugin extends JavaPlugin {
             event.registrar().register(command.build(), "Tactical shooter commands", List.of("tactical"));
             event.registrar().register(forfeit.build(), "Vote with your team to forfeit the match");
             event.registrar().register(shops.buildRequestCommand(), "Buy a teammate's requested weapon for them");
+            event.registrar().register(dev.tactical.paper.hud.KillFeed.command(), "Show eliminations in chat, on screen or both");
         });
         getLogger().info("Tactical enabled in " + (System.currentTimeMillis() - start) + " ms");
     }

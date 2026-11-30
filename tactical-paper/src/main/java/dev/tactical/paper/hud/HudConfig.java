@@ -34,14 +34,17 @@ public record HudConfig(
         boolean moneyEnabled,
         int moneyOffsetY,
         int moneyTextOffset,
-        int moneyLeft
+        int moneyLeft,
+        int killfeedRight,
+        int killfeedRows,
+        int killfeedSeconds
 ) {
     /** 5: hint box re-centred and raised, boss bar text 1 px lower (older files are replaced by the new defaults, with a backup). */
     public static final int SCHEMA_VERSION = 5;
 
     public static HudConfig defaults() {
         return new HudConfig("pinch", -1, 9, 9, 9, 8, 8, 10, 2, 2, 3, 19, -1, 0,
-                19, 160, -10, -1, true, 33, 32, 45);
+                19, 160, -10, -1, true, 33, 32, 45, 300, 5, 5);
     }
 
     public HudLayout layout() {
@@ -50,7 +53,9 @@ public record HudConfig(
 
     public static HudConfig parse(ConfigNode root) {
         HudConfig d = defaults();
-        root.warnUnknownKeys(List.of("schema-version", "bossbar", "money", "actionbar"));
+        root.warnUnknownKeys(List.of("schema-version", "bossbar", "money", "actionbar", "killfeed"));
+        ConfigNode kf = root.child("killfeed");
+        kf.warnUnknownKeys(List.of("right", "rows", "seconds"));
         ConfigNode b = root.child("bossbar");
         b.warnUnknownKeys(List.of("font", "text-offset-y", "tile-ascent", "panel-ascent", "score-ascent", "time-row",
                 "head-advance", "head-slot", "strip-padding", "section-gap", "panel-padding", "row-spacing",
@@ -81,6 +86,9 @@ public record HudConfig(
                 m.bool("enabled", d.moneyEnabled()),
                 m.integer("offset-y", d.moneyOffsetY(), 1, 128),
                 m.integer("text-offset-y", d.moneyTextOffset(), -64, 128),
-                m.integer("left", d.moneyLeft(), -200, 200));
+                m.integer("left", d.moneyLeft(), -200, 200),
+                kf.integer("right", d.killfeedRight(), -2000, 2000),
+                kf.integer("rows", d.killfeedRows(), 1, 8),
+                kf.integer("seconds", d.killfeedSeconds(), 1, 60));
     }
 }

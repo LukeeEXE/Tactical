@@ -236,6 +236,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
             attacker.playSound(attacker.getLocation(), org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
         }
         m.setKillMethod(victim.getUniqueId(), method);
+        m.setKillWeapon(victim.getUniqueId(), attacker == null ? null : KillMethods.weapon(e, attacker));
         m.flow().eliminate(victim.getUniqueId(), attackerId, cause);
     }
 

@@ -65,12 +65,12 @@ final class MatchAnnouncer {
                         e.cause() == EliminationCause.OUT_OF_BOUNDS ? "void" : "generic");
                 if (e.cause() == EliminationCause.KILLED && e.killer() != null) {
                     String key = messages.has("chat.kill." + method) ? "chat.kill." + method : "chat.kill";
-                    all(match, HudGlyphs.CHAT_KILL, key, "victim", ChatStyle.player(match, e.victim()),
-                            "killer", ChatStyle.player(match, e.killer()));
+                    eliminations(match, line(HudGlyphs.CHAT_KILL, key, "victim", ChatStyle.player(match, e.victim()),
+                            "killer", ChatStyle.player(match, e.killer())));
                 } else {
                     String key = messages.has("chat.died." + method) ? "chat.died." + method : "chat.died";
-                    all(match, HudGlyphs.CHAT_KILL, key, "victim", ChatStyle.player(match, e.victim()),
-                            "cause", e.cause().name().toLowerCase(Locale.ROOT).replace('_', ' '));
+                    eliminations(match, line(HudGlyphs.CHAT_KILL, key, "victim", ChatStyle.player(match, e.victim()),
+                            "cause", e.cause().name().toLowerCase(Locale.ROOT).replace('_', ' ')));
                 }
             }
             case MatchFlowEvent.BombPlanted e -> {
@@ -114,6 +114,11 @@ final class MatchAnnouncer {
     private void all(GameMatch match, char icon, String key, Object... placeholders) {
         Component line = line(icon, key, placeholders);
         for (Player p : match.onlinePlayers()) p.sendMessage(line);
+    }
+
+    /** Kill/death lines go only to players who chose chat (or both) with /killfeed. */
+    private static void eliminations(GameMatch match, Component line) {
+        for (Player p : match.onlinePlayers()) if (dev.tactical.paper.hud.KillFeed.wantsChat(p)) p.sendMessage(line);
     }
 
     private void send(Player p, char icon, String key, Object... placeholders) {

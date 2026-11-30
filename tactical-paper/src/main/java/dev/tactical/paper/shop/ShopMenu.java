@@ -159,7 +159,7 @@ final class ShopMenu extends Menu {
         lastRequest.put(viewer.getUniqueId(), nowMs);
         Component who = Component.text(viewer.getName(), shop.teamColor(viewer));
         if (shop.cancelRequest(viewer.getUniqueId(), e.id())) {
-            Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING, NamedTextColor.GRAY,
+            Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_MONEY, NamedTextColor.GRAY,
                     Component.text().append(who).append(Component.text(" cancelled the request for ", NamedTextColor.GRAY))
                             .append(itemName(e)).build());
             for (Player t : shop.teammates(viewer)) t.sendMessage(line);
@@ -182,11 +182,11 @@ final class ShopMenu extends Menu {
                         NamedTextColor.GREEN)));
         for (Player t : shop.teammates(viewer)) {
             if (t.equals(viewer)) {
-                t.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING, NamedTextColor.GOLD,
+                t.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_MONEY, NamedTextColor.GOLD,
                         Component.text().append(body).append(Component.text(" - right-click it again to cancel", NamedTextColor.DARK_GRAY)).build()));
                 continue;
             }
-            t.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING, NamedTextColor.GOLD,
+            t.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_MONEY, NamedTextColor.GOLD,
                     Component.text().append(body).append(Component.text(" ")).append(accept).build()));
             t.playSound(t, Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.6f);
         }
@@ -374,6 +374,13 @@ final class ShopMenu extends Menu {
                             .append(Component.text(e.level() + " absorption hearts", NamedTextColor.WHITE))
                             .append(Component.text(" for this round.", dev.tactical.paper.item.ItemLore.DESCRIPTION))));
         }
+        if (e.kind() == ShopEntry.Kind.ENCHANT) {
+            List<Component> l = new ArrayList<>();
+            l.add(dev.tactical.paper.item.ItemLore.tag(dev.tactical.paper.item.ItemCategory.ENCHANT));
+            l.add(Component.empty());
+            l.addAll(enchantDescription(e.enchantment(), e.level()));
+            item.lore(l);
+        }
         if (e.iconModel() != null) item.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key(e.iconModel()));
         int carried = shop.carried(viewer.getUniqueId(), e.id());
         MatchShop.BuyResult can = shop.canBuy(viewer, e);
@@ -405,6 +412,38 @@ final class ShopMenu extends Menu {
             meta.lore(lore.stream().map(c -> c.decoration(TextDecoration.ITALIC, false)).toList());
         });
         return item;
+    }
+
+    /** A short description of what an enchantment upgrade does (green, amounts in white). */
+    static List<Component> enchantDescription(String enchantment, int level) {
+        net.kyori.adventure.text.format.TextColor d = dev.tactical.paper.item.ItemLore.DESCRIPTION;
+        String id = enchantment == null ? "" : enchantment.toLowerCase(java.util.Locale.ROOT).replace("minecraft:", "");
+        Component heart = dev.tactical.paper.hud.ChatStyle.icon(dev.tactical.engine.pack.HudGlyphs.LORE_HEART).color(NamedTextColor.WHITE);
+        return switch (id) {
+            case "sharpness" -> List.of(Component.text("Your melee weapon deals ", d)
+                    .append(Component.text("+" + dev.tactical.paper.item.LoreIcons.hearts(0.5 + 0.5 * level), NamedTextColor.WHITE)).append(heart)
+                    .append(Component.text(" more", d)), Component.text("damage per hit.", d));
+            case "smite", "bane_of_arthropods" -> List.of(Component.text("No effect on players.", d));
+            case "knockback" -> List.of(Component.text("Your melee hits knock opponents", d),
+                    Component.text("back ", d).append(Component.text("~" + 3 * level + " blocks", NamedTextColor.WHITE)).append(Component.text(" further.", d)));
+            case "punch" -> List.of(Component.text("Your arrows knock opponents", d),
+                    Component.text("back ", d).append(Component.text("~" + 3 * level + " blocks", NamedTextColor.WHITE)).append(Component.text(" further.", d)));
+            case "power" -> List.of(Component.text("Your arrows deal ", d)
+                    .append(Component.text("+" + 25 * (level + 1) + "%", NamedTextColor.WHITE)).append(Component.text(" damage.", d)));
+            case "quick_charge" -> List.of(Component.text("Your crossbow loads ", d)
+                    .append(Component.text(String.format(java.util.Locale.ROOT, "%.2fs", Math.max(0, 1.25 - 0.25 * level)).replace(".00s", "s"), NamedTextColor.WHITE))
+                    .append(Component.text(" faster.", d)));
+            case "piercing" -> List.of(Component.text("Your bolts pass through ", d)
+                    .append(Component.text(level + (level == 1 ? " player" : " players"), NamedTextColor.WHITE)).append(Component.text(".", d)));
+            case "multishot" -> List.of(Component.text("Your crossbow fires ", d).append(Component.text("3 arrows", NamedTextColor.WHITE))
+                    .append(Component.text(" at once.", d)));
+            case "flame" -> List.of(Component.text("Your arrows set opponents on fire.", d));
+            case "fire_aspect" -> List.of(Component.text("Your melee hits set opponents on fire.", d));
+            case "efficiency" -> List.of(Component.text("Your tool breaks blocks faster.", d));
+            case "protection" -> List.of(Component.text("Your armour blocks ", d)
+                    .append(Component.text(4 * level + "%", NamedTextColor.WHITE)).append(Component.text(" more damage.", d)));
+            default -> List.of(Component.text("Upgrades your item.", d));
+        };
     }
 
     private static void deny(Player p, String msg) {

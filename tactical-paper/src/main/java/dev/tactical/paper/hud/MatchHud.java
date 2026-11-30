@@ -67,6 +67,9 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
     /** Per player: the content row (heads, health lines, scores, timer box). Opponents' health lines only show to a
      *  player who hurt them this round, so this row cannot be shared by a team. Replaces the team's bar [0]. */
     private final Map<MatchId, Map<UUID, BossBar>> rows = new HashMap<>();
+    /** Per player: the boss bar lines under the content row (the time on the first, then kill feed rows). */
+    private final Map<MatchId, Map<UUID, BossBar[]>> lines = new HashMap<>();
+    private final KillFeed feed;
     private final Map<MatchId, Long> hudTicks = new HashMap<>();
     private final Map<MatchId, Long> bombFlashUntil = new HashMap<>();
 
@@ -76,6 +79,7 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
         this.stats = stats;
         this.config = config;
         this.text = text;
+        this.feed = new KillFeed(config, text);
     }
 
     @Override
@@ -101,6 +105,7 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
         }
         bars.put(match.id(), perTeam);
         rows.put(match.id(), new HashMap<>());
+        lines.put(match.id(), new HashMap<>());
         for (Player p : match.onlinePlayers()) attach(match, p);
         int[] ticks = {0};
         match.flow().addTickable(f -> {
@@ -113,6 +118,10 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
         });
         // Paused matches are not ticked by the engine, so the HUD also refreshes from the event stream.
         match.bus().subscribe(MatchFlowEvent.class, e -> {
+            if (e instanceof MatchFlowEvent.PlayerEliminated el) {
+                UUID killer = el.cause() == dev.tactical.engine.match.EliminationCause.KILLED ? el.killer() : null;
+                feed.add(match, killer, el.victim(), match.takeKillWeapon(el.victim()).orElse(null));
+            }
             update(match);
             if (e instanceof MatchFlowEvent.MatchEnded end) showResults(match, end);
             if (e instanceof MatchFlowEvent.PlayerReconnected r) {
@@ -128,6 +137,8 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
     public void teardown(GameMatch match) {
         EnumMap<TeamId, BossBar[]> b = bars.remove(match.id());
         Map<UUID, BossBar> r = rows.remove(match.id());
+        Map<UUID, BossBar[]> l = lines.remove(match.id());
+        feed.clear(match);
         hudTicks.remove(match.id());
         bombFlashUntil.remove(match.id());
         for (MatchMember m : match.members()) {
@@ -135,6 +146,7 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
             if (p == null) continue;
             if (b != null) b.values().forEach(trio -> { for (BossBar bar : trio) p.hideBossBar(bar); });
             if (r != null && r.get(m.uuid()) != null) p.hideBossBar(r.get(m.uuid()));
+            if (l != null && l.get(m.uuid()) != null) for (BossBar bar : l.get(m.uuid())) p.hideBossBar(bar);
             p.playerListName(null);
         }
     }
@@ -145,17 +157,27 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
         if (m == null || b == null) return;
         b.values().forEach(trio -> { for (BossBar bar : trio) p.hideBossBar(bar); });
         BossBar row = rowOf(match, p.getUniqueId());
+        BossBar[] below = linesOf(match, p.getUniqueId());
         p.hideBossBar(row);
+        for (BossBar bar : below) p.hideBossBar(bar);
         p.showBossBar(row); // shown first = drawn on top
-        BossBar[] trio = b.get(m.team());
-        p.showBossBar(trio[1]);
-        p.showBossBar(trio[2]);
+        for (BossBar bar : below) p.showBossBar(bar); // then the time line and the kill feed lines, in order
         p.playerListName(Component.text(" ").append(Component.text(p.getName(), TeamStyle.color(m.team()))));
     }
 
     private BossBar rowOf(GameMatch match, UUID player) {
         return rows.computeIfAbsent(match.id(), k -> new HashMap<>()).computeIfAbsent(player,
                 k -> BossBar.bossBar(Component.empty(), 1f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS));
+    }
+
+    /** The lines under a player's content row: [0] the time (+ kill feed row 2), [1..] kill feed rows 3+. */
+    private BossBar[] linesOf(GameMatch match, UUID player) {
+        int n = Math.max(2, config.hud().killfeedRows());
+        return lines.computeIfAbsent(match.id(), k -> new HashMap<>()).computeIfAbsent(player, k -> {
+            BossBar[] out = new BossBar[n - 1];
+            for (int i = 0; i < out.length; i++) out[i] = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
+            return out;
+        });
     }
 
     @EventHandler
@@ -204,6 +226,10 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
         int gap = h.sectionGap();
         Component timerSlot = timerSlot(progress, f.stateDurationTicks() > 0 && !f.isPaused());
         Component bomb = bombIcon(match);
+        List<KillFeed.Row> feedRows = feed.rows(match);
+        // the content row is centred: its right end is half its width right of the screen centre
+        int rowWidth = 2 * stripSlot(match) + 4 * gap + 2 * HudGlyphs.BAR_BOX.height() + timerBoxWidth();
+        int rowEnd = (rowWidth + 1) / 2;
         for (TeamId viewer : TeamId.values()) {
             // Under the timer: the plant/defuse progress for the team doing it, otherwise the bomb icon (if planted).
             var mine = progress0.filter(p -> p.team() == viewer);
@@ -220,12 +246,18 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
                         .append(strip(match, viewer.other(), false, member.uuid()))
                         .build()
                         .shadowColor(ShadowColor.none());
+                Player viewerPlayer = Bukkit.getPlayer(member.uuid());
+                boolean showFeed = viewerPlayer != null && KillFeed.wantsScreen(viewerPlayer);
+                if (showFeed && !feedRows.isEmpty()) row = row.append(feed.placed(feedRows.get(0), rowEnd));
                 BossBar bar = rowOf(match, member.uuid());
                 if (!row.equals(bar.name())) bar.name(row);
+                BossBar[] below = linesOf(match, member.uuid());
+                for (int i = 0; i < below.length; i++) {
+                    Component c = i == 0 ? textRow : Component.empty();
+                    if (showFeed && i + 1 < feedRows.size()) c = Component.text().append(c).append(feed.placed(feedRows.get(i + 1), 0)).build();
+                    if (!c.equals(below[i].name())) below[i].name(c);
+                }
             }
-            BossBar[] trio = b.get(viewer);
-            if (!textRow.equals(trio[1].name())) trio[1].name(textRow);
-            if (!Component.empty().equals(trio[2].name())) trio[2].name(Component.empty());
         }
     }
 

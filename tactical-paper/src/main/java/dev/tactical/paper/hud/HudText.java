@@ -45,6 +45,13 @@ public final class HudText {
         return m == null ? 0 : (int) Math.round(m.width(s, sizes.getOrDefault(font, 11.0)));
     }
 
+    /** Whether the TTF font has a glyph for every character of {@code s}. */
+    public boolean ttfHasAll(String font, String s) {
+        TtfMetrics m = metrics(font);
+        if (m == null) return false;
+        return s.codePoints().allMatch(m::has);
+    }
+
     public boolean hasFont(String font) {
         return metrics(font) != null;
     }

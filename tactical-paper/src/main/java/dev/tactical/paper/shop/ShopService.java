@@ -153,7 +153,7 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
             return 0;
         }
         String name = shop.entryOf(requester.getUniqueId(), entryId).map(ShopEntry::name).orElse(entryId);
-        net.kyori.adventure.text.Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING,
+        net.kyori.adventure.text.Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_MONEY,
                 net.kyori.adventure.text.format.NamedTextColor.GREEN, net.kyori.adventure.text.Component.text()
                         .append(net.kyori.adventure.text.Component.text(giver.getName(), shop.teamColor(giver)))
                         .append(net.kyori.adventure.text.Component.text(" bought ", net.kyori.adventure.text.format.NamedTextColor.GRAY))
@@ -299,7 +299,7 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                         shop.rememberLayout(p); // includes changes made during the round
                     }
                     int delta = changes.stream().filter(c -> c.player().equals(p.getUniqueId())).mapToInt(EconomyChange::delta).sum();
-                    if (delta > 0) p.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_WARNING, NamedTextColor.GOLD,
+                    if (delta > 0) p.sendMessage(dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_MONEY, NamedTextColor.GOLD,
                             Component.text("+$" + String.format("%,d", delta), NamedTextColor.GOLD).append(Component.text(" round reward", NamedTextColor.GRAY))));
                 }
             }

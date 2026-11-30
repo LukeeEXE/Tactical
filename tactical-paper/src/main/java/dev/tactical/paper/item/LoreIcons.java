@@ -60,6 +60,13 @@ public final class LoreIcons {
         return g == 0 ? null : build(g, (char) 0, null, amount);
     }
 
+    /** Every lore icon is padded to this width so the names after them line up (the widest icon's advance). */
+    private static int iconWidth() {
+        int w = 0;
+        for (char c = HudGlyphs.LORE_COBWEB; c < HudGlyphs.LORE_HEART; c++) w = Math.max(w, ChatStyle.advance(c));
+        return w;
+    }
+
     private static Component build(char base, char overlay, TextColor tint, int amount) {
         TextComponent.Builder b = Component.text();
         b.append(ChatStyle.icon(base).color(NamedTextColor.WHITE));
@@ -76,6 +83,8 @@ public final class LoreIcons {
                     .append(TextOffsets.vertical(3, Component.text(n, NamedTextColor.WHITE)))
                     .append(TextOffsets.space(-1));
         }
+        int pad = iconWidth() - adv;
+        if (pad > 0) b.append(TextOffsets.space(pad)); // align the names after narrower icons
         return b.build();
     }
 

@@ -37,6 +37,18 @@ import java.util.logging.Logger;
  */
 public final class GameMatch {
 
+    /** The item each player was last killed with (for the kill feed icon). */
+    private final java.util.Map<java.util.UUID, org.bukkit.inventory.ItemStack> killWeapons = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public void setKillWeapon(java.util.UUID victim, org.bukkit.inventory.ItemStack weapon) {
+        if (weapon == null || weapon.getType().isAir()) killWeapons.remove(victim);
+        else killWeapons.put(victim, weapon.clone());
+    }
+
+    public java.util.Optional<org.bukkit.inventory.ItemStack> takeKillWeapon(java.util.UUID victim) {
+        return java.util.Optional.ofNullable(killWeapons.remove(victim));
+    }
+
     /** How each player was last eliminated ({@link dev.tactical.paper.arena.KillMethods} id), for kill messages. */
     private final java.util.Map<java.util.UUID, String> killMethods = new java.util.concurrent.ConcurrentHashMap<>();
 

@@ -124,6 +124,26 @@ public final class KillMethods {
         };
     }
 
+    /**
+     * The item {@code attacker} killed with, for the kill feed: the bow/crossbow an arrow came from, a thrown potion
+     * or projectile's own item, TNT for explosions, else what the attacker holds.
+     */
+    public static org.bukkit.inventory.ItemStack weapon(EntityDamageEvent e, Player attacker) {
+        if (e instanceof EntityDamageByEntityEvent ed) {
+            Entity d = ed.getDamager();
+            if (d instanceof AbstractArrow arrow) {
+                org.bukkit.inventory.ItemStack w = arrow.getWeapon();
+                if (w != null && !w.getType().isAir()) return w;
+            }
+            if (d instanceof org.bukkit.entity.ThrowableProjectile t) return t.getItem();
+            if (d instanceof org.bukkit.entity.ThrownPotion t) return t.getItem();
+            if (d instanceof TNTPrimed) return new org.bukkit.inventory.ItemStack(org.bukkit.Material.TNT);
+        }
+        String m = method(e);
+        if (m.equals("explosion")) return new org.bukkit.inventory.ItemStack(org.bukkit.Material.TNT);
+        return attacker.getInventory().getItemInMainHand();
+    }
+
     private static Pending livePending(UUID victim) {
         Pending p = PENDING.get(victim);
         if (p == null) return null;

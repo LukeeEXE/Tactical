@@ -51,7 +51,7 @@ public final class ChatStyle {
         if (glyph == HudGlyphs.CHAT_WARNING) {
             char coloured = colouredWarning(iconColor);
             if (coloured != 0) ic = icon(coloured); // its own colours
-        } else if (glyph == HudGlyphs.CHAT_CHECK) {
+        } else if (glyph == HudGlyphs.CHAT_CHECK || glyph == HudGlyphs.CHAT_MONEY) {
             ic = icon(glyph); // the green tick art
         }
         return Component.text()

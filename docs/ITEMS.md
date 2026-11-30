@@ -116,7 +116,8 @@ used shots are gone at round end and unused ones are kept like any other purchas
 Every match item gets the same tooltip style: name, a category tag (`UTILITY`, `WEAPON`, `ARMOR`, `ENCHANT`, `AMMO`)
 in Pinch on a bordered box, the description, and usage lines ("Right-Click to Use", "Left-Click to Apply to Other
 Player"). Weapons and armor from the loadout and the shop get their tag automatically (vanilla attribute lines are
-hidden). Arrows stay plain so picked-up arrows still stack.
+hidden). Arrows stay plain so picked-up arrows still stack. Enchantment upgrades in the shop describe their effect
+(e.g. Sharpness I: "+0.5 hearts more damage per hit").
 
 ## Weapons (`type: weapon`, `items/weapons.yml`)
 A vanilla weapon (`material`: sword, axe, bow, crossbow; enchantments and the single melee / ranged rule follow it)
