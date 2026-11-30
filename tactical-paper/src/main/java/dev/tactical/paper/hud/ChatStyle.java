@@ -61,14 +61,14 @@ public final class ChatStyle {
     }
 
     private static volatile java.util.function.Function<String, Component> kitNames =
-            id -> Component.text(id.toUpperCase(java.util.Locale.ROOT), NamedTextColor.WHITE);
+            id -> Component.text(id.isEmpty() ? id : Character.toUpperCase(id.charAt(0)) + id.substring(1), NamedTextColor.WHITE);
 
-    /** Installed by the kit menu: a kit's name in capitals with its kit-menu tooltip on hover. */
+    /** Installed by the kit menu: a kit's name (capitalised) with its kit-menu tooltip on hover. */
     public static void setKitNames(java.util.function.Function<String, Component> f) {
         kitNames = f;
     }
 
-    /** A kit's name for chat (capitals; hovering shows the kit's tooltip). */
+    /** A kit's name for chat (capitalised; hovering shows the kit's tooltip). */
     public static Component kitName(String kitId) {
         return kitNames.apply(kitId);
     }

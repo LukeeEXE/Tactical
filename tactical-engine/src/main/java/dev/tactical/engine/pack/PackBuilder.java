@@ -806,10 +806,12 @@ public final class PackBuilder {
     }
 
     /** Core shader overrides shipped with the plugin (ported to the current client's shader interface). */
-    static final List<String> BUNDLED_SHADERS = List.of("position_tex_color.vsh", "position_tex_color.fsh");
+    static final List<String> BUNDLED_SHADERS = List.of("position_tex_color.vsh", "position_tex_color.fsh", "entity.vsh", "entity.fsh");
 
     private static void addBundledShaders(Map<String, byte[]> files, boolean smoothGlow) throws IOException {
         for (String name : BUNDLED_SHADERS) files.put("assets/minecraft/shaders/core/" + name, bundled("pack/shaders/core/" + name));
+        // MCC-style emissives (texture alpha picks unlit / no shading / emissive), used by the entity shader
+        files.put("assets/mcc/shaders/include/emissives.glsl", bundled("pack/shaders/include/emissives.glsl"));
         // Dust particles (bomb-site ring, editor previews): two supplied shapes, large while young, small when fading.
         files.put("assets/tactical/textures/particle/dust_big.png", markDust(bundled("pack/particle/dust_big.png")));
         files.put("assets/tactical/textures/particle/dust_small.png", markDust(bundled("pack/particle/dust_small.png")));

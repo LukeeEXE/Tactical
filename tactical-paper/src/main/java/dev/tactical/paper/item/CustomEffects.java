@@ -74,6 +74,7 @@ public final class CustomEffects implements Listener {
         this.attackSpeedKey = new NamespacedKey(plugin, "mining_fatigue_attack_speed");
         instance = this;
         Bukkit.getScheduler().runTaskTimer(plugin, this::tickFlashes, 1L, 1L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tickLaunched, 1L, 1L);
     }
 
     static CustomEffects get() {
@@ -290,6 +291,34 @@ public final class CustomEffects implements Listener {
         if (e.getNewEffect() == null) return;
         playEffectSound(p, e.getNewEffect().getType().getKey().getKey());
         noteEffect(p, e.getNewEffect().getType());
+    }
+
+    // ------------------------------------------------------------------ knockback: no fall damage
+
+    /** Players launched by a knockback shot: no fall damage until they have landed once (tick launched). */
+    private final Map<UUID, Long> launched = new HashMap<>();
+    private long launchTicks;
+
+    /** The player was just launched (knockback shot): their next landing deals no fall damage. */
+    public static void noFallDamageUntilLanded(Player p) {
+        if (instance != null) instance.launched.put(p.getUniqueId(), instance.launchTicks);
+    }
+
+    private void tickLaunched() {
+        launchTicks++;
+        // landed (on the ground a few ticks after the launch): back to normal fall damage
+        launched.entrySet().removeIf(e -> {
+            Player p = Bukkit.getPlayer(e.getKey());
+            return p == null || (launchTicks - e.getValue() > 5 && p.isOnGround()) || launchTicks - e.getValue() > 400;
+        });
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onLaunchedFall(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (e.getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.FALL
+                && e.getEntity() instanceof Player p && launched.remove(p.getUniqueId()) != null) {
+            e.setCancelled(true);
+        }
     }
 
     // ------------------------------------------------------------------ mining fatigue

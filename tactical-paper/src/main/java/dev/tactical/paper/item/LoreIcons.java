@@ -149,8 +149,11 @@ public final class LoreIcons {
             use.add(usage(HudGlyphs.MOUSE_RIGHT, "Hold Right-Click to Load"));
             use.add(usage(HudGlyphs.MOUSE_RIGHT, "Right-Click to Shoot"));
         } else if (melee > 0) {
+            // a critical hit (falling) deals 1.5x
             desc.add(Component.text().append(Component.text("Deals ", red)).append(damage(hearts(melee)))
-                    .append(Component.text(" of damage per hit.", red)).build());
+                    .append(Component.text(" per hit, ", red)).append(damage(hearts(melee * 1.5)))
+                    .append(Component.text(" on a", red)).build());
+            desc.add(Component.text("critical hit.", red));
             use.add(usage(HudGlyphs.MOUSE_LEFT, "Left-Click to Attack"));
         }
         if (attackSpeed > 0) {

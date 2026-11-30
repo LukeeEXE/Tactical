@@ -50,6 +50,7 @@ public record KnockbackItemEffect(double distance, double lift, Polarity polarit
         double up = Math.max(0, back.getY()) * speed * 1.1; // straight down: about as high as the push is long
         Vector v = new Vector(back.getX() * speed, lift * flat + up, back.getZ() * speed);
         target.setVelocity(v);
+        CustomEffects.noFallDamageUntilLanded(target); // the launch never hurts on landing
     }
 
     /** Ticks until a jump with this upward speed lands again (gravity 0.08, drag 0.98). */
