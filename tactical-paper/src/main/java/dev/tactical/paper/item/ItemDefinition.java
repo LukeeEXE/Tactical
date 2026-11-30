@@ -101,7 +101,7 @@ public record ItemDefinition(String id, String type, Material material, String n
         public void migrate(java.util.Map<String, Object> root) {
             if (!(root.get("items") instanceof java.util.Map<?, ?> items)) return;
             for (String id : List.of("long_bow", "compound_crossbow")) {
-                if (items.get(id) instanceof java.util.Map<?, ?> m) ((java.util.Map<String, Object>) m).put("description", List.of());
+                if (items.get(id) instanceof java.util.Map<?, ?> m) ((java.util.Map<String, Object>) m).put("description", new java.util.ArrayList<>());
             }
         }
     }, new dev.tactical.engine.config.ConfigMigration() {
