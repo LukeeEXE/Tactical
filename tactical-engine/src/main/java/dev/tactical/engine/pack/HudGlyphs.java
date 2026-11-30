@@ -70,6 +70,8 @@ public final class HudGlyphs {
     public static final char CHAT_WARNING_AQUA = '\uE266', CHAT_WARNING_RED = '\uE267', CHAT_WARNING_YELLOW = '\uE268';
     /** Money messages (rewards, requests, gifts, refunds): the orange warning art, drawn untinted. */
     public static final char CHAT_MONEY = '\uE269';
+    /** Grey messages: the grey warning art, drawn untinted. */
+    public static final char CHAT_WARNING_GRAY = '\uE26A';
     /** Mouse icons on the second line of the spectator panel (action bar). */
     public static final char SPEC_MOUSE_LEFT = '\uE230', SPEC_MOUSE_RIGHT = '\uE231';
     /** Clickable 49x7 chat buttons (forfeit vote). */
@@ -205,6 +207,7 @@ public final class HudGlyphs {
                 image("chat_warning_red", CHAT_WARNING_RED, Slot.CHAT, "pack/hud/chat_warning_red.png"),
                 image("chat_warning_yellow", CHAT_WARNING_YELLOW, Slot.CHAT, "pack/hud/chat_warning_yellow.png"),
                 image("chat_money", CHAT_MONEY, Slot.CHAT, "pack/hud/chat_money.png"),
+                image("chat_warning_gray", CHAT_WARNING_GRAY, Slot.CHAT, "pack/hud/chat_warning_gray.png"),
                 art("lore_heart", LORE_HEART, Slot.CHAT,
                         ".rr.rr.", "rrrrrRr", "rrrrrRr", ".rrrRr.", "..rRr..", "...r..."),
                 image("spec_mouse_left", SPEC_MOUSE_LEFT, Slot.SPEC_ICON, "pack/hud/mouse_left.png"),

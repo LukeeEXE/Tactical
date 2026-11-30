@@ -467,3 +467,4 @@ All positions are estimates and need a client check; every value is adjustable i
 | Dead players | Their tab head becomes the skull (invisible skin + the skull drawn on the head spot) instead of a skull next to the head; uses the built-in invisible head (overridable in `hud/tab.yml`) | 🟡 needs a client test |
 | Kit icon | The player's kit icon (8 px, its item texture) between the head and the name | 🟡 needs a client test |
 | Dots | The dotted line between the name and the numbers is gone | ✅ |
+| Grey warning icon | Grey (and dark grey) messages use the new grey warning art, untinted | 🟡 needs a client test |

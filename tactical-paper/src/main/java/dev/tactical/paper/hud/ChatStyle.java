@@ -42,6 +42,8 @@ public final class ChatStyle {
         if (r > 150 && g < 110 && b < 110) return HudGlyphs.CHAT_WARNING_RED;           // red
         if (r > 120 && g < 40 && b < 40) return HudGlyphs.CHAT_WARNING_RED;             // dark red
         if (r > 200 && g > 150 && b < 110) return HudGlyphs.CHAT_WARNING_YELLOW;        // yellow / gold
+        if (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) < 24 && r >= 60 && r <= 200)
+            return HudGlyphs.CHAT_WARNING_GRAY;                                         // grey / dark grey
         return 0;
     }
 
