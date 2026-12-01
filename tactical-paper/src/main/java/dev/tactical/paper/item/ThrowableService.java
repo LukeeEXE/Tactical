@@ -62,6 +62,9 @@ public final class ThrowableService implements Listener {
     private static final long TRAVEL_EVERY = 10;
     private static final String EXPLODE = "tactical:throwable.explode";
     private static final double THROW_SPEED = 1.5;
+    /** Ticks between two throws of a player. */
+    private static final long THROW_COOLDOWN = 20;
+    private final Map<UUID, Long> lastThrow = new HashMap<>();
 
     private final Plugin plugin;
     private final MatchService matches;
@@ -150,7 +153,7 @@ public final class ThrowableService implements Listener {
         int slot;
         if (e.getHand() == EquipmentSlot.OFF_HAND) {
             // right-click with the potion in the offhand, when the main hand holds no custom item of its own
-            if (items.definitionOf(main).isPresent()) return;
+            if (ItemService.mainHandHasPriority(main)) return; // the main-hand item is used, never the offhand potion
             item = e.getItem();
             slot = 40;
         } else if (left && main.getType().isAir()) {
@@ -163,7 +166,7 @@ public final class ThrowableService implements Listener {
         ItemDefinition d = items.definitionOf(item).orElse(null);
         if (d == null || d.throwable() == null) return;
         e.setCancelled(true);
-        if (liveMatchOf(p) == null) return;
+        if (left ? primeMatchOf(p) == null : liveMatchOf(p) == null) return; // lighting also works in the countdown
         if (left) {
             if (!d.throwable().primable() || primed.containsKey(p.getUniqueId())) return; // impact / lingering: no priming
             primed.put(p.getUniqueId(), new Primed(d, slot, now));
@@ -171,7 +174,10 @@ public final class ThrowableService implements Listener {
             fuse(p, piece(1));
             setFrame(item, 1);
         } else if (a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK) {
+            Long last = lastThrow.get(p.getUniqueId());
+            if (last != null && now - last < THROW_COOLDOWN) return; // one throw per second
             throwFrom(p, d, item);
+            lastThrow.put(p.getUniqueId(), now);
         }
     }
 
@@ -273,7 +279,7 @@ public final class ThrowableService implements Listener {
             Map.Entry<UUID, Primed> e = it.next();
             Player p = Bukkit.getPlayer(e.getKey());
             Primed pr = e.getValue();
-            if (p == null || liveMatchOf(p) == null) {
+            if (p == null || primeMatchOf(p) == null) {
                 if (p != null) resetFrame(p, pr);
                 it.remove();
                 primedPiece.remove(e.getKey());
@@ -591,8 +597,10 @@ public final class ThrowableService implements Listener {
     private static final String SMOKE_START = "tactical:throwable.smoke_start", SMOKE_LOOP = "tactical:throwable.smoke_loop",
             SMOKE_END = "tactical:throwable.smoke_end";
     private static final long SMOKE_LOOP_TICKS = 80, SMOKE_GROW_TICKS = 12;
+    /** Smoke sounds, turned down (was 1). */
+    private static final float SMOKE_VOLUME = 0.6f;
     /**
-     * Dust per tick per square block of the smoke's shell (half sphere above the floor): big dust lives ~3 s on
+     * Dust per tick per square block of the smoke's shell (the whole sphere): big dust lives ~3 s on
      * average, so about 500 on a 3-block smoke at once, enough to overlap without gaps.
      */
     private static final double SMOKE_DUST_DENSITY = 0.16;
@@ -653,14 +661,16 @@ public final class ThrowableService implements Listener {
     private void startSmoke(Location at, ItemDefinition d, UUID thrower) {
         World w = at.getWorld();
         ItemDefinition.Cloud spec = d.throwable().cloud();
-        Location centre = at.clone();
-        for (int i = 0; i < 4 && centre.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN).isPassable(); i++) {
-            centre.subtract(0, 1, 0);
+        // a full sphere around the burst, at least 1.5 blocks above the floor under it (so it is not mostly underground)
+        Location floor = at.clone();
+        for (int i = 0; i < 4 && floor.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN).isPassable(); i++) {
+            floor.subtract(0, 1, 0);
         }
-        centre.setY(Math.floor(centre.getY()) + 0.2);
+        Location centre = at.clone();
+        centre.setY(Math.max(at.getY(), Math.floor(floor.getY()) + 1.5));
         Smoke sm = new Smoke(d, thrower, centre, spec.radius(), now, now + spec.ticks());
-        w.playSound(centre, SMOKE_START, SoundCategory.PLAYERS, 1.5f, 1f);
-        w.playSound(centre, SMOKE_LOOP, SoundCategory.PLAYERS, 1f, 1f);
+        w.playSound(centre, SMOKE_START, SoundCategory.PLAYERS, SMOKE_VOLUME * 1.5f, 1f);
+        w.playSound(centre, SMOKE_LOOP, SoundCategory.PLAYERS, SMOKE_VOLUME, 1f);
         smokes.add(sm);
     }
 
@@ -668,7 +678,7 @@ public final class ThrowableService implements Listener {
 
     /**
      * Big dust on the smoke's shell only (hollow: you can see inside it from inside). Points come from an even
-     * spiral over the half sphere (down to just below the floor), visited in a low-discrepancy order so every part of
+     * spiral over the whole sphere, visited in a low-discrepancy order so every part of
      * the shell is refreshed equally; it grows out from the burst at first.
      */
     private void smokeDust(Smoke sm, long age) {
@@ -676,18 +686,20 @@ public final class ThrowableService implements Listener {
         Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(sm.def.color().value()), SMOKE_DUST_SIZE);
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         World w = sm.centre.getWorld();
-        int points = (int) Math.max(64, Math.round(2 * Math.PI * sm.radius * sm.radius * 4)); // ~4 per square block
-        int n = (int) Math.ceil(2 * Math.PI * sm.radius * sm.radius * SMOKE_DUST_DENSITY * SMOKE_DUST_EVERY);
+        int points = (int) Math.max(64, Math.round(4 * Math.PI * sm.radius * sm.radius * 4)); // ~4 per square block
+        int n = (int) Math.ceil(4 * Math.PI * sm.radius * sm.radius * SMOKE_DUST_DENSITY * SMOKE_DUST_EVERY);
         if (age < SMOKE_GROW_TICKS) n *= 2; // denser while it builds up
         for (int i = 0; i < n; i++) {
             double f = (sm.spawned++ * GOLDEN) % 1.0;
             int k = (int) (f * points);
-            double y = 1 - (k + 0.5) / points * 1.08; // 1 .. -0.08
+            double y = 1 - (k + 0.5) / points * 2; // 1 .. -1: the whole sphere
             double ring = Math.sqrt(Math.max(0, 1 - y * y));
             double phi = k * GOLDEN_ANGLE;
             double rr = r * (1 + rnd.nextDouble(-0.04, 0.04));
-            w.spawnParticle(Particle.DUST, sm.centre.getX() + Math.cos(phi) * ring * rr, sm.centre.getY() + y * rr,
-                    sm.centre.getZ() + Math.sin(phi) * ring * rr, 1, 0, 0, 0, 0, dust, true); // force: shown with particles minimal
+            double px = sm.centre.getX() + Math.cos(phi) * ring * rr, py = sm.centre.getY() + y * rr,
+                    pz = sm.centre.getZ() + Math.sin(phi) * ring * rr;
+            if (!w.getBlockAt((int) Math.floor(px), (int) Math.floor(py), (int) Math.floor(pz)).isPassable()) continue; // not in walls / floor
+            w.spawnParticle(Particle.DUST, px, py, pz, 1, 0, 0, 0, 0, dust, true); // force: shown with particles minimal
         }
         // from inside the shell looks thinner: a second, slightly smaller layer only for the players inside this smoke
         List<Player> insiders = new ArrayList<>();
@@ -700,7 +712,7 @@ public final class ThrowableService implements Listener {
         for (int i = 0; i < n; i++) {
             double f = (sm.spawnedInner++ * GOLDEN + 0.5) % 1.0;
             int k = (int) (f * points);
-            double y = 1 - (k + 0.5) / points * 1.08;
+            double y = 1 - (k + 0.5) / points * 2;
             double ring = Math.sqrt(Math.max(0, 1 - y * y));
             double phi = k * GOLDEN_ANGLE + GOLDEN_ANGLE / 2; // between the outer layer's points
             double rr = r * (SMOKE_INNER + rnd.nextDouble(-0.03, 0.03));
@@ -725,7 +737,7 @@ public final class ThrowableService implements Listener {
             long age = now - sm.start;
             if (age % SMOKE_DUST_EVERY == 0) smokeDust(sm, age);
             if (age > 0 && age % SMOKE_LOOP_TICKS == 0 && sm.end - now > 20) {
-                sm.centre.getWorld().playSound(sm.centre, SMOKE_LOOP, SoundCategory.PLAYERS, 1f, 1f);
+                sm.centre.getWorld().playSound(sm.centre, SMOKE_LOOP, SoundCategory.PLAYERS, SMOKE_VOLUME, 1f);
             }
             if (age < SMOKE_GROW_TICKS / 2) continue; // let it spread out first
             GameMatch m = matches.matchOf(sm.thrower).orElse(null);
@@ -781,16 +793,17 @@ public final class ThrowableService implements Listener {
                 Smoke ts = inside.get(t.getUniqueId());
                 boolean glowing = t.isGlowing() || t.hasPotionEffect(org.bukkit.potion.PotionEffectType.GLOWING);
                 // the invisibility shot: armour is hidden from opponents too (held items stay visible)
-                GameMatch tm = t.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY)
-                        ? matches.matchOf(t.getUniqueId()).orElse(null) : null;
+                boolean invisShot = t.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
+                GameMatch tm = matches.matchOf(t.getUniqueId()).orElse(null);
                 MatchMember tMember = tm == null ? null : tm.member(t.getUniqueId()).orElse(null);
                 Map<Player, Integer> modes = new HashMap<>();
                 for (Player v : players) {
                     if (v == t || v.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
                     int mode = 0;
-                    boolean smokeHide = inside.get(v.getUniqueId()) != ts && !glowing;
+                    boolean teammate = tMember != null && tm.member(v.getUniqueId()).map(MatchMember::team).orElse(null) == tMember.team();
+                    boolean smokeHide = inside.get(v.getUniqueId()) != ts && !glowing && !teammate; // teammates show through smoke
                     if (smokeHide) mode |= SmokeVeil.HIDE;
-                    if (tMember != null && tm.member(v.getUniqueId()).map(MatchMember::team).orElse(null) != tMember.team()) {
+                    if (invisShot && tMember != null && !teammate) {
                         mode |= SmokeVeil.HIDE;
                         if (!smokeHide) mode |= SmokeVeil.KEEP_HANDS; // invisibility shot: armour hidden, held items shown
                     }
@@ -820,7 +833,7 @@ public final class ThrowableService implements Listener {
     private void endSmoke(Smoke sm, boolean animate) {
         inside.values().removeIf(x -> x == sm);
         stopSound(sm.centre.getWorld(), SMOKE_LOOP);
-        if (animate) sm.centre.getWorld().playSound(sm.centre, SMOKE_END, SoundCategory.PLAYERS, 1.5f, 1f);
+        if (animate) sm.centre.getWorld().playSound(sm.centre, SMOKE_END, SoundCategory.PLAYERS, SMOKE_VOLUME * 1.5f, 1f);
         syncVeils();
     }
 
@@ -845,6 +858,14 @@ public final class ThrowableService implements Listener {
 
     private static void stopSound(World w, String key) {
         for (Player p : w.getPlayers()) p.stopSound(key);
+    }
+
+    /** The match while a potion may be lit: the live round and the 5 s countdown before it. */
+    private GameMatch primeMatchOf(Player p) {
+        GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+        if (m != null && !m.flow().isPaused() && m.state() == MatchState.ROUND_STARTING
+                && m.flow().participant(p.getUniqueId()).map(dev.tactical.engine.match.Participant::active).orElse(false)) return m;
+        return liveMatchOf(p);
     }
 
     private GameMatch liveMatchOf(Player p) {

@@ -195,7 +195,8 @@ public final class NametagService implements Service, Listener {
             // spectators see everyone, only the name tags of players inside a smoke are hidden from them
             boolean seen = !self && (viewer.getGameMode() == org.bukkit.GameMode.SPECTATOR
                     ? !dev.tactical.paper.item.ThrowableService.inSmoke(owner.getUniqueId())
-                    : dev.tactical.paper.item.ThrowableService.sameSmoke(viewer.getUniqueId(), owner.getUniqueId()));
+                    : dev.tactical.paper.item.ThrowableService.sameSmoke(viewer.getUniqueId(), owner.getUniqueId())
+                            || match.member(viewer.getUniqueId()).map(MatchMember::team).orElse(null) == m.team()); // teammates show through smoke
             // an invisible player (invisibility shot) has no name tag for opponents
             if (seen && invisible && viewer.getGameMode() != org.bukkit.GameMode.SPECTATOR
                     && match.member(viewer.getUniqueId()).map(MatchMember::team).orElse(null) != m.team()) {

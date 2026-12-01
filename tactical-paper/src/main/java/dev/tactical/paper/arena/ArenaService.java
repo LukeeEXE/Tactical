@@ -235,6 +235,10 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
                     m.member(attackerId).map(MatchMember::team).orElse(null), k);
             attacker.playSound(attacker.getLocation(), org.bukkit.Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
         }
+        MatchArena victimArena = arenas.get(m.id());
+        if (victimArena != null && victim.getWorld().equals(victimArena.world()) && e.getCause() != EntityDamageEvent.DamageCause.VOID) {
+            victimArena.weaponDrops().dropFrom(victim); // their melee and ranged weapon stay on the ground
+        }
         m.setKillMethod(victim.getUniqueId(), method);
         m.setKillWeapon(victim.getUniqueId(), attacker == null ? null : KillMethods.weapon(e, attacker));
         m.flow().eliminate(victim.getUniqueId(), attackerId, cause);
@@ -261,6 +265,31 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
             e.setRespawnLocation(anchor);
             Bukkit.getScheduler().runTask(plugin, () -> a.spectators().onEliminated(e.getPlayer(), anchor));
         });
+    }
+
+    /** Right-click on a dropped weapon: alive participants of that arena swap it with their own weapon of that kind. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onWeaponDropUse(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        if (!WeaponDrops.isDrop(e.getRightClicked())) return;
+        e.setCancelled(true);
+        if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
+        Player p = e.getPlayer();
+        MatchArena a = arenaOfWorld(e.getRightClicked().getWorld()).orElse(null);
+        GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+        if (a == null || m == null || arenas.get(m.id()) != a || !isActive(p) || !m.state().isRoundActive() || m.flow().isPaused()) return;
+        a.weaponDrops().pickUp(p, e.getRightClicked());
+    }
+
+    /** Structure voids are walls for players (spectators fly through); utility and arrows pass. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMoveIntoVoid(org.bukkit.event.player.PlayerMoveEvent e) {
+        if (!e.hasChangedPosition() || e.getPlayer().getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
+        MatchArena a = arenaOfWorld(e.getTo().getWorld()).orElse(null);
+        if (a == null || !a.blocksPlayer(e.getTo()) || a.blocksPlayer(e.getFrom())) return;
+        Location back = e.getFrom().clone();
+        back.setYaw(e.getTo().getYaw());
+        back.setPitch(e.getTo().getPitch());
+        e.setTo(back);
     }
 
     /** Map pickups: only alive participants of the match pick them up; they never merge with other items. */
@@ -300,6 +329,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
     public void onMerge(org.bukkit.event.entity.ItemMergeEvent e) {
         MatchArena a = arenaOfWorld(e.getEntity().getWorld()).orElse(null);
         if (a != null && (a.isPickup(e.getEntity()) || a.isPickup(e.getTarget()))) e.setCancelled(true);
+        if (WeaponDrops.isDrop(e.getEntity()) || WeaponDrops.isDrop(e.getTarget())) e.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

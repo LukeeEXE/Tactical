@@ -42,8 +42,11 @@ public final class MatchFlow {
 
     /** After everyone has locked (and skip agreed, where required), the remaining time is cut to this. */
     public static final int LOCKED_GRACE_TICKS = 5 * ModeRules.TICKS_PER_SECOND; // everyone sees all picks for 5 s
-    /** Between the end of the buy phase and the live round (shop closed, barriers still up). */
-    public static final int ROUND_STARTING_TICKS = 10 * ModeRules.TICKS_PER_SECOND;
+    /**
+     * The last part of the buy phase time: the shop is closed, barriers are still up (5..1 countdown). It is taken out
+     * of the configured buy phase, so the shop closes this long before the round goes live.
+     */
+    public static final int ROUND_STARTING_TICKS = 5 * ModeRules.TICKS_PER_SECOND;
 
     private final MatchId id;
     private final ModeRules rules;
@@ -234,7 +237,7 @@ public final class MatchFlow {
         for (Participant p : participants.values()) {
             p.setAlive(p.connected());
         }
-        transition(MatchState.BUY_PHASE, rules.buyPhaseTicks());
+        transition(MatchState.BUY_PHASE, Math.max(ModeRules.TICKS_PER_SECOND, rules.buyPhaseTicks() - ROUND_STARTING_TICKS));
         emit(new MatchFlowEvent.RoundStarted(tick, round, suddenDeathRound, Map.copyOf(sides)));
     }
 

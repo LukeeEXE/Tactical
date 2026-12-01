@@ -11,6 +11,7 @@ import dev.tactical.paper.hud.ChatStyle;
 import dev.tactical.paper.hud.TeamStyle;
 import dev.tactical.paper.message.Messages;
 import net.kyori.adventure.text.Component;
+import dev.tactical.paper.match.MatchMember;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 
@@ -46,8 +47,13 @@ final class MatchAnnouncer {
                     "phase", e.phase() == KitSelectionPhase.MATCH_START ? "first half"
                             : e.phase() == KitSelectionPhase.SECOND_HALF ? "second half" : "sudden death");
             case MatchFlowEvent.KitLocked e -> {
-                if (!e.automatic()) all(match, HudGlyphs.CHAT_PLAYER, "chat.kit-locked", "player", ChatStyle.player(match, e.player()),
+                if (e.automatic()) break;
+                // only teammates are told: opponents' picks stay hidden until both teams have locked
+                Component locked = line(HudGlyphs.CHAT_PLAYER, "chat.kit-locked", "player", ChatStyle.player(match, e.player()),
                         "kit", ChatStyle.kitName(e.kit()));
+                for (Player p : match.onlinePlayers()) {
+                    if (match.member(p.getUniqueId()).map(MatchMember::team).orElse(null) == e.team()) p.sendMessage(locked);
+                }
             }
             case MatchFlowEvent.RoundStarted e -> {
                 for (Player p : match.onlinePlayers()) {

@@ -477,3 +477,22 @@ All positions are estimates and need a client check; every value is adjustable i
 | Feed further right | `killfeed.right` default 430 (was 300; the old offset bug also put it ~50 px further left) | 🟡 |
 | Invisibility shot | 3 s; opponents see your held items (armour still hidden); any hit from another player (melee, arrows, throwables) ends it | 🟡 needs a playtest |
 | Bruiser harming splash | A vanilla splash potion of Harming I (thrown and applied by the game: up to 3 hearts, less further from the impact; no friendly fire); cannot be thrown before the round is live. Items schema 10 migrates existing files | 🟡 needs a playtest |
+
+### Gameplay batch (pre-phase-change)
+| Request | Change | Status |
+|---|---|---|
+| Opponent kit locks in chat | "X locked kit Y" only goes to the player's own team | ✅ |
+| Picked-up utility kept | Items picked up from the ground (map pickups, block drops, arrows) are tracked per round and never count as a kept purchase | 🟡 needs a playtest |
+| Throw cooldown | 1 s between two throws of any throwable potion ("orb") | 🟡 |
+| Arrows between rounds | Every arrow in the map is removed at round start | ✅ |
+| Offhand fall-through | A right-click with anything but a weapon (or an empty hand) in the main hand never uses the offhand item (throwables and shots) | 🟡 needs a playtest |
+| Smoke sounds | Start / loop / end at 60 % of their old volume | 🟡 |
+| Timed utility in the countdown | Timed potions can be lit (left-click) in the 5 s countdown; throwing still waits for the live round | 🟡 |
+| Footsteps | An extra footstep sound (the block's own step, ~3.5x the game's volume) every 1.67 blocks for players on the ground; crouching players get none | 🟡 needs a playtest |
+| Teammates in smoke | Teammates (bodies, equipment, name tags) are never hidden by smoke | 🟡 |
+| Natural regeneration | Off in match worlds (`naturalHealthRegeneration` false) | ✅ |
+| Smoke shape | A full sphere around the burst (at least 1.5 blocks above the floor under it); no puffs inside walls / the floor | 🟡 needs a client test |
+| Structure voids | Player-only walls: clients see them as barriers (resent every 2 s), moving into one is undone server-side; utility, arrows and spectators pass | 🟡 needs a playtest |
+| Weapon drops | An eliminated player's melee and ranged weapon (whole stack, all components) drop where they died; nobody picks them up by walking over them; a right-click (interaction entity, "[right-click] to pick up" tag) swaps it with your weapon of that kind, which is dropped in its place (or goes into a free slot). Cleared at round start; picked-up weapons are not kept into the next round | 🟡 needs a playtest |
+| Potions in the countdown | Drinkable potions work in the 5 s countdown (vanilla splash potions still wait for the live round) | 🟡 |
+| Countdown inside the buy phase | The countdown is 5 s and taken out of the configured buy phase: with `buy-phase: 30` the shop is open 25 s, then 5 s countdown | ✅ engine tests |

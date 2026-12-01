@@ -234,6 +234,7 @@ public final class MapWorlds {
         w.setGameRule(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER, 0);
         w.setGameRule(GameRules.MOB_GRIEFING, false);
         w.setGameRule(GameRules.SHOW_DEATH_MESSAGES, false);
+        w.setGameRule(GameRules.NATURAL_HEALTH_REGENERATION, false); // health only comes back from items
         w.setGameRule(GameRules.IMMEDIATE_RESPAWN, true);
         w.setGameRule(GameRules.SHOW_ADVANCEMENT_MESSAGES, false);
         // The locator bar would show every player's direction on the HUD: a free wallhack in a tactical shooter.

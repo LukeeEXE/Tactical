@@ -307,6 +307,14 @@ public final class ItemService implements Service, Listener {
         return (s == Math.floor(s) ? String.valueOf((long) s) : String.format(Locale.ROOT, "%.1f", s)) + "s";
     }
 
+    /**
+     * Whether a right-click must use the main-hand item and never fall through to the offhand: anything but an empty
+     * hand or a weapon (sword + offhand potion still throws the potion).
+     */
+    public static boolean mainHandHasPriority(ItemStack main) {
+        return main != null && !main.getType().isAir() && ItemCategory.of(main.getType()) != ItemCategory.WEAPON;
+    }
+
     /** {@code type: potion} on a splash / lingering potion: thrown and applied by the game itself. */
     static boolean vanillaThrown(ItemDefinition d) {
         return d.type().equals("potion") && (d.material() == org.bukkit.Material.SPLASH_POTION
@@ -321,17 +329,17 @@ public final class ItemService implements Service, Listener {
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         ItemDefinition d = definitionOf(e.getItem()).orElse(null);
         if (d == null || !d.type().equals("potion")) return;
-        if (liveMatchOf(e.getPlayer()).isPresent()) return;
+        if ((vanillaThrown(d) ? liveMatchOf(e.getPlayer()) : countdownOrLiveMatchOf(e.getPlayer())).isPresent()) return;
         e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
         dev.tactical.paper.hud.ActionBars.status(e.getPlayer(), Component.text(vanillaThrown(d)
-                        ? "You can throw it once the round starts" : "You can drink it once the round starts",
+                        ? "You can throw it once the round starts" : "You can drink it once the countdown starts",
                 net.kyori.adventure.text.format.NamedTextColor.RED), 30);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDrinkTooEarly(org.bukkit.event.player.PlayerItemConsumeEvent e) {
         ItemDefinition d = definitionOf(e.getItem()).orElse(null);
-        if (d != null && d.type().equals("potion") && liveMatchOf(e.getPlayer()).isEmpty()) e.setCancelled(true);
+        if (d != null && d.type().equals("potion") && countdownOrLiveMatchOf(e.getPlayer()).isEmpty()) e.setCancelled(true);
     }
 
     /** A {@code type: potion} item was drunk: its effects (with sound and colour), and no empty bottle left over. */
@@ -352,7 +360,7 @@ public final class ItemService implements Service, Listener {
     public void onUse(PlayerInteractEvent e) {
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         // the offhand is used when the main hand does not hold a custom item of its own
-        if (e.getHand() == EquipmentSlot.OFF_HAND && definitionOf(e.getPlayer().getInventory().getItemInMainHand()).isPresent()) return;
+        if (e.getHand() == EquipmentSlot.OFF_HAND && mainHandHasPriority(e.getPlayer().getInventory().getItemInMainHand())) return;
         ItemStack item = e.getItem();
         ItemDefinition d = definitionOf(item).orElse(null);
         if (d == null || !d.type().equals("shot")) return;
@@ -473,6 +481,13 @@ public final class ItemService implements Service, Listener {
         if (m == null || m.flow().isPaused()) return Optional.empty();
         if (m.state() != MatchState.ROUND_LIVE && m.state() != MatchState.BOMB_PLANTED) return Optional.empty();
         return alive(m, p) ? Optional.of(m) : Optional.empty();
+    }
+
+    /** Like {@link #liveMatchOf}, but also during the 5 s countdown before the round (potions may be drunk then). */
+    private Optional<GameMatch> countdownOrLiveMatchOf(Player p) {
+        GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+        if (m != null && !m.flow().isPaused() && m.state() == MatchState.ROUND_STARTING && alive(m, p)) return Optional.of(m);
+        return liveMatchOf(p);
     }
 
     private static boolean alive(GameMatch m, Player p) {

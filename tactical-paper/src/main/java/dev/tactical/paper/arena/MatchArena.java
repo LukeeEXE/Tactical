@@ -97,7 +97,68 @@ public final class MatchArena {
 
     /** Moves every online participant into the instance at their spawn. Called once the world is loaded. */
     public void start() {
+        scanStructureVoids();
         for (Player p : match.onlinePlayers()) placeAtSpawn(p);
+        sendPlayerBarriers();
+    }
+
+    // ------------------------------------------------------------------ structure voids = player-only walls
+
+    /** Structure voids in the map: players cannot walk through them (utility and arrows fly through). */
+    private final java.util.Set<Long> structureVoids = new java.util.HashSet<>();
+    private final Map<io.papermc.paper.math.Position, org.bukkit.block.data.BlockData> barrierView = new java.util.HashMap<>();
+
+    private static long key(int x, int y, int z) {
+        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
+    }
+
+    private void scanStructureVoids() {
+        structureVoids.clear();
+        barrierView.clear();
+        if (map.bounds() == null) return;
+        var min = map.bounds().min();
+        var max = map.bounds().max();
+        int minY = Math.max(world.getMinHeight(), min.y()), maxY = Math.min(world.getMaxHeight() - 1, max.y());
+        org.bukkit.block.data.BlockData barrier = org.bukkit.Material.BARRIER.createBlockData();
+        for (int cx = min.x() >> 4; cx <= max.x() >> 4; cx++) {
+            for (int cz = min.z() >> 4; cz <= max.z() >> 4; cz++) {
+                org.bukkit.ChunkSnapshot snap = world.getChunkAt(cx, cz).getChunkSnapshot(false, false, false);
+                for (int lx = 0; lx < 16; lx++) {
+                    int x = (cx << 4) + lx;
+                    if (x < min.x() || x > max.x()) continue;
+                    for (int lz = 0; lz < 16; lz++) {
+                        int z = (cz << 4) + lz;
+                        if (z < min.z() || z > max.z()) continue;
+                        for (int y = minY; y <= maxY; y++) {
+                            if (snap.getBlockType(lx, y, lz) != org.bukkit.Material.STRUCTURE_VOID) continue;
+                            structureVoids.add(key(x, y, z));
+                            barrierView.put(io.papermc.paper.math.Position.block(x, y, z), barrier);
+                        }
+                    }
+                }
+            }
+        }
+        if (!structureVoids.isEmpty()) log.info("[match=" + match.id() + "] " + structureVoids.size() + " structure voids act as player walls");
+    }
+
+    /** Players' clients see the structure voids as barriers, so they collide with them smoothly. */
+    private void sendPlayerBarriers() {
+        if (barrierView.isEmpty()) return;
+        for (Player p : match.onlinePlayers()) if (p.getWorld().equals(world)) p.sendMultiBlockChange(barrierView);
+    }
+
+    /** Whether a player standing at {@code to} would be inside a structure void (their 0.6 x 1.8 box). */
+    public boolean blocksPlayer(Location to) {
+        if (structureVoids.isEmpty() || !to.getWorld().equals(world)) return false;
+        double x = to.getX(), y = to.getY(), z = to.getZ();
+        for (int bx = (int) Math.floor(x - 0.3); bx <= (int) Math.floor(x + 0.3 - 1e-6); bx++) {
+            for (int by = (int) Math.floor(y); by <= (int) Math.floor(y + 1.8 - 1e-6); by++) {
+                for (int bz = (int) Math.floor(z - 0.3); bz <= (int) Math.floor(z + 0.3 - 1e-6); bz++) {
+                    if (structureVoids.contains(key(bx, by, bz))) return true;
+                }
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ events
@@ -136,6 +197,7 @@ public final class MatchArena {
 
     private void startRound() {
         placed.clear();
+        weaponDrops().clear();
         int restored = journal.restoreAll();
         siteOutlines.show(world, map.sites().values());
         if (restored > 0) {
@@ -277,6 +339,38 @@ public final class MatchArena {
         tickPickups();
         if (ticks % 10 == 0 && flow.state().isRoundActive()) checkBounds();
         if (ticks % positionInterval == 0) recordPositions();
+        if (ticks % 40 == 0) sendPlayerBarriers(); // block updates and chunk resends overwrite the client-side barriers
+        tickFootsteps();
+    }
+
+    /** Blocks walked per footstep (the game's own rhythm: 0.6 x distance per step unit). */
+    private static final double STEP_DISTANCE = 1.0 / 0.6;
+    /** Volume of the extra footstep (the game's own is about 0.15): loud enough to hear players coming. */
+    private static final float STEP_VOLUME = 0.55f;
+    private final Map<UUID, double[]> steps = new java.util.HashMap<>(); // last x, last z, distance since the last step
+
+    /** Louder footsteps for players walking or running on the ground; crouching players stay quiet. */
+    private void tickFootsteps() {
+        for (Player p : match.onlinePlayers()) {
+            if (!p.getWorld().equals(world) || !flow.participant(p.getUniqueId()).map(Participant::active).orElse(false)) {
+                steps.remove(p.getUniqueId());
+                continue;
+            }
+            Location l = p.getLocation();
+            double[] s = steps.computeIfAbsent(p.getUniqueId(), k -> new double[]{l.getX(), l.getZ(), 0});
+            double d = Math.hypot(l.getX() - s[0], l.getZ() - s[1]);
+            s[0] = l.getX();
+            s[1] = l.getZ();
+            if (d > 2) continue; // teleported
+            if (p.isSneaking() || !p.isOnGround() || p.isSwimming() || p.isInsideVehicle()) continue;
+            s[2] += d;
+            if (s[2] < STEP_DISTANCE) continue;
+            s[2] = 0;
+            org.bukkit.block.Block under = l.clone().subtract(0, 0.2, 0).getBlock();
+            if (under.isPassable()) continue;
+            org.bukkit.SoundGroup g = under.getBlockSoundGroup();
+            world.playSound(l, g.getStepSound(), org.bukkit.SoundCategory.PLAYERS, STEP_VOLUME * g.getVolume(), g.getPitch());
+        }
     }
 
     private void checkBounds() {
@@ -334,6 +428,13 @@ public final class MatchArena {
     }
 
     private final SiteOutlines siteOutlines = new SiteOutlines();
+    private WeaponDrops weaponDrops;
+
+    /** Weapons dropped by eliminated players this round. */
+    public WeaponDrops weaponDrops() {
+        if (weaponDrops == null) weaponDrops = new WeaponDrops(world);
+        return weaponDrops;
+    }
 
     /** Blocks players placed this round (construction blocks, cobwebs): the only blocks they may break. */
     private final java.util.Set<dev.tactical.engine.geo.BlockPos> placed = new java.util.HashSet<>();

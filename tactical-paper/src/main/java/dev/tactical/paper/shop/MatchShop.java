@@ -337,7 +337,18 @@ public final class MatchShop {
     // ------------------------------------------------------------------ round lifecycle
 
     /** Round start (after the arena gave the loadout): drop expired purchases, re-deliver the rest. */
+    /** Items picked up from the ground this round, per player and item key: never carried into the next round. */
+    private final Map<UUID, Map<String, Integer>> pickedUp = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Records a pickup (map pickups, block drops, arrows) so reconcile does not count it as a kept purchase. */
+    public void notePickup(UUID player, ItemStack item) {
+        String key = keyOf(item);
+        if (key == null) return;
+        pickedUp.computeIfAbsent(player, k -> new HashMap<>()).merge(key, item.getAmount(), Integer::sum);
+    }
+
     void onRoundStart(Player p) {
+        pickedUp.remove(p.getUniqueId());
         List<Purchase> list = ledger.get(p.getUniqueId());
         if (list == null) return;
         int round = match.flow().round();
@@ -399,7 +410,9 @@ public final class MatchShop {
                 continue;
             }
             String key = e.itemKey();
-            int left = remaining.computeIfAbsent(key, k -> Math.max(0, count(p.getInventory(), k) - baseCount.applyAsInt(p.getUniqueId(), k)));
+            Map<String, Integer> picked = pickedUp.getOrDefault(p.getUniqueId(), Map.of());
+            int left = remaining.computeIfAbsent(key, k -> Math.max(0, count(p.getInventory(), k) - baseCount.applyAsInt(p.getUniqueId(), k)
+                    - picked.getOrDefault(k, 0))); // picked-up items are never kept
             int have = Math.min(left, pu.amount());
             remaining.put(key, left - have);
             out.set(i, new Purchase(pu.entryId(), pu.round(), have, pu.giver()));
