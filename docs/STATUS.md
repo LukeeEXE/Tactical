@@ -505,3 +505,19 @@ All positions are estimates and need a client check; every value is adjustable i
 | Picked-up weapons | Tagged `tactical:picked_up`; a survivor keeps them into the next round (replacing their weapon of that kind), never counted as a purchase, never sold back; lost on death, reset at halftime / sudden death | 🟡 needs a playtest |
 | Smoke | Centred on the floor again, the full sphere drawn (puffs inside the floor too) | 🟡 |
 | Items on the cursor | The real cause of utility carried into the next round: the item held on the cursor (and the 2x2 crafting grid) is emptied before the inventory reset. The ground-pickup tracking from the last batch is removed | 🟡 needs a playtest |
+
+### New effects
+| Effect (`type:`) | Behaviour | Status |
+|---|---|---|
+| `recalling` (positive, 10 s) | When it ends the player is teleported back to where they got it (if still alive); the XP bar counts down (client-side only, the real XP comes back) | 🟡 needs a playtest |
+| `suppression` (negative, 10 s) | Every sound to that player is dropped (network filter) except a quiet 2.6 kHz ringing (`tactical:effect.suppression`, played on the Voice channel) | 🟡 needs a client test |
+| `constraining` (negative, 7.5 s) | No utility: custom items, potions, cobwebs, TNT, construction blocks, golden apples ("Your utility is disabled") | 🟡 |
+| `vulnerability` (negative, 8 s) | Damage from players to them x1.25 | 🟡 |
+| `weakness` (negative, 8 s) | Their damage to players x0.75 and mining speed -75%; replaces Mining Fatigue (items schema 11 migrates `potion: mining_fatigue` effects, the Tactician's throwable becomes "Throwable Potion of Weakness") | 🟡 |
+| `seeking` (positive) | Opponents within 15 blocks glow (only for that player) for 1 s, and again 5 s later | 🟡 needs a client test |
+| `weaving` (negative, instant) | 2-3 cobwebs in free spots of the 3x3 area at their feet (journaled, gone next round); no vanilla weaving effect | 🟡 |
+| Affected count | After a throwable bursts the thrower's action bar shows "<item>: N players affected" | 🟡 |
+| Flash (throwables) | Flashes everyone inside the burst sphere, or who sees any part of it (centre + 14 surface points in the 60 degree view cone, in range, line of sight) | 🟡 |
+| Flash (shots) | Everyone in the match looking at the user (16 blocks, line of sight) is flashed for the full time; the user one second shorter | 🟡 needs a playtest |
+
+Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. Ended early by death, cleansing, leaving or the end of the round.

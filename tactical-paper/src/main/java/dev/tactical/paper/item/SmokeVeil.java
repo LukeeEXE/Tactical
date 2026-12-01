@@ -34,6 +34,8 @@ final class SmokeVeil {
     static final int HIDE = 1, NO_GLOW = 2;
     /** With HIDE: blank only the armour, the held items still show (invisibility shot). */
     static final int KEEP_HANDS = 4;
+    /** Drawn glowing for this viewer (seeking). */
+    static final int GLOW = 8;
 
     private final Plugin plugin;
     /** Entity id -> viewer -> mode bits. Read on the network threads. */
@@ -181,6 +183,7 @@ final class SmokeVeil {
             byte flags = flags(target);
             if ((mode & HIDE) != 0) flags |= INVISIBLE;
             if ((mode & NO_GLOW) != 0) flags &= ~GLOWING;
+            if ((mode & GLOW) != 0) flags |= GLOWING;
             Object value = newDataValue.newInstance(0, byteSerializer, flags);
             send.invoke(playerConnection.get(getHandle(viewer)), newDataPacket.newInstance(target.getEntityId(), List.of(value)));
         } catch (ReflectiveOperationException | RuntimeException e) {
@@ -235,6 +238,10 @@ final class SmokeVeil {
 
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
+            if (TimedEffects.suppressed(viewer) && mutes(msg)) { // suppression: every sound but the ringing (VOICE)
+                promise.trySuccess();
+                return;
+            }
             Object out = msg;
             if (!broken && !modes.isEmpty()) {
                 try {
@@ -244,6 +251,28 @@ final class SmokeVeil {
                 }
             }
             super.write(ctx, out, promise);
+        }
+    }
+
+    private Class<?> soundPacket, soundEntityPacket;
+    private Method soundSource, soundEntitySource;
+
+    private boolean mutes(Object msg) {
+        try {
+            if (soundPacket == null) {
+                ClassLoader cl = plugin.getServer().getClass().getClassLoader();
+                soundPacket = Class.forName("net.minecraft.network.protocol.game.ClientboundSoundPacket", true, cl);
+                soundEntityPacket = Class.forName("net.minecraft.network.protocol.game.ClientboundSoundEntityPacket", true, cl);
+                soundSource = soundPacket.getMethod("getSource");
+                soundEntitySource = soundEntityPacket.getMethod("getSource");
+            }
+            Object source;
+            if (msg.getClass() == soundPacket) source = soundSource.invoke(msg);
+            else if (msg.getClass() == soundEntityPacket) source = soundEntitySource.invoke(msg);
+            else return false;
+            return !"VOICE".equals(String.valueOf(source));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
         }
     }
 
@@ -268,6 +297,7 @@ final class SmokeVeil {
                     byte nb = b;
                     if ((mode & HIDE) != 0) nb |= INVISIBLE;
                     if ((mode & NO_GLOW) != 0) nb &= ~GLOWING;
+                    if ((mode & GLOW) != 0) nb |= GLOWING;
                     if (nb != b) {
                         out.add(newDataValue.newInstance(0, byteSerializer, nb));
                         changed = true;

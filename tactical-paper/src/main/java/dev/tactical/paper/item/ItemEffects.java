@@ -25,6 +25,7 @@ public final class ItemEffects {
         register("cleanse", CleanseItemEffect::parse);
         register("knockback", KnockbackItemEffect::parse);
         register("flash", FlashItemEffect::parse);
+        for (TimedEffect.Kind k : TimedEffect.Kind.values()) register(k.id(), TimedEffect.parser(k));
     }
 
     private ItemEffects() {

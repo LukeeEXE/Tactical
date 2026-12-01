@@ -166,6 +166,7 @@ public final class ThrowableService implements Listener {
         ItemDefinition d = items.definitionOf(item).orElse(null);
         if (d == null || d.throwable() == null) return;
         e.setCancelled(true);
+        if (TimedEffects.denyConstrained(p)) return; // constraining: no utility
         if (left ? primeMatchOf(p) == null : liveMatchOf(p) == null) return; // lighting also works in the countdown
         if (left) {
             if (!d.throwable().primable() || primed.containsKey(p.getUniqueId())) return; // impact / lingering: no priming
@@ -381,8 +382,22 @@ public final class ThrowableService implements Listener {
     /** Half the angle of view that counts as "looking at" a flash burst (degrees). */
     private static final double FLASH_VIEW_ANGLE = 60;
 
-    /** Within {@code range}, the burst within the view cone and no block between the eyes and the burst. */
-    private static boolean looksAt(Player p, Location at, double range) {
+    /**
+     * Whether any part of a burst sphere is in view: its centre or one of 14 points on its surface (axes and
+     * diagonals) within the view cone, in range, with nothing in between.
+     */
+    static boolean looksAtSphere(Player p, Location at, double r, double range) {
+        if (looksAt(p, at, range)) return true;
+        double s = r * 0.9, dgl = s / Math.sqrt(3);
+        double[][] pts = {{s, 0, 0}, {-s, 0, 0}, {0, s, 0}, {0, -s, 0}, {0, 0, s}, {0, 0, -s},
+                {dgl, dgl, dgl}, {dgl, dgl, -dgl}, {dgl, -dgl, dgl}, {dgl, -dgl, -dgl},
+                {-dgl, dgl, dgl}, {-dgl, dgl, -dgl}, {-dgl, -dgl, dgl}, {-dgl, -dgl, -dgl}};
+        for (double[] o : pts) if (looksAt(p, at.clone().add(o[0], o[1], o[2]), range)) return true;
+        return false;
+    }
+
+    /** Within {@code range}, the point within the view cone and no block between the eyes and the point. */
+    static boolean looksAt(Player p, Location at, double range) {
         Location eye = p.getEyeLocation();
         Vector to = at.toVector().subtract(eye.toVector());
         double dist = to.length();
@@ -434,8 +449,9 @@ public final class ThrowableService implements Listener {
             if (!self && positive != teammate) continue;
             Location body = t.getLocation().add(0, 0.9, 0);
             boolean inRadius = body.distance(at) <= r + 0.3; // everyone in the radius, walls or not
-            // a flash blinds whoever LOOKS at the burst (in range, facing it, nothing in between)
-            boolean sees = d.effects().stream().anyMatch(x -> x instanceof FlashItemEffect) && looksAt(t, at, Math.max(16, r * 3));
+            // a flash blinds whoever is inside the burst or LOOKS at any part of its sphere (in range, nothing in between)
+            boolean sees = d.effects().stream().anyMatch(x -> x instanceof FlashItemEffect)
+                    && (t.getEyeLocation().distance(at) <= r || looksAtSphere(t, at, r, Math.max(16, r * 3)));
             if (!inRadius && !sees) continue;
             Player by2 = source != null ? source : t;
             CustomEffects.withItemColor(c, () -> {
@@ -445,9 +461,15 @@ public final class ThrowableService implements Listener {
             });
             hit++;
         }
-        if (hit > 0 && source != null) {
-            // one "pling" for the thrower, however many players it hit
-            source.playSound(source.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, SoundCategory.PLAYERS, 1f, 1f);
+        if (source != null) {
+            // one "pling" for the thrower, however many players it hit, and how many it affected on the action bar
+            if (hit > 0) source.playSound(source.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, SoundCategory.PLAYERS, 1f, 1f);
+            dev.tactical.paper.hud.ActionBars.status(source, net.kyori.adventure.text.Component.text()
+                    .append(net.kyori.adventure.text.Component.text(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                            .serialize(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(d.name())) + ": ", net.kyori.adventure.text.format.NamedTextColor.GRAY))
+                    .append(net.kyori.adventure.text.Component.text(hit + (hit == 1 ? " player" : " players") + " affected",
+                            hit > 0 ? net.kyori.adventure.text.format.NamedTextColor.GREEN : net.kyori.adventure.text.format.NamedTextColor.RED))
+                    .build(), 50);
         }
     }
 
@@ -807,6 +829,7 @@ public final class ThrowableService implements Listener {
                         if (!smokeHide) mode |= SmokeVeil.KEEP_HANDS; // invisibility shot: armour hidden, held items shown
                     }
                     if (flashed.contains(v.getUniqueId())) mode |= SmokeVeil.NO_GLOW;
+                    else if (TimedEffects.reveals(v.getUniqueId(), t.getUniqueId())) mode |= SmokeVeil.GLOW; // seeking
                     if (mode != 0) modes.put(v, mode);
                 }
                 if (!modes.isEmpty() || veil.targets().contains(t.getEntityId())) {

@@ -2,7 +2,7 @@
 # the fuse-ticks fuse starts on the first hit). Its burst leaves a cloud of 'cloud-radius' blocks
 # (default 2.5) for 'cloud-ticks' (default 200 = 10 s) that applies the effects every second to everyone standing in
 # it: OPPONENTS (and you) for a negative item, TEAMMATES (and you) for a positive one. Same effect types as shots.
-schema-version: 10
+schema-version: 11
 items:
   poison_lingering_timed_throwable_potion:
     type: timed_lingering_potion

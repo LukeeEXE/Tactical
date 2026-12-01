@@ -1,7 +1,7 @@
 # Items of the kit roster (base kits and kit shops, see kits/*.yml). Same options as the other item files: shots.yml
 # (shots), throwable_potions.yml (burst on impact), throwables.yml (timed), lingering_potions.yml and smoke_potions.yml.
 # Every item uses the vanilla colour of its first effect.
-schema-version: 10
+schema-version: 11
 items:
   # --------------------------------------------------------------- drinkable potions (type: potion, vanilla bottle)
   speed_potion:
@@ -46,13 +46,13 @@ items:
   mining_fatigue_throwable_potion:
     type: throwable_potion
     material: potion
-    name: "<white>Throwable Potion of Mining Fatigue"
+    name: "<white>Throwable Potion of Weakness"
     description:
-      - "Opponents in <white>4 blocks</white> cannot break blocks"
-      - "for <white><duration></white> (it only affects mining)."
+      - "Opponents in <white>4 blocks</white> deal <white>25%</white> less damage"
+      - "and mine <white>75%</white> slower for <white><duration></white>."
     radius: 4
     effects:
-      - { type: potion, effect: mining_fatigue, level: 3, duration-ticks: 200 }
+      - { type: weakness, duration-ticks: 200 }
   glowing_throwable_potion:
     type: throwable_potion
     material: potion

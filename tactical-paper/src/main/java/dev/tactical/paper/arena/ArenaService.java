@@ -95,6 +95,8 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         matches.addHook(this);
         dev.tactical.paper.item.CustomEffects.setBlockClearer(b -> arenaOfWorld(b.getWorld())
                 .ifPresentOrElse(a -> a.clearBlock(b), () -> b.setType(org.bukkit.Material.AIR)));
+        dev.tactical.paper.item.CustomEffects.setBlockPlacer((b, data) -> arenaOfWorld(b.getWorld())
+                .map(a -> a.placeBlock(b, data)).orElse(false));
     }
 
     @Override

@@ -75,6 +75,8 @@ public final class ItemService implements Service, Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         customEffects = new CustomEffects(plugin);
         Bukkit.getPluginManager().registerEvents(customEffects, plugin);
+        timedEffects = new TimedEffects(plugin, matches);
+        Bukkit.getPluginManager().registerEvents(timedEffects, plugin);
         throwables = new ThrowableService(plugin, matches, this);
         Bukkit.getPluginManager().registerEvents(throwables, plugin);
         weapons = new WeaponService(plugin, this);
@@ -97,6 +99,10 @@ public final class ItemService implements Service, Listener {
             HandlerList.unregisterAll(throwables);
             throwables.stop();
         }
+        if (timedEffects != null) {
+            HandlerList.unregisterAll(timedEffects);
+            timedEffects.shutdown();
+        }
         if (customEffects != null) {
             HandlerList.unregisterAll(customEffects);
             customEffects.shutdown();
@@ -105,6 +111,7 @@ public final class ItemService implements Service, Listener {
 
     /** Flash, cleanse and the mining fatigue change (see {@link CustomEffects}). */
     private CustomEffects customEffects;
+    private TimedEffects timedEffects;
     /** Timed throwable potions (see {@link ThrowableService}). */
     private ThrowableService throwables;
     private WeaponService weapons;
@@ -366,6 +373,7 @@ public final class ItemService implements Service, Listener {
         if (d == null || !d.type().equals("shot")) return;
         e.setCancelled(true);
         Player p = e.getPlayer();
+        if (TimedEffects.denyConstrained(p)) return;
         GameMatch m = liveMatchOf(p).orElse(null);
         if (m == null || p.hasCooldown(item)) return;
         use(p, p, d, item);
@@ -391,7 +399,10 @@ public final class ItemService implements Service, Listener {
 
     private void use(Player source, Player target, ItemDefinition d, ItemStack item) {
         CustomEffects.withItemColor(Color.fromRGB(d.color().value()), () -> {
-            for (ItemEffect effect : d.effects()) effect.apply(target, source);
+            for (ItemEffect effect : d.effects()) {
+                if (effect instanceof FlashItemEffect f) flashAround(source, f);
+                else effect.apply(target, source);
+            }
         });
         item.setAmount(item.getAmount() - 1);
         if (d.cooldownTicks() > 0) source.setCooldown(SHOT_COOLDOWN_GROUP, d.cooldownTicks());
@@ -399,6 +410,21 @@ public final class ItemService implements Service, Listener {
         Particle.DustOptions dust = new Particle.DustOptions(Color.fromRGB(d.color().value()), 1.0f);
         ring(target, dust, d.ringRadius());
         // Only the ring: no trail while the effect lasts.
+    }
+
+    /**
+     * A flashing shot: everyone in the match looking at the player who used it is flashed for the full time (16 blocks,
+     * nothing in between), the user too but one second shorter.
+     */
+    private void flashAround(Player source, FlashItemEffect f) {
+        GameMatch m = matches.matchOf(source.getUniqueId()).orElse(null);
+        f.applyFor(source, Math.max(10, f.durationTicks() - 20));
+        if (m == null) return;
+        org.bukkit.Location body = source.getLocation().add(0, 1.0, 0);
+        for (Player t : m.onlinePlayers()) {
+            if (t.equals(source) || !t.getWorld().equals(source.getWorld()) || !alive(m, t)) continue;
+            if (ThrowableService.looksAt(t, body, 16)) f.applyFor(t, f.durationTicks());
+        }
     }
 
     /** A weapon: the vanilla item with its own model, name, stats, blocking and lore; unbreakable. */

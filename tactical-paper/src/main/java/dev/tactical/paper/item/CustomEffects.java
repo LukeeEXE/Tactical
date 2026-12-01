@@ -178,6 +178,17 @@ public final class CustomEffects implements Listener {
         blockClearer = clearer;
     }
 
+    /** Places a block for an effect (weaving's cobwebs) the way players' blocks are: journaled, gone next round. */
+    private static java.util.function.BiPredicate<org.bukkit.block.Block, org.bukkit.block.data.BlockData> blockPlacer = (b, d) -> false;
+
+    public static void setBlockPlacer(java.util.function.BiPredicate<org.bukkit.block.Block, org.bukkit.block.data.BlockData> placer) {
+        blockPlacer = placer;
+    }
+
+    static boolean placeBlock(org.bukkit.block.Block b, org.bukkit.block.data.BlockData data) {
+        return blockPlacer.test(b, data);
+    }
+
     /** Removes every potion effect and every custom effect still running, and frees the player from cobwebs. */
     public void cleanse(Player p) {
         for (PotionEffect e : p.getActivePotionEffects()) {
@@ -185,6 +196,7 @@ public final class CustomEffects implements Listener {
             p.removePotionEffect(e.getType());
         }
         clearFlash(p);
+        TimedEffects.clearAll(p);
         p.setFireTicks(0);
         p.setFreezeTicks(0);
         clearCobwebs(p);

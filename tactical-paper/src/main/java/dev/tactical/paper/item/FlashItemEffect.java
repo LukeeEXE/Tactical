@@ -30,7 +30,11 @@ public record FlashItemEffect(int durationTicks, Polarity polarity) implements I
 
     @Override
     public void apply(Player target, Player source) {
+        applyFor(target, durationTicks);
+    }
+
+    void applyFor(Player target, int ticks) {
         CustomEffects.playEffectSound(target, "flashing");
-        CustomEffects.get().flash(target, durationTicks);
+        CustomEffects.get().flash(target, ticks);
     }
 }

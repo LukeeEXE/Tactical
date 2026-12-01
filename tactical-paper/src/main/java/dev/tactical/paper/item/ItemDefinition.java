@@ -71,7 +71,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 10;
+    public static final int SCHEMA_VERSION = 11;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -90,6 +90,41 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 10;
+        }
+
+        /** items/*.yml 10 -> 11: Mining Fatigue is replaced by the custom Weakness effect (-25% damage, -75% mining). */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> items)) return;
+            for (Object v : items.values()) {
+                if (!(v instanceof java.util.Map<?, ?> raw) || !(raw.get("effects") instanceof List<?> effects)) continue;
+                java.util.Map<String, Object> item = (java.util.Map<String, Object>) raw;
+                boolean changed = false;
+                List<Object> out = new java.util.ArrayList<>();
+                for (Object e : effects) {
+                    if (e instanceof java.util.Map<?, ?> em && "potion".equals(String.valueOf(em.get("type")))
+                            && "mining_fatigue".equals(String.valueOf(em.get("effect")))) {
+                        java.util.Map<String, Object> w = new java.util.LinkedHashMap<>();
+                        w.put("type", "weakness");
+                        w.put("duration-ticks", em.get("duration-ticks") instanceof Number n ? n : 160);
+                        out.add(w);
+                        changed = true;
+                    } else {
+                        out.add(e);
+                    }
+                }
+                if (!changed) continue;
+                item.put("effects", out);
+                if (item.get("name") instanceof String n) item.put("name", n.replace("Mining Fatigue", "Weakness"));
+                item.put("description", new java.util.ArrayList<>(List.of("Opponents it hits deal <white>25%</white> less damage",
+                        "and mine <white>75%</white> slower for <white><duration></white>.")));
+            }
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 9;

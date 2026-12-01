@@ -42,11 +42,22 @@ public final class EffectPalette {
 
     public static final int CLEANSE = 0xE8F4FF, FLASH = 0xFFFFFF, KNOCKBACK = 0xD0A050;
 
+    /** The custom effects (TimedEffect kinds, by id). */
+    public static final Map<String, Integer> CUSTOM = Map.of(
+            "recalling", 0x8A5CF6,
+            "suppression", 0x7A8290,
+            "constraining", 0xD9622B,
+            "vulnerability", 0xE0234E,
+            "weakness", 0x484D48,
+            "seeking", 0xF2D43D,
+            "weaving", 0xDADADA);
+
     /** Every distinct colour, for the shader. */
     public static List<Integer> all() {
         List<Integer> out = new ArrayList<>();
         for (int c : POTIONS.values()) if (!out.contains(c)) out.add(c);
         for (int c : new int[]{CLEANSE, FLASH, KNOCKBACK}) if (!out.contains(c)) out.add(c);
+        for (int c : CUSTOM.values()) if (!out.contains(c)) out.add(c);
         out.sort(null);
         return out;
     }

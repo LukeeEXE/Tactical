@@ -27,6 +27,7 @@ public final class EffectColors {
             case CleanseItemEffect c -> TextColor.color(CLEANSE);
             case FlashItemEffect f -> TextColor.color(FLASH);
             case KnockbackItemEffect k -> TextColor.color(KNOCKBACK);
+            case TimedEffect t -> TextColor.color(dev.tactical.engine.pack.EffectPalette.CUSTOM.getOrDefault(t.type(), 0x3FD6E0));
             default -> TextColor.color(0x3FD6E0);
         };
     }
