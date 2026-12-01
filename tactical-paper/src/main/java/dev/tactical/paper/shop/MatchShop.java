@@ -337,18 +337,37 @@ public final class MatchShop {
     // ------------------------------------------------------------------ round lifecycle
 
     /** Round start (after the arena gave the loadout): drop expired purchases, re-deliver the rest. */
-    /** Items picked up from the ground this round, per player and item key: never carried into the next round. */
-    private final Map<UUID, Map<String, Integer>> pickedUp = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Set on weapons picked up from a dead player's drop: carried into the next round, never sold back. */
+    public static final org.bukkit.NamespacedKey PICKED_UP = new org.bukkit.NamespacedKey("tactical", "picked_up");
 
-    /** Records a pickup (map pickups, block drops, arrows) so reconcile does not count it as a kept purchase. */
-    public void notePickup(UUID player, ItemStack item) {
-        String key = keyOf(item);
-        if (key == null) return;
-        pickedUp.computeIfAbsent(player, k -> new HashMap<>()).merge(key, item.getAmount(), Integer::sum);
+    static boolean pickedUp(ItemStack it) {
+        return it != null && it.hasItemMeta() && it.getItemMeta().getPersistentDataContainer().has(PICKED_UP);
     }
 
+    /** Picked-up weapons a survivor still had at round end, given back (replacing that kind) at the next round start. */
+    private final Map<UUID, List<ItemStack>> carried = new java.util.concurrent.ConcurrentHashMap<>();
+
     void onRoundStart(Player p) {
-        pickedUp.remove(p.getUniqueId());
+        try {
+            keptPurchases(p);
+        } finally {
+            giveCarried(p);
+        }
+    }
+
+    private void giveCarried(Player p) {
+        List<ItemStack> weapons = carried.remove(p.getUniqueId());
+        if (weapons == null) return;
+        PlayerInventory inv = p.getInventory();
+        for (ItemStack w : weapons) {
+            WeaponClass cls = classOf(p.getUniqueId(), w.getType());
+            int slot = cls == null ? -1 : removeClass(inv, cls); // replaces the base kit's / a kept weapon of that kind
+            if (slot < 0) slot = inv.firstEmpty();
+            if (slot >= 0) inv.setItem(slot, w.clone());
+        }
+    }
+
+    private void keptPurchases(Player p) {
         List<Purchase> list = ledger.get(p.getUniqueId());
         if (list == null) return;
         int round = match.flow().round();
@@ -390,6 +409,10 @@ public final class MatchShop {
 
     /** Round end, survivors only: keep what is still in the inventory; used items are consumed oldest-first. */
     void reconcile(Player p) {
+        List<ItemStack> picked = new ArrayList<>();
+        for (ItemStack it : p.getInventory().getContents()) if (pickedUp(it)) picked.add(it.clone());
+        if (picked.isEmpty()) carried.remove(p.getUniqueId());
+        else carried.put(p.getUniqueId(), picked);
         List<Purchase> list = ledger.get(p.getUniqueId());
         if (list == null) return;
         Map<String, Integer> remaining = new HashMap<>();
@@ -410,9 +433,7 @@ public final class MatchShop {
                 continue;
             }
             String key = e.itemKey();
-            Map<String, Integer> picked = pickedUp.getOrDefault(p.getUniqueId(), Map.of());
-            int left = remaining.computeIfAbsent(key, k -> Math.max(0, count(p.getInventory(), k) - baseCount.applyAsInt(p.getUniqueId(), k)
-                    - picked.getOrDefault(k, 0))); // picked-up items are never kept
+            int left = remaining.computeIfAbsent(key, k -> Math.max(0, count(p.getInventory(), k) - baseCount.applyAsInt(p.getUniqueId(), k)));
             int have = Math.min(left, pu.amount());
             remaining.put(key, left - have);
             out.set(i, new Purchase(pu.entryId(), pu.round(), have, pu.giver()));
@@ -424,10 +445,17 @@ public final class MatchShop {
     /** Death: every purchase is lost. (The spectator's inventory is reset at the next round start.) */
     void onDeath(UUID player) {
         ledger.remove(player);
+        carried.remove(player);
+    }
+
+    /** New kits (halftime, sudden death): no picked-up weapon is carried over. */
+    void clearCarried() {
+        carried.clear();
     }
 
     void clearAll() {
         ledger.clear();
+        carried.clear();
     }
 
     // ------------------------------------------------------------------ item helpers
@@ -609,7 +637,9 @@ public final class MatchShop {
 
     int count(PlayerInventory inv, String key) {
         int n = 0;
-        for (ItemStack i : inv.getContents()) if (i != null && !i.getType().isAir() && key.equals(keys.keyOf(i))) n += i.getAmount();
+        for (ItemStack i : inv.getContents()) {
+            if (i != null && !i.getType().isAir() && !pickedUp(i) && key.equals(keys.keyOf(i))) n += i.getAmount(); // picked-up weapons are no purchase
+        }
         return n;
     }
 
@@ -619,7 +649,7 @@ public final class MatchShop {
         for (int pass = 0; pass < 2 && amount > 0; pass++) {
             for (int i = 0; i < c.length && amount > 0; i++) {
                 boolean armorSlot = i >= 36 && i <= 39;
-                if (c[i] == null || c[i].getType().isAir() || !key.equals(keys.keyOf(c[i])) || (pass == 0) == armorSlot) continue;
+                if (c[i] == null || c[i].getType().isAir() || pickedUp(c[i]) || !key.equals(keys.keyOf(c[i])) || (pass == 0) == armorSlot) continue;
                 int take = Math.min(amount, c[i].getAmount());
                 amount -= take;
                 if (take == c[i].getAmount()) inv.setItem(i, null);

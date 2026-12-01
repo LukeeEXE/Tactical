@@ -496,3 +496,12 @@ All positions are estimates and need a client check; every value is adjustable i
 | Weapon drops | An eliminated player's melee and ranged weapon (whole stack, all components) drop where they died; nobody picks them up by walking over them; a right-click (interaction entity, "[right-click] to pick up" tag) swaps it with your weapon of that kind, which is dropped in its place (or goes into a free slot). Cleared at round start; picked-up weapons are not kept into the next round | 🟡 needs a playtest |
 | Potions in the countdown | Drinkable potions work in the 5 s countdown (vanilla splash potions still wait for the live round) | 🟡 |
 | Countdown inside the buy phase | The countdown is 5 s and taken out of the configured buy phase: with `buy-phase: 30` the shop is open 25 s, then 5 s countdown | ✅ engine tests |
+
+### Follow-ups: drop label, post-round, carried weapons, smoke floor, cursor items
+| Request | Change | Status |
+|---|---|---|
+| Drop label | The "[right-click] to pick up" tag is hidden by default and shown only to a player whose view passes within 0.5 blocks of the drop, up to 6 blocks away | 🟡 needs a client test |
+| After the round | `round-end` is 7 s (modes schema 3 migrates 5 -> 7): players walk around freely; when the next round starts, placed blocks, weapon drops, arrows, lit TNT, clouds, thrown projectiles, falling blocks and loose items are cleared (map pickups and the bomb keep their own handling) | 🟡 |
+| Picked-up weapons | Tagged `tactical:picked_up`; a survivor keeps them into the next round (replacing their weapon of that kind), never counted as a purchase, never sold back; lost on death, reset at halftime / sudden death | 🟡 needs a playtest |
+| Smoke | Centred on the floor again, the full sphere drawn (puffs inside the floor too) | 🟡 |
+| Items on the cursor | The real cause of utility carried into the next round: the item held on the cursor (and the 2x2 crafting grid) is emptied before the inventory reset. The ground-pickup tracking from the last batch is removed | 🟡 needs a playtest |

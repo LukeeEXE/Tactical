@@ -195,9 +195,25 @@ public final class MatchArena {
         }
     }
 
+    /**
+     * The 7 s after a round (ROUND_END) players walk around freely; when the next round starts, everything the last
+     * one left behind goes: placed blocks (journal), weapon drops, arrows, lit TNT, clouds, falling blocks and items
+     * on the ground (map pickups and the bomb are handled by their own code).
+     */
+    private void clearLeftovers() {
+        weaponDrops().clear();
+        for (org.bukkit.entity.Entity e : List.copyOf(world.getEntities())) {
+            boolean junk = e instanceof org.bukkit.entity.AbstractArrow || e instanceof org.bukkit.entity.TNTPrimed
+                    || e instanceof org.bukkit.entity.AreaEffectCloud || e instanceof org.bukkit.entity.FallingBlock
+                    || e instanceof org.bukkit.entity.ThrowableProjectile
+                    || e instanceof org.bukkit.entity.Item it && !isPickup(it) && !bomb.isBombItem(it.getItemStack());
+            if (junk) e.remove();
+        }
+    }
+
     private void startRound() {
         placed.clear();
-        weaponDrops().clear();
+        clearLeftovers();
         int restored = journal.restoreAll();
         siteOutlines.show(world, map.sites().values());
         if (restored > 0) {
@@ -341,6 +357,7 @@ public final class MatchArena {
         if (ticks % positionInterval == 0) recordPositions();
         if (ticks % 40 == 0) sendPlayerBarriers(); // block updates and chunk resends overwrite the client-side barriers
         tickFootsteps();
+        if (ticks % 2 == 0) weaponDrops().tick();
     }
 
     /** Blocks walked per footstep (the game's own rhythm: 0.6 x distance per step unit). */
@@ -412,6 +429,14 @@ public final class MatchArena {
     private void placeAtSpawn(Player p) {
         int index = indexOnSide(p.getUniqueId());
         dev.tactical.paper.core.Teleports.to(p, spawnFor(p.getUniqueId(), index));
+        // the item held on the cursor and the 2x2 crafting grid are not part of the inventory: empty them first,
+        // or closing the inventory puts them back (items carried into the next round)
+        p.setItemOnCursor(null);
+        if (p.getOpenInventory().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
+            p.getOpenInventory().getTopInventory().clear();
+        }
+        p.closeInventory();
+        p.setItemOnCursor(null);
         LobbyService.resetPlayer(p, GameMode.ADVENTURE);
         p.getInventory().clear();
         equipper.accept(p, flow.participant(p.getUniqueId()).map(Participant::currentKit).orElse(null));

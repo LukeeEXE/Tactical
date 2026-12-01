@@ -12,7 +12,7 @@ import java.util.Optional;
 public final class ModeRulesParser {
 
     /** 2: kit selection and halftime default to 90 s (files still on the old defaults are moved to them). */
-    public static final int SCHEMA_VERSION = 2;
+    public static final int SCHEMA_VERSION = 3;
 
     /** Migrations for {@code modes/*.yml}: 1 -> 2 raises kit-select 30 -> 90 and halftime 60 -> 90 (customised values stay). */
     public static final java.util.List<ConfigMigration> MIGRATIONS = java.util.List.of(new ConfigMigration() {
@@ -28,6 +28,20 @@ public final class ModeRulesParser {
             java.util.Map<String, Object> timers = (java.util.Map<String, Object>) t;
             if (timers.get("kit-select") instanceof Number n && n.doubleValue() == 30) timers.put("kit-select", 90);
             if (timers.get("halftime") instanceof Number n && n.doubleValue() == 60) timers.put("halftime", 90);
+        }
+    }, new ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 2;
+        }
+
+        /** 2 -> 3: players walk around for 7 s after a round (round-end 5 -> 7; customised values stay). */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("timers") instanceof java.util.Map<?, ?> t)) return;
+            java.util.Map<String, Object> timers = (java.util.Map<String, Object>) t;
+            if (timers.get("round-end") instanceof Number n && n.doubleValue() == 5) timers.put("round-end", 7);
         }
     });
 
@@ -67,7 +81,7 @@ public final class ModeRulesParser {
         int plant = sec(t, "plant", 5);
         int defuse = sec(t, "defuse", 10);
         int checkpoint = sec(t, "defuse-checkpoint", 5);
-        int roundEnd = sec(t, "round-end", 5);
+        int roundEnd = sec(t, "round-end", 7);
         int half = sec(t, "halftime", 90);
         int sdKit = sec(t, "sudden-death-kit-select", 20);
         int post = sec(t, "postgame", 15);

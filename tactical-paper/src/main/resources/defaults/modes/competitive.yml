@@ -1,6 +1,6 @@
 # Game mode rules. Durations are in SECONDS (decimals allowed).
 # Changes apply to matches created AFTER '/game reload modes'; running matches keep their snapshot.
-schema-version: 2
+schema-version: 3
 id: competitive
 display-name: "<gold>Competitive"
 team-size: 5
@@ -24,7 +24,7 @@ timers:
   plant: 5
   defuse: 10
   defuse-checkpoint: 5
-  round-end: 5
+  round-end: 7
   halftime: 90
   sudden-death-kit-select: 20
   postgame: 15

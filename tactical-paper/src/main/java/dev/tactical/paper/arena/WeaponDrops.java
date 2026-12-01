@@ -103,6 +103,7 @@ public final class WeaponDrops {
                     new org.joml.Quaternionf(), new org.joml.Vector3f(0.6f, 0.6f, 0.6f), new org.joml.Quaternionf()));
             t.setPersistent(false);
             t.setShadowed(false);
+            t.setVisibleByDefault(false); // only shown to a player looking at the drop (see tick)
             t.getPersistentDataContainer().set(DROP, PersistentDataType.STRING, id.toString());
         });
         item.addPassenger(hitbox); // they follow the item while it falls / slides
@@ -122,11 +123,15 @@ public final class WeaponDrops {
     public boolean pickUp(Player p, Entity clicked) {
         Drop d = drops.remove(clicked.getUniqueId());
         if (d == null) return false;
+        shownTo.remove(clicked.getUniqueId());
         if (!d.item().isValid()) {
             d.remove();
             return true;
         }
         ItemStack weapon = d.item().getItemStack();
+        // carried into the next round like a kept weapon, but it was never bought: it cannot be sold back
+        weapon.editMeta(m -> m.getPersistentDataContainer().set(dev.tactical.paper.shop.MatchShop.PICKED_UP,
+                PersistentDataType.BYTE, (byte) 1));
         Kind kind = kindOf(weapon);
         Location at = d.item().getLocation();
         d.remove();
@@ -154,7 +159,39 @@ public final class WeaponDrops {
         return true;
     }
 
+    private static final org.bukkit.plugin.Plugin PLUGIN = org.bukkit.plugin.java.JavaPlugin.getProvidingPlugin(WeaponDrops.class);
+    /** Players each drop's tag is shown to right now (by interaction id). */
+    private final Map<UUID, java.util.Set<UUID>> shownTo = new HashMap<>();
+
+    /** Shows a drop's "to pick up" tag only to players looking at it from up to 6 blocks away. */
+    void tick() {
+        if (drops.isEmpty()) return;
+        List<Player> players = world.getPlayers();
+        for (Map.Entry<UUID, Drop> en : drops.entrySet()) {
+            Drop d = en.getValue();
+            if (!d.item().isValid() || !d.tag().isValid()) continue;
+            Vector target = d.item().getLocation().toVector().add(new Vector(0, 0.3, 0));
+            java.util.Set<UUID> shown = shownTo.computeIfAbsent(en.getKey(), k -> new java.util.HashSet<>());
+            for (Player p : players) {
+                boolean look = p.getGameMode() != org.bukkit.GameMode.SPECTATOR && looksAt(p, target);
+                if (look && shown.add(p.getUniqueId())) p.showEntity(PLUGIN, d.tag());
+                else if (!look && shown.remove(p.getUniqueId())) p.hideEntity(PLUGIN, d.tag());
+            }
+        }
+    }
+
+    /** The view ray passes within 0.5 blocks of {@code target}, in front of the eyes and at most 6 blocks away. */
+    private static boolean looksAt(Player p, Vector target) {
+        Location eye = p.getEyeLocation();
+        Vector to = target.clone().subtract(eye.toVector());
+        double along = to.dot(eye.getDirection());
+        if (along <= 0 || along > 6) return false;
+        double off2 = to.lengthSquared() - along * along;
+        return off2 < 0.5 * 0.5;
+    }
+
     public void clear() {
+        shownTo.clear();
         for (Drop d : new ArrayList<>(drops.values())) d.remove();
         drops.clear();
         // anything left over (e.g. after a reload)

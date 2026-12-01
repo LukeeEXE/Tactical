@@ -248,10 +248,6 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
         MatchEconomy eco = shop.economy();
         switch (e) {
             case MatchFlowEvent.RoundStarted rs -> {
-                // arrows stuck in the map from the last round are gone (they cannot be picked up again)
-                java.util.Set<org.bukkit.World> worlds = new java.util.HashSet<>();
-                for (Player p : match.onlinePlayers()) worlds.add(p.getWorld());
-                for (org.bukkit.World w : worlds) w.getEntitiesByClass(org.bukkit.entity.AbstractArrow.class).forEach(org.bukkit.entity.Entity::remove);
                 for (Player p : match.onlinePlayers()) {
                     if (!match.flow().participant(p.getUniqueId()).map(Participant::active).orElse(false)) continue;
                     shop.onRoundStart(p);
@@ -311,10 +307,12 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                 shop.recordChanges(eco.onHalftime());
                 if (eco.rules().halftimeClearPurchases()) shop.clearAll();
                 shop.clearLayouts(); // new kits
+                shop.clearCarried();
             }
             case MatchFlowEvent.SuddenDeathStarted sd -> {
                 shop.recordChanges(eco.onSuddenDeath());
                 shop.clearLayouts();
+                shop.clearCarried();
             }
             default -> { }
         }
@@ -461,22 +459,6 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
     }
 
     // ------------------------------------------------------------------ input: right-click (or F) opens the shop
-
-    /** Anything picked up from the ground in a match is gone next round (it never counts as a kept purchase). */
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPickup(org.bukkit.event.entity.EntityPickupItemEvent e) {
-        if (!(e.getEntity() instanceof Player p)) return;
-        GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
-        MatchShop shop = m == null ? null : shops.get(m.id());
-        if (shop != null) shop.notePickup(p.getUniqueId(), e.getItem().getItemStack());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPickupArrow(org.bukkit.event.player.PlayerPickupArrowEvent e) {
-        GameMatch m = matches.matchOf(e.getPlayer().getUniqueId()).orElse(null);
-        MatchShop shop = m == null ? null : shops.get(m.id());
-        if (shop != null) shop.notePickup(e.getPlayer().getUniqueId(), e.getItem().getItemStack());
-    }
 
     /** The shop for a participant who may buy right now, or null. */
     private MatchShop buyingShop(Player p) {

@@ -661,13 +661,13 @@ public final class ThrowableService implements Listener {
     private void startSmoke(Location at, ItemDefinition d, UUID thrower) {
         World w = at.getWorld();
         ItemDefinition.Cloud spec = d.throwable().cloud();
-        // a full sphere around the burst, at least 1.5 blocks above the floor under it (so it is not mostly underground)
-        Location floor = at.clone();
-        for (int i = 0; i < 4 && floor.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN).isPassable(); i++) {
-            floor.subtract(0, 1, 0);
-        }
+        // a full sphere centred on the floor under the burst: its lower half is in the floor (puffs there too, so the
+        // edge where it meets the ground looks seamless)
         Location centre = at.clone();
-        centre.setY(Math.max(at.getY(), Math.floor(floor.getY()) + 1.5));
+        for (int i = 0; i < 4 && centre.getBlock().getRelative(org.bukkit.block.BlockFace.DOWN).isPassable(); i++) {
+            centre.subtract(0, 1, 0);
+        }
+        centre.setY(Math.floor(centre.getY()) + 0.2);
         Smoke sm = new Smoke(d, thrower, centre, spec.radius(), now, now + spec.ticks());
         w.playSound(centre, SMOKE_START, SoundCategory.PLAYERS, SMOKE_VOLUME * 1.5f, 1f);
         w.playSound(centre, SMOKE_LOOP, SoundCategory.PLAYERS, SMOKE_VOLUME, 1f);
@@ -698,7 +698,6 @@ public final class ThrowableService implements Listener {
             double rr = r * (1 + rnd.nextDouble(-0.04, 0.04));
             double px = sm.centre.getX() + Math.cos(phi) * ring * rr, py = sm.centre.getY() + y * rr,
                     pz = sm.centre.getZ() + Math.sin(phi) * ring * rr;
-            if (!w.getBlockAt((int) Math.floor(px), (int) Math.floor(py), (int) Math.floor(pz)).isPassable()) continue; // not in walls / floor
             w.spawnParticle(Particle.DUST, px, py, pz, 1, 0, 0, 0, 0, dust, true); // force: shown with particles minimal
         }
         // from inside the shell looks thinner: a second, slightly smaller layer only for the players inside this smoke
