@@ -644,3 +644,9 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 |---|---|---|
 | Team chat | In a match, chat goes to your team ("[Team] Name: ..." in the team colour); start the message with `!` or use `/all <message>` to reach everyone in the match ("[All]"). Lobby chat never reaches players in a match and match chat never reaches the lobby; the console sees all of it | 🟡 needs a playtest |
 | Team voice | With Simple Voice Chat (bukkit-2.6.27, optional `softdepend`) installed: each team of each match gets a hidden, password-protected ISOLATED group (teammates hear each other anywhere, nobody else hears them); after the match everyone in it shares one group for the results. Players cannot join / leave these groups themselves; reconnects are put back (checked every 2 s and on voice connect); groups are removed at match cleanup | 🟡 needs a test with the voice plugin and mod |
+
+### No proximity voice, potion kill credit
+| Change | Detail | Status |
+|---|---|---|
+| Proximity voice | Off everywhere: microphone audio from a player who is not in one of the match groups is dropped, so the voice mod is only used for team (and end-of-match) voice | 🟡 needs a test with the voice plugin and mod |
+| Potion kills | Potion damage carries no attacker, so kills by Harming / Poison / Wither from lingering clouds, bursts, pulses and stationary potions were not credited. Whoever applied the harmful effect is now the attacker for that damage (for as long as the effect lasts, +1 s): kill, money, kill feed (utility icon) | 🟡 needs a playtest |

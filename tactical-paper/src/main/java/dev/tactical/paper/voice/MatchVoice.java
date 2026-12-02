@@ -32,7 +32,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 
 /**
- * Team voice with Simple Voice Chat (optional plugin, architecture §1.3). Each team of each match has its own
+ * Team voice with Simple Voice Chat (optional plugin, architecture §1.3). There is no proximity voice at all: a
+ * player who is not in one of the groups (lobby, between matches) is not heard by anyone. Each team of each match has its own
  * hidden, password-protected ISOLATED group: teammates hear each other wherever they are, nobody else hears them,
  * and they hear nobody else. When the match ends everyone in it shares one group (game voice) for the results.
  * Players cannot join or leave these groups themselves; reconnecting players are put back. Loaded only when the
@@ -83,6 +84,11 @@ public final class MatchVoice implements VoicechatPlugin, MatchLifecycleHook {
         events.registerEvent(JoinGroupEvent.class, this::onJoinGroup);
         events.registerEvent(LeaveGroupEvent.class, this::onLeaveGroup);
         events.registerEvent(PlayerConnectedEvent.class, e -> Bukkit.getScheduler().runTask(plugin, this::sync));
+        // no proximity voice anywhere: the voice chat is only used for the match groups
+        events.registerEvent(de.maxhenkel.voicechat.api.events.MicrophonePacketEvent.class, e -> {
+            VoicechatConnection sender = e.getSenderConnection();
+            if (sender == null || sender.getGroup() == null) e.cancel();
+        });
     }
 
     // ------------------------------------------------------------------ players cannot pick their own group

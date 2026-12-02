@@ -62,6 +62,8 @@ public record PotionItemEffect(PotionEffectType effect, int level, int durationT
     /** With the duration scaled (heal throwables: shorter on the thrower, longer on teammates). */
     public void apply(Player target, Player source, double durationFactor) {
         int ticks = Math.max(1, (int) Math.round(durationTicks * durationFactor));
+        // potion damage has no attacker: remember who applied it (before instant damage hits)
+        if (polarity == Polarity.NEGATIVE) dev.tactical.paper.arena.KillMethods.effectSource(target, source, ticks);
         // No vanilla swirl particles: the item draws its own coloured ring and trail.
         target.addPotionEffect(new PotionEffect(effect, ticks, level - 1, false, false, true));
         // Its sound (also played for effects from other sources by CustomEffects; one per tick), and the health-bar tint.

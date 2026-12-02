@@ -87,12 +87,41 @@ public final class KillMethods {
         return null;
     }
 
-    /** Attacker for this damage event, including a {@link #pending} attacker. */
+    /** Who gave each player a harmful potion effect (harming, poison, wither...) and until when it can still hurt. */
+    private record EffectSource(UUID attacker, long until) {
+    }
+
+    private static final Map<UUID, EffectSource> EFFECT_SOURCES = new ConcurrentHashMap<>();
+
+    /**
+     * Potion damage carries no attacker: remember who applied a harmful effect, so a kill by it (instant damage from
+     * a lingering cloud or a burst, poison ticking) is credited to them.
+     */
+    public static void effectSource(Player victim, Player attacker, int effectTicks) {
+        if (attacker == null || attacker.equals(victim)) return;
+        EFFECT_SOURCES.put(victim.getUniqueId(), new EffectSource(attacker.getUniqueId(),
+                System.currentTimeMillis() + effectTicks * 50L + 1000));
+    }
+
+    private static Player effectAttacker(EntityDamageEvent e) {
+        switch (e.getCause()) {
+            case MAGIC, POISON, WITHER -> { }
+            default -> {
+                return null;
+            }
+        }
+        EffectSource s = EFFECT_SOURCES.get(e.getEntity().getUniqueId());
+        if (s == null || s.until() < System.currentTimeMillis()) return null;
+        return Bukkit.getPlayer(s.attacker());
+    }
+
+    /** Attacker for this damage event, including a {@link #pending} attacker and the source of a harmful effect. */
     public static Player attacker(EntityDamageEvent e) {
         Player a = e instanceof EntityDamageByEntityEvent ed ? attacker(ed.getDamager()) : null;
         if (a != null) return a;
         Pending p = livePending(e.getEntity().getUniqueId());
-        return p == null || p.attacker() == null ? null : Bukkit.getPlayer(p.attacker());
+        if (p != null && p.attacker() != null) return Bukkit.getPlayer(p.attacker());
+        return effectAttacker(e);
     }
 
     /** The method id for this damage event. */
