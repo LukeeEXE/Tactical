@@ -472,7 +472,7 @@ public final class ThrowableService implements Listener {
         }
 
         Location centre() {
-            return display.getLocation().add(0, 0.25, 0);
+            return display.getLocation().add(0, -0.25, 0); // the bottle's middle (model y 0..8 above the block)
         }
     }
 
@@ -488,12 +488,12 @@ public final class ThrowableService implements Listener {
         if (below.isPassable()) return; // needs ground under it
         ItemStack look = item.clone();
         look.setAmount(1);
-        org.bukkit.entity.ItemDisplay display = at.getWorld().spawn(at.clone().add(0, 0.3, 0), org.bukkit.entity.ItemDisplay.class, e -> {
+        look.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key("tactical", "stationary_placed")); // the placed 3D model, tinted
+        Location spawnAt = at.clone().add(0, 0.5, 0); // the model's floor (y 0) sits on the block below
+        spawnAt.setYaw(ThreadLocalRandom.current().nextFloat() * 360f);
+        org.bukkit.entity.ItemDisplay display = at.getWorld().spawn(spawnAt, org.bukkit.entity.ItemDisplay.class, e -> {
             e.setItemStack(look);
             e.setPersistent(false);
-            e.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.Quaternionf(),
-                    new org.joml.Vector3f(0.6f, 0.6f, 0.6f), new org.joml.Quaternionf()));
-            e.setBillboard(org.bukkit.entity.Display.Billboard.VERTICAL);
         });
         placed.add(new Placed(d, p.getUniqueId(), display));
         item.setAmount(item.getAmount() - 1);

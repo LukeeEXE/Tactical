@@ -633,6 +633,23 @@ public final class PackBuilder {
         files.put("assets/tactical/items/throwable_potion.json", ("{\"model\":{\"type\":\"minecraft:model\","
                 + "\"model\":\"tactical:item/throwable_potion\",\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]}}")
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        // Pulsing potion (tactical:pulsing_potion) and stationary potion (tactical:stationary_potion, in the inventory):
+        // tinted liquid + bottle; the placed stationary potion is its own 3D model (tactical:stationary_placed).
+        for (String id : new String[]{"pulsing_potion", "stationary_potion"}) {
+            files.put("assets/tactical/textures/item/" + id + "_overlay.png", bundled("pack/gui/" + id + "_overlay.png"));
+            files.put("assets/tactical/textures/item/" + id + ".png", bundled("pack/gui/" + id + ".png"));
+            files.put("assets/tactical/models/item/" + id + ".json", ("{\"parent\":\"minecraft:item/generated\",\"textures\":{"
+                    + "\"layer0\":\"tactical:item/" + id + "_overlay\",\"layer1\":\"tactical:item/" + id + "\"}}")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            files.put("assets/tactical/items/" + id + ".json", ("{\"model\":{\"type\":\"minecraft:model\","
+                    + "\"model\":\"tactical:item/" + id + "\",\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]}}")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        files.put("assets/tactical/textures/item/stationary_texture.png", bundled("pack/stationary/stationary_texture.png"));
+        files.put("assets/tactical/models/item/stationary_placed.json", bundled("pack/stationary/stationary_placed.json"));
+        files.put("assets/tactical/items/stationary_placed.json", ("{\"model\":{\"type\":\"minecraft:model\","
+                + "\"model\":\"tactical:item/stationary_placed\",\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]}}")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         // Shots (tactical:shot): liquid layer tinted with the item's potion colour (like vanilla potions), bottle on top.
         files.put("assets/tactical/textures/item/shot_overlay.png", bundled("pack/gui/shot_overlay.png"));
         files.put("assets/tactical/textures/item/shot_bottle.png", bundled("pack/gui/shot_bottle.png"));

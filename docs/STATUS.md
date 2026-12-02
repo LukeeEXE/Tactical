@@ -546,3 +546,11 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | `pulsing_potion` | Bursts on impact like a throwable potion, then again at the same spot: `pulses` (4) bursts every `pulse-ticks` (20) at `intensity` 0.66 of the effect durations. Example in items/pulsing_potions.yml | 🟡 |
 | Falloff | Radius bursts (throwable, timed, pulsing, stationary; not lingering / smoke clouds): 100% within 1.5 blocks of the centre, down to 75% at the edge, applied to effect durations (flash time, custom effect time); a flash seen from outside the radius counts as the edge | 🟡 |
 | `stationary_potion` | Right-click a block to place it (needs ground). A player it affects (opponents for negative items) within `trigger-radius` 3.5 with nothing solid in between and not crouching sets it off: two bleeps, burst `warning-ticks` (30) later with `radius` 5 (falloff, hit "pling", affected count). Gone at the end of the round. Example in items/stationary_potions.yml | 🟡 needs a playtest |
+
+### New utility textures
+| Change | Detail | Status |
+|---|---|---|
+| Updated textures | Throwable potion, timed potion (+ fuse frames), smoking potion (+ frames), lingering potion (no fuse frames: all frames use the base texture), shot bottle and liquid | 🟡 needs a client test |
+| Pulsing potion | Item model `tactical:pulsing_potion` (default for `pulsing_potion`), tooltip icon | 🟡 |
+| Stationary potion | Inventory model `tactical:stationary_potion`, tooltip icon; once placed it is the 3D model `tactical:stationary_placed` (supplied Blockbench model, liquid tinted in the item colour), standing on the block at a random rotation | 🟡 needs a client test |
+| Lingering tooltip icon | Updated | 🟡 |

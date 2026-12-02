@@ -513,8 +513,9 @@ public record ItemDefinition(String id, String type, Material material, String n
         String def = !potion || type.equals("potion") ? "none" : type.equals("timed_potion") ? DEFAULT_THROWABLE_MODEL
                 : type.equals("timed_lingering_potion") ? DEFAULT_LINGERING_MODEL
                 : type.equals("timed_smoke_potion") ? DEFAULT_SMOKE_MODEL
-                : type.equals("throwable_potion") || type.equals("pulsing_potion") || type.equals("stationary_potion")
-                ? DEFAULT_IMPACT_MODEL : DEFAULT_SHOT_MODEL;
+                : type.equals("pulsing_potion") ? "tactical:pulsing_potion"
+                : type.equals("stationary_potion") ? "tactical:stationary_potion"
+                : type.equals("throwable_potion") ? DEFAULT_IMPACT_MODEL : DEFAULT_SHOT_MODEL;
         String m = n.string("model", def).trim().toLowerCase(Locale.ROOT);
         if (m.equals("none") || m.isEmpty()) return null;
         if (net.kyori.adventure.key.Key.parseable(m)) return m;

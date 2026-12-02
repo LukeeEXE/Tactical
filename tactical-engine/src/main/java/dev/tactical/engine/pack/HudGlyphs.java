@@ -72,6 +72,9 @@ public final class HudGlyphs {
     public static final char CHAT_MONEY = '\uE269';
     /** Grey messages: the grey warning art, drawn untinted. */
     public static final char CHAT_WARNING_GRAY = '\uE26A';
+    /** Tooltip icons of the pulsing and stationary potions (bottle + liquid overlay tinted in the item colour). */
+    public static final char LORE_PULSING = '\uE26B', LORE_PULSING_OVERLAY = '\uE26C', LORE_STATIONARY = '\uE26D',
+            LORE_STATIONARY_OVERLAY = '\uE26E';
     /** Mouse icons on the second line of the spectator panel (action bar). */
     public static final char SPEC_MOUSE_LEFT = '\uE230', SPEC_MOUSE_RIGHT = '\uE231';
     /** Clickable 49x7 chat buttons (forfeit vote). */
@@ -201,6 +204,10 @@ public final class HudGlyphs {
                 image("lore_lingering_overlay", LORE_LINGERING_OVERLAY, Slot.CHAT, "pack/hud/lore/lingering_overlay.png"),
                 image("lore_smoke", LORE_SMOKE, Slot.CHAT, "pack/hud/lore/smoke.png"),
                 image("lore_smoke_overlay", LORE_SMOKE_OVERLAY, Slot.CHAT, "pack/hud/lore/smoke_overlay.png"),
+                image("lore_pulsing", LORE_PULSING, Slot.CHAT, "pack/hud/lore/pulsing.png"),
+                image("lore_pulsing_overlay", LORE_PULSING_OVERLAY, Slot.CHAT, "pack/hud/lore/pulsing_overlay.png"),
+                image("lore_stationary", LORE_STATIONARY, Slot.CHAT, "pack/hud/lore/stationary.png"),
+                image("lore_stationary_overlay", LORE_STATIONARY_OVERLAY, Slot.CHAT, "pack/hud/lore/stationary_overlay.png"),
                 image("chat_player", CHAT_PLAYER, Slot.CHAT, "pack/gui/kit_icon.png"),
                 image("chat_check", CHAT_CHECK, Slot.CHAT, "pack/hud/chat_tick_small.png"),
                 image("chat_warning_aqua", CHAT_WARNING_AQUA, Slot.CHAT, "pack/hud/chat_warning_aqua.png"),

@@ -28,7 +28,8 @@ public final class LoreIcons {
             case "potion" -> d.material() == Material.SPLASH_POTION || d.material() == Material.LINGERING_POTION
                     ? new char[]{HudGlyphs.LORE_SPLASH, HudGlyphs.LORE_SPLASH_OVERLAY}
                     : new char[]{HudGlyphs.LORE_POTION, HudGlyphs.LORE_POTION_OVERLAY};
-            case "pulsing_potion", "stationary_potion" -> new char[]{HudGlyphs.LORE_THROWABLE, HudGlyphs.LORE_THROWABLE_OVERLAY};
+            case "pulsing_potion" -> new char[]{HudGlyphs.LORE_PULSING, HudGlyphs.LORE_PULSING_OVERLAY};
+            case "stationary_potion" -> new char[]{HudGlyphs.LORE_STATIONARY, HudGlyphs.LORE_STATIONARY_OVERLAY};
             case "throwable_potion" -> d.name().contains("Splash") || d.id().contains("splash")
                     ? new char[]{HudGlyphs.LORE_SPLASH, HudGlyphs.LORE_SPLASH_OVERLAY}
                     : new char[]{HudGlyphs.LORE_THROWABLE, HudGlyphs.LORE_THROWABLE_OVERLAY};
@@ -67,6 +68,7 @@ public final class LoreIcons {
     private static int iconWidth() {
         int w = 0;
         for (char c = HudGlyphs.LORE_COBWEB; c < HudGlyphs.LORE_HEART; c++) w = Math.max(w, ChatStyle.advance(c));
+        w = Math.max(w, Math.max(ChatStyle.advance(HudGlyphs.LORE_PULSING), ChatStyle.advance(HudGlyphs.LORE_STATIONARY)));
         return w;
     }
 
