@@ -120,7 +120,10 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
         match.bus().subscribe(MatchFlowEvent.class, e -> {
             if (e instanceof MatchFlowEvent.PlayerEliminated el) {
                 UUID killer = el.cause() == dev.tactical.engine.match.EliminationCause.KILLED ? el.killer() : null;
-                feed.add(match, killer, el.victim(), match.takeKillWeapon(el.victim()).orElse(null));
+                String method = match.takeFeedMethod(el.victim()).orElse(
+                        el.cause() == dev.tactical.engine.match.EliminationCause.OUT_OF_BOUNDS ? "void" : "generic");
+                match.takeKillWeapon(el.victim()); // (the feed shows the kill method, not the weapon)
+                feed.add(match, killer, el.victim(), method);
             }
             update(match);
             if (e instanceof MatchFlowEvent.MatchEnded end) showResults(match, end);

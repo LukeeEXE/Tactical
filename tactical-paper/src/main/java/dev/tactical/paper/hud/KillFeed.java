@@ -115,9 +115,9 @@ public final class KillFeed {
     // ------------------------------------------------------------------ entries
 
     /** Adds a kill (killer may be null: the victim died on their own) and drops the oldest rows over the limit. */
-    public void add(GameMatch match, UUID killer, UUID victim, ItemStack weapon) {
+    public void add(GameMatch match, UUID killer, UUID victim, String method) {
         HudConfig h = config.hud();
-        Row row = row(match, killer, victim, weapon);
+        Row row = row(match, killer, victim, method);
         if (row == null) return;
         Deque<Entry> d = feeds.computeIfAbsent(match.id(), k -> new ArrayDeque<>());
         synchronized (d) {
@@ -174,7 +174,7 @@ public final class KillFeed {
 
     // ------------------------------------------------------------------ drawing
 
-    private Row row(GameMatch match, UUID killer, UUID victim, ItemStack weapon) {
+    private Row row(GameMatch match, UUID killer, UUID victim, String method) {
         MatchMember v = match.member(victim).orElse(null);
         if (v == null) return null;
         MatchMember k = killer == null || killer.equals(victim) ? null : match.member(killer).orElse(null);
@@ -183,7 +183,7 @@ public final class KillFeed {
         int victimStart = 0;
         if (k != null) {
             Name kn = name(k.name());
-            Icon icon = icon(weapon);
+            Icon icon = methodIcon(method);
             int inner = PAD + HEAD + GAP + kn.width() + (icon == null ? 0 : GAP + icon.width()) + 2;
             int width = inner + HudGlyphs.STRIP_POINT; // pointed right end
             b.append(HudShapes.rect(HudGlyphs.STRIP_POINT_RIGHT, width, FONT, TeamStyle.color(k.team())))
@@ -201,7 +201,10 @@ public final class KillFeed {
         b.append(TextOffsets.space(victimStart - x))
                 .append(HudShapes.rect(HudGlyphs.FEED_VICTIM, vInner, FONT, TeamStyle.color(v.team())))
                 .append(TextOffsets.space(-vInner + lead));
-        if (ownDeath) b.append(ChatStyle.icon(HudGlyphs.CHAT_KILL)).append(TextOffsets.space(9 - ChatStyle.advance(HudGlyphs.CHAT_KILL) + GAP));
+        if (ownDeath) {
+            char g = ownDeathGlyph(method);
+            b.append(ChatStyle.icon(g)).append(TextOffsets.space(9 - ChatStyle.advance(g) + GAP));
+        }
         b.append(head(v)).append(TextOffsets.space(GAP)).append(vn.component()).append(TextOffsets.space(PAD + 1));
         int width = victimStart + vInner;
         return new Row(b.build().shadowColor(ShadowColor.none()), width);
@@ -236,6 +239,26 @@ public final class KillFeed {
      * The weapon's icon: the tooltip icon of utility items (tinted potions, TNT, cobwebs...), else the item's own
      * texture as an inline sprite (custom weapons: their tactical:item texture).
      */
+    /** Kill method -> its feed icon: melee, ranged (bows, crossbows, tridents, projectiles), fall / void, else utility. */
+    static char methodGlyph(String method) {
+        return switch (method == null ? "generic" : method) {
+            case "melee", "thorns" -> HudGlyphs.FEED_MELEE;
+            case "bow", "trident", "projectile" -> HudGlyphs.FEED_RANGED;
+            case "fall", "void" -> HudGlyphs.FEED_FALL;
+            default -> HudGlyphs.FEED_UTILITY;
+        };
+    }
+
+    private static Icon methodIcon(String method) {
+        char g = methodGlyph(method);
+        return new Icon(ChatStyle.icon(g), ChatStyle.advance(g));
+    }
+
+    /** A death without a killer: the fall icon for falls / the void, the skull otherwise. */
+    private static char ownDeathGlyph(String method) {
+        return "fall".equals(method) || "void".equals(method) ? HudGlyphs.FEED_FALL : HudGlyphs.CHAT_KILL;
+    }
+
     private Icon icon(ItemStack item) {
         if (item == null || item.getType().isAir()) return null;
         String id = item.hasItemMeta() ? item.getItemMeta().getPersistentDataContainer().get(ITEM_ID, PersistentDataType.STRING) : null;

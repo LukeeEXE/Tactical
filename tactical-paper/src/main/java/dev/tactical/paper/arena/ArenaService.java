@@ -242,6 +242,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
             victimArena.weaponDrops().dropFrom(victim); // their melee and ranged weapon stay on the ground
         }
         m.setKillMethod(victim.getUniqueId(), method);
+        m.setFeedMethod(victim.getUniqueId(), method);
         m.setKillWeapon(victim.getUniqueId(), attacker == null ? null : KillMethods.weapon(e, attacker));
         m.flow().eliminate(victim.getUniqueId(), attackerId, cause);
     }

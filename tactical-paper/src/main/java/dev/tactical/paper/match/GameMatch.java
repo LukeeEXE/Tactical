@@ -45,6 +45,17 @@ public final class GameMatch {
         else killWeapons.put(victim, weapon.clone());
     }
 
+    /** How each player was last eliminated, kept separately for the kill feed (the chat takes its own copy). */
+    private final java.util.Map<java.util.UUID, String> feedMethods = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public void setFeedMethod(java.util.UUID victim, String method) {
+        feedMethods.put(victim, method);
+    }
+
+    public java.util.Optional<String> takeFeedMethod(java.util.UUID victim) {
+        return java.util.Optional.ofNullable(feedMethods.remove(victim));
+    }
+
     public java.util.Optional<org.bukkit.inventory.ItemStack> takeKillWeapon(java.util.UUID victim) {
         return java.util.Optional.ofNullable(killWeapons.remove(victim));
     }

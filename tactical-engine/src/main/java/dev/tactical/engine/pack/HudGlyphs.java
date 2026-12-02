@@ -75,6 +75,8 @@ public final class HudGlyphs {
     /** Tooltip icons of the pulsing and stationary potions (bottle + liquid overlay tinted in the item colour). */
     public static final char LORE_PULSING = '\uE26B', LORE_PULSING_OVERLAY = '\uE26C', LORE_STATIONARY = '\uE26D',
             LORE_STATIONARY_OVERLAY = '\uE26E';
+    /** Kill feed: how a player was eliminated (melee, ranged, utility, fall / void). */
+    public static final char FEED_MELEE = '\uE26F', FEED_RANGED = '\uE270', FEED_UTILITY = '\uE271', FEED_FALL = '\uE272';
     /** Mouse icons on the second line of the spectator panel (action bar). */
     public static final char SPEC_MOUSE_LEFT = '\uE230', SPEC_MOUSE_RIGHT = '\uE231';
     /** Clickable 49x7 chat buttons (forfeit vote). */
@@ -208,6 +210,10 @@ public final class HudGlyphs {
                 image("lore_pulsing_overlay", LORE_PULSING_OVERLAY, Slot.CHAT, "pack/hud/lore/pulsing_overlay.png"),
                 image("lore_stationary", LORE_STATIONARY, Slot.CHAT, "pack/hud/lore/stationary.png"),
                 image("lore_stationary_overlay", LORE_STATIONARY_OVERLAY, Slot.CHAT, "pack/hud/lore/stationary_overlay.png"),
+                image("feed_melee", FEED_MELEE, Slot.CHAT, "pack/hud/feed/melee.png"),
+                image("feed_ranged", FEED_RANGED, Slot.CHAT, "pack/hud/feed/ranged.png"),
+                image("feed_utility", FEED_UTILITY, Slot.CHAT, "pack/hud/feed/utility.png"),
+                image("feed_fall", FEED_FALL, Slot.CHAT, "pack/hud/feed/fall.png"),
                 image("chat_player", CHAT_PLAYER, Slot.CHAT, "pack/gui/kit_icon.png"),
                 image("chat_check", CHAT_CHECK, Slot.CHAT, "pack/hud/chat_tick_small.png"),
                 image("chat_warning_aqua", CHAT_WARNING_AQUA, Slot.CHAT, "pack/hud/chat_warning_aqua.png"),

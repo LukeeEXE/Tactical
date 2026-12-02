@@ -594,3 +594,8 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Elimination sounds | The killer hears kill_1..kill_4 for their 1st..4th+ elimination of the round, and the ace sound when they eliminate the whole enemy team alone | 🟡 needs a client test |
 | Countdown | 3, 2, 1 play countdown_tick (5 and 4 silent); when the round goes live: "GO!" title (green, bold) + countdown_go | 🟡 |
 | Round end | Title "Round Won" (lime) / "Round Lost" (red), subtitle in grey: Bomb Defused / Enemy Defused, Bomb Detonated, Enemy Team Wiped / Team Wiped, Time Ran Out; round_victory / round_loss sound | 🟡 needs a client test |
+
+### Kill feed method icons
+| Change | Detail | Status |
+|---|---|---|
+| Kill method icon | The kill feed shows how the kill happened instead of the weapon: melee (swords, axes, daggers), ranged (bows, crossbows, tridents, projectiles), utility (throwables, potions, TNT, effects, everything else), fall (falls, the void). Deaths without a killer: the fall icon for falls / the void, the skull otherwise | 🟡 needs a client test |
