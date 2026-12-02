@@ -439,7 +439,14 @@ public final class ThrowableService implements Listener {
         boolean positive = d.polarity() == ItemEffect.Polarity.POSITIVE;
         Player source = Bukkit.getPlayer(thrower);
         int hit = 0;
-        for (MatchMember mm : m.members()) {
+        // revealing (the glowing throwable): opponents around the burst and not behind blocks glow for the thrower's team
+        for (ItemEffect e : d.effects()) {
+            if (e instanceof TimedEffect te && te.kind() == TimedEffect.Kind.REVEALING && source != null && TimedEffects.get() != null) {
+                hit += TimedEffects.get().reveal(at, source, te.radius());
+            }
+        }
+        boolean onlyReveal = d.effects().stream().allMatch(e -> e instanceof TimedEffect te && te.kind() == TimedEffect.Kind.REVEALING);
+        for (MatchMember mm : onlyReveal ? List.<MatchMember>of() : m.members()) {
             Player t = Bukkit.getPlayer(mm.uuid());
             if (t == null || !t.getWorld().equals(w)) continue;
             if (!m.flow().participant(mm.uuid()).map(Participant::active).orElse(false)) continue;
@@ -456,6 +463,7 @@ public final class ThrowableService implements Listener {
             Player by2 = source != null ? source : t;
             CustomEffects.withItemColor(c, () -> {
                 for (ItemEffect e : d.effects()) {
+                    if (e instanceof TimedEffect te && te.kind() == TimedEffect.Kind.REVEALING) continue; // done above
                     if (e instanceof FlashItemEffect ? sees : inRadius) applyHealing(e, t, by2, thrower);
                 }
             });

@@ -242,6 +242,8 @@ final class SmokeVeil {
                 promise.trySuccess();
                 return;
             }
+            TimedEffects.Illusion illusion = TimedEffects.illusion(viewer);
+            if (illusion != null) msg = illusionRewrite(msg, illusion); // illusion: full health, the bought utility
             Object out = msg;
             if (!broken && !modes.isEmpty()) {
                 try {
@@ -252,6 +254,75 @@ final class SmokeVeil {
             }
             super.write(ctx, out, promise);
         }
+    }
+
+    private Class<?> healthPacket, slotPacket, contentPacket, playerInvPacket;
+    private Constructor<?> newHealth, newSlot, newContent, newPlayerInv;
+    private Method hFood, hSat, sContainer, sState, sSlot, cContainer, cState, cItems, cCarried, piSlot;
+    private boolean illusionBroken;
+
+    /** Rewrites what an illusioned player is sent: health always full, utility slots as when the buy phase ended. */
+    private Object illusionRewrite(Object msg, TimedEffects.Illusion il) {
+        if (illusionBroken) return msg;
+        try {
+            if (healthPacket == null) {
+                ClassLoader cl = plugin.getServer().getClass().getClassLoader();
+                String g = "net.minecraft.network.protocol.game.";
+                Class<?> nmsItem = Class.forName("net.minecraft.world.item.ItemStack", true, cl);
+                healthPacket = Class.forName(g + "ClientboundSetHealthPacket", true, cl);
+                newHealth = healthPacket.getConstructor(float.class, int.class, float.class);
+                hFood = healthPacket.getMethod("getFood");
+                hSat = healthPacket.getMethod("getSaturation");
+                slotPacket = Class.forName(g + "ClientboundContainerSetSlotPacket", true, cl);
+                newSlot = slotPacket.getConstructor(int.class, int.class, int.class, nmsItem);
+                sContainer = slotPacket.getMethod("getContainerId");
+                sState = slotPacket.getMethod("getStateId");
+                sSlot = slotPacket.getMethod("getSlot");
+                contentPacket = Class.forName(g + "ClientboundContainerSetContentPacket", true, cl);
+                newContent = contentPacket.getConstructor(int.class, int.class, List.class, nmsItem);
+                cContainer = contentPacket.getMethod("containerId");
+                cState = contentPacket.getMethod("stateId");
+                cItems = contentPacket.getMethod("items");
+                cCarried = contentPacket.getMethod("carriedItem");
+                playerInvPacket = Class.forName(g + "ClientboundSetPlayerInventoryPacket", true, cl);
+                newPlayerInv = playerInvPacket.getConstructor(int.class, nmsItem);
+                piSlot = playerInvPacket.getMethod("slot");
+            }
+            Class<?> c = msg.getClass();
+            if (c == healthPacket) return newHealth.newInstance(il.health(), hFood.invoke(msg), hSat.invoke(msg));
+            if (c == playerInvPacket) {
+                Object fake = il.items().get((int) piSlot.invoke(msg));
+                return fake == null ? msg : newPlayerInv.newInstance(piSlot.invoke(msg), fake);
+            }
+            if (c == slotPacket && (int) sContainer.invoke(msg) == 0) {
+                int menuSlot = (int) sSlot.invoke(msg);
+                Object fake = il.items().get(inventorySlot(menuSlot));
+                return fake == null ? msg : newSlot.newInstance(0, sState.invoke(msg), menuSlot, fake);
+            }
+            if (c == contentPacket && (int) cContainer.invoke(msg) == 0) {
+                List<Object> items = new ArrayList<>((List<?>) cItems.invoke(msg));
+                boolean changed = false;
+                for (int menuSlot = 0; menuSlot < items.size(); menuSlot++) {
+                    Object fake = il.items().get(inventorySlot(menuSlot));
+                    if (fake != null) {
+                        items.set(menuSlot, fake);
+                        changed = true;
+                    }
+                }
+                return changed ? newContent.newInstance(0, cState.invoke(msg), items, cCarried.invoke(msg)) : msg;
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            illusionBroken = true;
+            plugin.getLogger().log(Level.WARNING, "[effects] illusion packet rewriting unavailable", e);
+        }
+        return msg;
+    }
+
+    /** Player inventory menu slot -> inventory index (hotbar 36..44 -> 0..8, main 9..35 stay), or -1. */
+    private static int inventorySlot(int menuSlot) {
+        if (menuSlot >= 36 && menuSlot <= 44) return menuSlot - 36;
+        if (menuSlot >= 9 && menuSlot <= 35) return menuSlot;
+        return -1;
     }
 
     private Class<?> soundPacket, soundEntityPacket;

@@ -7,7 +7,7 @@
 #   offhand:            false = cannot be held in the offhand
 #   block:              right-click blocks like a 1.8 sword: { melee: 0.5, projectiles: 0.33, knockback: 0.75 } =
 #                       50% less melee damage, 33% less projectile damage, 75% less knockback while blocking
-schema-version: 11
+schema-version: 12
 items:
   long_bow:
     type: weapon

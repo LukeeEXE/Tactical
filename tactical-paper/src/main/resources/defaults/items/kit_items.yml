@@ -1,7 +1,7 @@
 # Items of the kit roster (base kits and kit shops, see kits/*.yml). Same options as the other item files: shots.yml
 # (shots), throwable_potions.yml (burst on impact), throwables.yml (timed), lingering_potions.yml and smoke_potions.yml.
 # Every item uses the vanilla colour of its first effect.
-schema-version: 11
+schema-version: 12
 items:
   # --------------------------------------------------------------- drinkable potions (type: potion, vanilla bottle)
   speed_potion:
@@ -58,11 +58,12 @@ items:
     material: potion
     name: "<white>Throwable Potion of Glowing"
     description:
-      - "Opponents in <white>4 blocks</white> glow through walls"
-      - "for <white><duration></white>."
+      - "Opponents within <white>15 blocks</white> of the burst (not"
+      - "behind walls) glow for your team for <white>1s</white>, and"
+      - "again <white>5s</white> later."
     radius: 4
     effects:
-      - { type: potion, effect: glowing, level: 1, duration-ticks: 200, polarity: negative }
+      - { type: revealing, radius: 15 }
   flash_throwable_potion:
     type: throwable_potion
     material: potion

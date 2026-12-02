@@ -203,7 +203,8 @@ public final class NametagService implements Service, Listener {
                 seen = false;
             }
             show(viewer, tag.name, seen);
-            show(viewer, tag.health, seen && damage.canSeeHealth(match, viewer.getUniqueId(), owner.getUniqueId()));
+            show(viewer, tag.health, seen && damage.canSeeHealth(match, viewer.getUniqueId(), owner.getUniqueId())
+                    && !dev.tactical.paper.item.TimedEffects.illusioned(viewer.getUniqueId())); // illusion: no health bars
         }
     }
 

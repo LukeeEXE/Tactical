@@ -1,5 +1,6 @@
 package dev.tactical.paper.item;
 
+import dev.tactical.engine.match.MatchFlowEvent;
 import dev.tactical.engine.match.Participant;
 import dev.tactical.paper.match.GameMatch;
 import dev.tactical.paper.match.MatchMember;
@@ -22,6 +23,8 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
@@ -32,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -39,37 +43,54 @@ import java.util.concurrent.ThreadLocalRandom;
  * State of the custom effects in {@link TimedEffect}: what each player has and until when, plus the listeners and the
  * per-tick work they need. Effects end early when the player dies, leaves, is cleansed or the round is over.
  */
-public final class TimedEffects implements Listener {
+public final class TimedEffects implements Listener, dev.tactical.paper.match.MatchLifecycleHook {
 
     private static TimedEffects instance;
 
-    /** Opponents within this many blocks glow for a seeking player. */
-    static final double SEEK_RADIUS = 15;
-    /** Seeking: each pulse lasts this long, the second one starts this long after the first. */
-    static final int SEEK_PULSE_TICKS = 20, SEEK_SECOND_PULSE = 100;
+    /** Revealing: each pulse lasts this long, the second one starts this long after the first. */
+    static final int REVEAL_PULSE_TICKS = 20, REVEAL_SECOND_PULSE = 100;
     static final double VULNERABILITY = 1.25, WEAKNESS_DAMAGE = 0.75, WEAKNESS_MINING = -0.75;
+    /** Freezing: jump height x0.5 = jump strength x0.707; 1 damage (half a heart) every 40 ticks. */
+    static final double FREEZE_JUMP = Math.sqrt(0.5) - 1;
+    static final int FREEZE_DAMAGE_EVERY = 40;
     static final String RING_SOUND = "effect.suppression";
 
     private final Plugin plugin;
     private final MatchService matches;
-    private final NamespacedKey miningKey;
+    private final NamespacedKey miningKey, jumpKey;
     private final Map<UUID, EnumMap<TimedEffect.Kind, Long>> until = new HashMap<>();
+    private final Map<UUID, UUID> sources = new HashMap<>(); // freezing: who froze them (kill credit)
     private final Map<UUID, Location> recallAnchor = new HashMap<>();
     private final Map<UUID, Integer> recallTotal = new HashMap<>();
-    /** Seeking: the ticks each player's next pulses fire at. */
-    private final Map<UUID, List<Long>> seekPulses = new HashMap<>();
-    /** viewer -> (target -> tick the glow ends). Read by the smoke veil on the main thread. */
+    /** Revealing bursts still to pulse. */
+    private final List<Reveal> reveals = new ArrayList<>();
+    /** viewer -> (target -> tick the glow ends). */
     private final Map<UUID, Map<UUID, Long>> revealed = new HashMap<>();
+    /** Freezing: the fake blue ice each frozen player is shown under their feet. */
+    private final Map<UUID, Set<Location>> ice = new HashMap<>();
+    /** Utility in each player's inventory when the buy phase ended (inventory slot -> stack), for illusions. */
+    private final Map<UUID, Map<Integer, ItemStack>> buySnapshot = new ConcurrentHashMap<>();
     /** Suppressed players (read on network threads). */
     private static final Set<UUID> SUPPRESSED = ConcurrentHashMap.newKeySet();
+    /** Players under an illusion and what their client is shown (read on network threads). */
+    private static final Map<UUID, Illusion> ILLUSIONS = new ConcurrentHashMap<>();
     private final BukkitTask task;
+
+    /** What an illusioned client sees: full health, and these (game) item stacks per inventory slot. */
+    record Illusion(float health, Map<Integer, Object> items) {
+    }
+
+    private record Reveal(Location origin, UUID source, double radius, long at) {
+    }
 
     TimedEffects(Plugin plugin, MatchService matches) {
         this.plugin = plugin;
         this.matches = matches;
         this.miningKey = new NamespacedKey(plugin, "weakness_mining");
+        this.jumpKey = new NamespacedKey(plugin, "freezing_jump");
         instance = this;
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
+        matches.addHook(this);
     }
 
     static TimedEffects get() {
@@ -78,6 +99,28 @@ public final class TimedEffects implements Listener {
 
     private static long now() {
         return Bukkit.getCurrentTick();
+    }
+
+    // ------------------------------------------------------------------ match hook: buy-phase snapshot
+
+    @Override
+    public CompletableFuture<Void> prepare(GameMatch match, MatchService.MatchRequest request) {
+        match.bus().subscribe(MatchFlowEvent.BuyPhaseEnded.class, e -> {
+            for (Player p : match.onlinePlayers()) {
+                Map<Integer, ItemStack> snap = new HashMap<>();
+                for (int i = 0; i < 36; i++) {
+                    ItemStack it = p.getInventory().getItem(i);
+                    if (isUtility(it)) snap.put(i, it.clone());
+                }
+                buySnapshot.put(p.getUniqueId(), snap);
+            }
+        });
+        return CompletableFuture.completedFuture(null);
+    }
+
+    @Override
+    public void teardown(GameMatch match) {
+        for (var m : match.members()) buySnapshot.remove(m.uuid());
     }
 
     // ------------------------------------------------------------------ queries
@@ -101,7 +144,7 @@ public final class TimedEffects implements Listener {
         return true;
     }
 
-    /** Whether {@code target} glows for {@code viewer} (seeking). */
+    /** Whether {@code target} glows for {@code viewer} (revealing). */
     public static boolean reveals(UUID viewer, UUID target) {
         TimedEffects t = instance;
         if (t == null) return false;
@@ -115,6 +158,15 @@ public final class TimedEffects implements Listener {
         return SUPPRESSED.contains(player);
     }
 
+    /** Whether the player is under an illusion (no health shown anywhere). */
+    public static boolean illusioned(UUID player) {
+        return ILLUSIONS.containsKey(player);
+    }
+
+    static Illusion illusion(UUID player) {
+        return ILLUSIONS.get(player);
+    }
+
     // ------------------------------------------------------------------ applying
 
     void apply(TimedEffect.Kind kind, Player target, Player source, int ticks) {
@@ -125,9 +177,8 @@ public final class TimedEffects implements Listener {
                 weave(target);
                 return;
             }
-            case SEEKING -> {
-                seekPulses.put(id, new ArrayList<>(List.of(now(), now() + SEEK_SECOND_PULSE)));
-                return;
+            case REVEALING -> {
+                return; // handled by reveal()
             }
             case RECALLING -> {
                 if (!has(id, kind)) recallAnchor.put(id, target.getLocation().clone()); // a second recall keeps the first spot
@@ -135,22 +186,71 @@ public final class TimedEffects implements Listener {
             }
             case SUPPRESSION -> {
                 target.stopAllSounds();
-                target.stopSound(net.kyori.adventure.sound.SoundStop.named(net.kyori.adventure.key.Key.key("tactical", RING_SOUND)));
                 SUPPRESSED.add(id);
                 target.playSound(net.kyori.adventure.sound.Sound.sound(net.kyori.adventure.key.Key.key("tactical", RING_SOUND),
                         net.kyori.adventure.sound.Sound.Source.VOICE, 0.7f, 1f)); // VOICE: let through by the mute
+                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks, 0, false, false, true));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, ticks + 20, 0, false, false, false)); // the screen distortion
             }
+            case CONSTRAINING -> constrainCooldowns(target, ticks);
             case WEAKNESS -> {
                 AttributeInstance mine = target.getAttribute(Attribute.BLOCK_BREAK_SPEED);
                 if (mine != null && mine.getModifier(miningKey) == null) {
-                    mine.addTransientModifier(new AttributeModifier(miningKey, WEAKNESS_MINING,
-                            AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+                    mine.addTransientModifier(new AttributeModifier(miningKey, WEAKNESS_MINING, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
                 }
             }
+            case LEVITATION -> target.addPotionEffect(new PotionEffect(PotionEffectType.LEVITATION, ticks, 0, false, false, true));
+            case FREEZING -> {
+                if (source != null) sources.put(id, source.getUniqueId());
+                AttributeInstance jump = target.getAttribute(Attribute.JUMP_STRENGTH);
+                if (jump != null && jump.getModifier(jumpKey) == null) {
+                    jump.addTransientModifier(new AttributeModifier(jumpKey, FREEZE_JUMP, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+                }
+                target.lockFreezeTicks(true);
+                target.setFreezeTicks(target.getMaxFreezeTicks()); // frozen hearts and the powdered snow overlay
+            }
+            case ILLUSION -> startIllusion(target);
             default -> { }
         }
         EnumMap<TimedEffect.Kind, Long> m = until.computeIfAbsent(id, k -> new EnumMap<>(TimedEffect.Kind.class));
         m.merge(kind, now() + ticks, Math::max);
+    }
+
+    /** Constraining: every utility item shows the hotbar cooldown sweep for the duration (and cannot be used). */
+    private static final Material[] UTILITY_MATERIALS = {Material.COBWEB, Material.TNT, Material.INFESTED_STONE, Material.GOLDEN_APPLE,
+            Material.ENCHANTED_GOLDEN_APPLE, Material.POTION, Material.SPLASH_POTION, Material.LINGERING_POTION};
+
+    private static void constrainCooldowns(Player p, int ticks) {
+        p.setCooldown(ItemService.SHOT_COOLDOWN_GROUP, Math.max(ticks, p.getCooldown(ItemService.SHOT_COOLDOWN_GROUP))); // custom items' group
+        for (Material m : UTILITY_MATERIALS) p.setCooldown(m, ticks);
+    }
+
+    private void startIllusion(Player p) {
+        Map<Integer, Object> items = new HashMap<>();
+        Map<Integer, ItemStack> snap = buySnapshot.getOrDefault(p.getUniqueId(), Map.of());
+        for (Map.Entry<Integer, ItemStack> e : snap.entrySet()) {
+            Object nms = nmsCopy(e.getValue());
+            if (nms != null) items.put(e.getKey(), nms);
+        }
+        var maxAttr = p.getAttribute(Attribute.MAX_HEALTH);
+        float max = (float) (maxAttr == null ? 20 : maxAttr.getValue());
+        ILLUSIONS.put(p.getUniqueId(), new Illusion(max, items));
+        p.sendHealthUpdate(max, p.getFoodLevel(), p.getSaturation()); // full hearts
+        p.updateInventory(); // rewritten on the way out: the bought utility looks untouched
+    }
+
+    private static java.lang.reflect.Method asNmsCopy;
+
+    private static Object nmsCopy(ItemStack it) {
+        try {
+            if (asNmsCopy == null) {
+                Class<?> craft = Class.forName("org.bukkit.craftbukkit.inventory.CraftItemStack", true, Bukkit.getServer().getClass().getClassLoader());
+                asNmsCopy = craft.getMethod("asNMSCopy", ItemStack.class);
+            }
+            return asNmsCopy.invoke(null, it);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
     }
 
     /** 2-3 cobwebs in free spots of the 3x3 area at the player's feet (journaled: removed at round reset). */
@@ -175,6 +275,52 @@ public final class TimedEffects implements Listener {
         p.getWorld().playSound(p.getLocation(), org.bukkit.Sound.BLOCK_WOOL_PLACE, 1f, 0.8f);
     }
 
+    /**
+     * Revealing (the glowing throwable / shot): opponents of {@code source} within {@code radius} of {@code origin},
+     * with no block in between, glow for the source's whole team for 1 s; checked again 5 s later. Returns how many
+     * opponents the first pulse reveals.
+     */
+    public int reveal(Location origin, Player source, double radius) {
+        if (source == null) return 0;
+        int n = pulse(origin, source.getUniqueId(), radius);
+        reveals.add(new Reveal(origin.clone(), source.getUniqueId(), radius, now() + REVEAL_SECOND_PULSE));
+        return n;
+    }
+
+    private int pulse(Location origin, UUID sourceId, double radius) {
+        GameMatch m = matches.matchOf(sourceId).orElse(null);
+        MatchMember me = m == null ? null : m.member(sourceId).orElse(null);
+        if (me == null) return 0;
+        List<UUID> viewers = new ArrayList<>();
+        for (MatchMember mm : m.members()) if (mm.team() == me.team()) viewers.add(mm.uuid());
+        int n = 0;
+        for (MatchMember mm : m.members()) {
+            if (mm.team() == me.team()) continue;
+            Player t = Bukkit.getPlayer(mm.uuid());
+            if (t == null || !t.getWorld().equals(origin.getWorld())) continue;
+            if (!m.flow().participant(mm.uuid()).map(Participant::active).orElse(false)) continue;
+            if (!inSight(origin, t, radius)) continue;
+            n++;
+            for (UUID v : viewers) revealed.computeIfAbsent(v, k -> new HashMap<>()).put(t.getUniqueId(), now() + REVEAL_PULSE_TICKS);
+            CustomEffects.playEffectSound(t, "glowing");
+        }
+        Player src = Bukkit.getPlayer(sourceId);
+        if (src != null) src.playSound(src.getLocation(), org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 1.6f);
+        return n;
+    }
+
+    /** Within the radius of the origin, with nothing solid between the origin and the player's eyes or body. */
+    private static boolean inSight(Location origin, Player t, double radius) {
+        for (Location target : new Location[]{t.getEyeLocation(), t.getLocation().add(0, 0.9, 0)}) {
+            org.bukkit.util.Vector to = target.toVector().subtract(origin.toVector());
+            double d = to.length();
+            if (d > radius) continue;
+            if (d < 0.5) return true;
+            if (origin.getWorld().rayTraceBlocks(origin, to.normalize(), d, org.bukkit.FluidCollisionMode.NEVER, true) == null) return true;
+        }
+        return false;
+    }
+
     // ------------------------------------------------------------------ ending
 
     /** Ends every effect on the player (cleanse, death, round over). */
@@ -182,7 +328,6 @@ public final class TimedEffects implements Listener {
         UUID id = p.getUniqueId();
         EnumMap<TimedEffect.Kind, Long> m = until.remove(id);
         if (m != null) for (TimedEffect.Kind k : m.keySet()) end(p, k, false);
-        seekPulses.remove(id);
         revealed.remove(id);
     }
 
@@ -209,10 +354,35 @@ public final class TimedEffects implements Listener {
             case SUPPRESSION -> {
                 SUPPRESSED.remove(id);
                 p.stopSound(net.kyori.adventure.sound.SoundStop.named(net.kyori.adventure.key.Key.key("tactical", RING_SOUND)));
+                p.removePotionEffect(PotionEffectType.SLOWNESS);
+                p.removePotionEffect(PotionEffectType.NAUSEA);
+            }
+            case CONSTRAINING -> {
+                if (!expired) { // cleansed early: the cooldown sweep goes too
+                    p.setCooldown(ItemService.SHOT_COOLDOWN_GROUP, 0);
+                    for (Material mat : UTILITY_MATERIALS) p.setCooldown(mat, 0);
+                }
             }
             case WEAKNESS -> {
                 AttributeInstance mine = p.getAttribute(Attribute.BLOCK_BREAK_SPEED);
                 if (mine != null) mine.removeModifier(miningKey);
+            }
+            case LEVITATION -> {
+                p.removePotionEffect(PotionEffectType.LEVITATION);
+                CustomEffects.noFallDamageUntilLanded(p); // floating down is not a fall
+            }
+            case FREEZING -> {
+                sources.remove(id);
+                AttributeInstance jump = p.getAttribute(Attribute.JUMP_STRENGTH);
+                if (jump != null) jump.removeModifier(jumpKey);
+                p.lockFreezeTicks(false);
+                p.setFreezeTicks(0);
+                restoreIce(p, Set.of());
+            }
+            case ILLUSION -> {
+                ILLUSIONS.remove(id);
+                p.sendHealthUpdate(); // the real health
+                p.updateInventory(); // the real items
             }
             default -> { }
         }
@@ -233,6 +403,7 @@ public final class TimedEffects implements Listener {
             if (p == null) {
                 until.remove(id);
                 SUPPRESSED.remove(id);
+                ILLUSIONS.remove(id);
                 continue;
             }
             if (!alive(p)) {
@@ -245,50 +416,64 @@ public final class TimedEffects implements Listener {
                 if (u <= now) {
                     m.remove(k);
                     end(p, k, true);
-                } else if (k == TimedEffect.Kind.RECALLING) {
-                    int total = Math.max(1, recallTotal.getOrDefault(id, 200));
-                    float left = (u - now) / (float) total;
-                    p.sendExperienceChange(Math.max(0f, Math.min(1f, left)), (int) Math.ceil((u - now) / 20.0)); // countdown
+                    continue;
+                }
+                switch (k) {
+                    case RECALLING -> {
+                        int total = Math.max(1, recallTotal.getOrDefault(id, 200));
+                        float left = (u - now) / (float) total;
+                        p.sendExperienceChange(Math.max(0f, Math.min(1f, left)), (int) Math.ceil((u - now) / 20.0)); // countdown
+                    }
+                    case FREEZING -> tickFreezing(p, u, now);
+                    default -> { }
                 }
             }
             if (m.isEmpty()) until.remove(id);
         }
-        // seeking pulses
-        for (UUID id : new ArrayList<>(seekPulses.keySet())) {
-            Player p = Bukkit.getPlayer(id);
-            List<Long> pulses = seekPulses.get(id);
-            if (p == null || !alive(p)) {
-                seekPulses.remove(id);
-                revealed.remove(id);
-                continue;
-            }
-            if (!pulses.isEmpty() && pulses.get(0) <= now) {
-                pulses.remove(0);
-                pulse(p);
-            }
-            if (pulses.isEmpty() && !revealed.containsKey(id)) seekPulses.remove(id);
+        // revealing: second pulses
+        for (Reveal r : new ArrayList<>(reveals)) {
+            if (r.at() > now) continue;
+            reveals.remove(r);
+            pulse(r.origin(), r.source(), r.radius());
         }
-        revealed.values().removeIf(m -> {
-            m.values().removeIf(end -> end <= now);
-            return m.isEmpty();
+        revealed.values().removeIf(mm -> {
+            mm.values().removeIf(end -> end <= now);
+            return mm.isEmpty();
         });
     }
 
-    /** One seeking pulse: every living opponent within 15 blocks glows for this player for a second. */
-    private void pulse(Player viewer) {
-        GameMatch m = matches.matchOf(viewer.getUniqueId()).orElse(null);
-        MatchMember me = m == null ? null : m.member(viewer.getUniqueId()).orElse(null);
-        if (me == null) return;
-        Map<UUID, Long> shown = revealed.computeIfAbsent(viewer.getUniqueId(), k -> new HashMap<>());
-        for (MatchMember mm : m.members()) {
-            if (mm.team() == me.team()) continue;
-            Player t = Bukkit.getPlayer(mm.uuid());
-            if (t == null || !t.getWorld().equals(viewer.getWorld())) continue;
-            if (!m.flow().participant(mm.uuid()).map(Participant::active).orElse(false)) continue;
-            if (t.getLocation().distanceSquared(viewer.getLocation()) > SEEK_RADIUS * SEEK_RADIUS) continue;
-            shown.put(t.getUniqueId(), now() + SEEK_PULSE_TICKS);
+    private void tickFreezing(Player p, long until, long now) {
+        p.setFreezeTicks(p.getMaxFreezeTicks());
+        if ((until - now) % FREEZE_DAMAGE_EVERY == 0) {
+            UUID src = sources.get(p.getUniqueId());
+            Player by = src == null ? null : Bukkit.getPlayer(src);
+            dev.tactical.paper.arena.KillMethods.pending(p, "freezing", by);
+            p.damage(1.0, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.FREEZE).build());
         }
-        viewer.playSound(viewer.getLocation(), org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 1.6f);
+        // sliding: the blocks under their feet look like blue ice to them (the client's physics use it)
+        Set<Location> want = new HashSet<>();
+        Location feet = p.getLocation();
+        Block under = feet.clone().subtract(0, 0.2, 0).getBlock();
+        if (!under.isPassable()) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    Block b = under.getRelative(dx, 0, dz);
+                    if (!b.isPassable() && b.getType().isOccluding()) want.add(b.getLocation());
+                }
+            }
+        }
+        Set<Location> had = ice.getOrDefault(p.getUniqueId(), Set.of());
+        org.bukkit.block.data.BlockData blue = Material.BLUE_ICE.createBlockData();
+        for (Location l : want) if (!had.contains(l)) p.sendBlockChange(l, blue);
+        restoreIce(p, want);
+        ice.put(p.getUniqueId(), want);
+    }
+
+    /** Shows the real blocks again where the fake ice no longer belongs. */
+    private void restoreIce(Player p, Set<Location> keep) {
+        Set<Location> had = ice.remove(p.getUniqueId());
+        if (had == null) return;
+        for (Location l : had) if (!keep.contains(l)) p.sendBlockChange(l, l.getBlock().getBlockData());
     }
 
     // ------------------------------------------------------------------ listeners
@@ -303,6 +488,19 @@ public final class TimedEffects implements Listener {
         if (has(victim.getUniqueId(), TimedEffect.Kind.VULNERABILITY)) f *= VULNERABILITY;
         if (has(attacker.getUniqueId(), TimedEffect.Kind.WEAKNESS)) f *= WEAKNESS_DAMAGE;
         if (f != 1) e.setDamage(e.getDamage() * f);
+    }
+
+    /** Vanilla freezing (powdered snow) does not hurt: only the effect's own ticks do. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onVanillaFreeze(EntityDamageEvent e) {
+        if (e.getCause() == EntityDamageEvent.DamageCause.FREEZE && e.getEntity() instanceof Player p
+                && has(p.getUniqueId(), TimedEffect.Kind.FREEZING) && !"freezing".equals(pendingFreeze(p))) {
+            e.setCancelled(true);
+        }
+    }
+
+    private static String pendingFreeze(Player p) {
+        return dev.tactical.paper.arena.KillMethods.pendingMethod(p.getUniqueId());
     }
 
     /** Constraining: no utility (custom items, potions, cobwebs, TNT, construction blocks, golden apples). */
@@ -327,21 +525,20 @@ public final class TimedEffects implements Listener {
         }
     }
 
-    private static boolean isUtility(ItemStack it) {
+    static boolean isUtility(ItemStack it) {
         if (it == null || it.getType().isAir()) return false;
         Material m = it.getType();
         ItemCategory c = ItemCategory.of(m);
         if (c == ItemCategory.WEAPON || c == ItemCategory.ARMOR || c == ItemCategory.AMMO) return false;
-        return m == Material.COBWEB || m == Material.TNT || m == Material.INFESTED_STONE || m == Material.GOLDEN_APPLE
-                || m == Material.ENCHANTED_GOLDEN_APPLE || m == Material.POTION || m == Material.SPLASH_POTION
-                || m == Material.LINGERING_POTION || (it.hasItemMeta() && it.getItemMeta().getPersistentDataContainer()
-                        .has(new NamespacedKey("tactical", "item_id")));
+        for (Material u : UTILITY_MATERIALS) if (u == m) return true;
+        return it.hasItemMeta() && it.getItemMeta().getPersistentDataContainer().has(new NamespacedKey("tactical", "item_id"));
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         clear(e.getPlayer());
         SUPPRESSED.remove(e.getPlayer().getUniqueId());
+        ILLUSIONS.remove(e.getPlayer().getUniqueId());
     }
 
     void shutdown() {
@@ -352,13 +549,7 @@ public final class TimedEffects implements Listener {
         }
         until.clear();
         SUPPRESSED.clear();
+        ILLUSIONS.clear();
         instance = null;
-    }
-
-    /** For the effects' colour / description helpers: the kinds every effect type id maps to. */
-    static Set<String> ids() {
-        Set<String> s = new HashSet<>();
-        for (TimedEffect.Kind k : TimedEffect.Kind.values()) s.add(k.id());
-        return s;
     }
 }

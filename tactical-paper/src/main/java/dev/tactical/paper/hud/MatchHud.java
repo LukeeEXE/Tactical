@@ -232,14 +232,17 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
             Component under = mine.isPresent() ? progressWidget(mine.get()) : bomb;
             Component textRow = Component.text().append(time).append(under).build().shadowColor(ShadowColor.none());
             Component ownStrip = strip(match, viewer, true, null); // teammates' health always shows
+            Component ownStripNoHealth = null; // for players under an illusion: no health lines
             for (MatchMember member : match.members()) {
                 if (member.team() != viewer || member.virtual() || Bukkit.getPlayer(member.uuid()) == null) continue;
+                boolean illusion = dev.tactical.paper.item.TimedEffects.illusioned(member.uuid());
+                if (illusion && ownStripNoHealth == null) ownStripNoHealth = strip(match, viewer, true, NO_HEALTH);
                 Component row = Component.text()
-                        .append(ownStrip).append(TextOffsets.space(gap))
+                        .append(illusion ? ownStripNoHealth : ownStrip).append(TextOffsets.space(gap))
                         .append(scoreBox(f, viewer)).append(TextOffsets.space(gap))
                         .append(timerSlot).append(TextOffsets.space(gap))
                         .append(scoreBox(f, viewer.other())).append(TextOffsets.space(gap))
-                        .append(strip(match, viewer.other(), false, member.uuid()))
+                        .append(strip(match, viewer.other(), false, illusion ? NO_HEALTH : member.uuid()))
                         .build()
                         .shadowColor(ShadowColor.none());
                 Player viewerPlayer = Bukkit.getPlayer(member.uuid());
@@ -316,6 +319,9 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
      * player a 1 px line as wide as the head shows their health in % of their maximum (absorption ignored): white,
      * red below 5 hearts.
      */
+    /** As {@code healthViewer}: no health line at all (illusion). */
+    private static final UUID NO_HEALTH = new UUID(0, 0);
+
     /** {@code healthViewer}: only show health lines this player may see (opponents they hurt); null = all. */
     private Component strip(GameMatch match, TeamId team, boolean leftSide, UUID healthViewer) {
         HudConfig h = config.hud();
@@ -339,8 +345,8 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
                 row.append(Component.text(String.valueOf(HudGlyphs.BAR_SKULL)).font(font).color(NamedTextColor.WHITE));
                 iconAdvance = 9;
             } else {
-                if (healthViewer == null || DamageMemory.get() == null
-                        || DamageMemory.get().canSeeHealth(match, healthViewer, m.uuid())) {
+                if (healthViewer != NO_HEALTH && (healthViewer == null || DamageMemory.get() == null
+                        || DamageMemory.get().canSeeHealth(match, healthViewer, m.uuid()))) {
                     row.append(healthLine(m)).append(TextOffsets.space(-8)); // under the head, zero advance
                 }
                 if (m.virtual()) { // test players: a 5 px dot centred in the 8 px head cell

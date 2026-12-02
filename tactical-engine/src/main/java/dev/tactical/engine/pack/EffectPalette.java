@@ -43,14 +43,17 @@ public final class EffectPalette {
     public static final int CLEANSE = 0xE8F4FF, FLASH = 0xFFFFFF, KNOCKBACK = 0xD0A050;
 
     /** The custom effects (TimedEffect kinds, by id). */
-    public static final Map<String, Integer> CUSTOM = Map.of(
-            "recalling", 0x8A5CF6,
-            "suppression", 0x7A8290,
-            "constraining", 0xD9622B,
-            "vulnerability", 0xE0234E,
-            "weakness", 0x484D48,
-            "seeking", 0xF2D43D,
-            "weaving", 0xDADADA);
+    public static final Map<String, Integer> CUSTOM = Map.ofEntries(
+            Map.entry("recalling", 0x8A5CF6),
+            Map.entry("suppression", 0x7A8290),
+            Map.entry("constraining", 0xD9622B),
+            Map.entry("vulnerability", 0xE0234E),
+            Map.entry("weakness", 0x484D48),
+            Map.entry("revealing", 0x94A061),
+            Map.entry("weaving", 0xDADADA),
+            Map.entry("levitation", 0xCEFFFF),
+            Map.entry("illusion", 0x6E3FB5),
+            Map.entry("freezing", 0x9CDDF5));
 
     /** Every distinct colour, for the shader. */
     public static List<Integer> all() {

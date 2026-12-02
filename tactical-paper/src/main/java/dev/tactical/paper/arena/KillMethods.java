@@ -144,6 +144,12 @@ public final class KillMethods {
         return attacker.getInventory().getItemInMainHand();
     }
 
+    /** The method of a still-pending damage for this player, or null. */
+    public static String pendingMethod(UUID victim) {
+        Pending p = livePending(victim);
+        return p == null ? null : p.method();
+    }
+
     private static Pending livePending(UUID victim) {
         Pending p = PENDING.get(victim);
         if (p == null) return null;

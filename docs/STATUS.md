@@ -521,3 +521,13 @@ All positions are estimates and need a client check; every value is adjustable i
 | Flash (shots) | Everyone in the match looking at the user (16 blocks, line of sight) is flashed for the full time; the user one second shorter | 🟡 needs a playtest |
 
 Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. Ended early by death, cleansing, leaving or the end of the round.
+
+### Effects v2
+| Change | Behaviour | Status |
+|---|---|---|
+| `suppression` | Also Slowness I and Nausea (the screen distortion) for the duration | 🟡 |
+| `seeking` removed -> `revealing` | Used by the glowing throwable (items schema 12 migrates negative glowing throwables): opponents within `radius` (15) of the burst with no block between the burst and their eyes or body glow for the thrower's whole team for 1 s, re-checked and shown again 5 s later. On a shot: around the user. Counts towards "N players affected" | 🟡 needs a client test |
+| `constraining` | The hotbar cooldown sweep on every utility item for the duration (custom items' cooldown group + cobwebs, TNT, construction blocks, golden apples, potions); cleared if cleansed | 🟡 |
+| `levitation` (negative, 2.5 s) | Vanilla Levitation I (~2 blocks up over 2.5 s), no fall damage on the way down | 🟡 |
+| `illusion` (negative, 15 s) | Outgoing packets rewritten for that player: health always full (own hearts), item slots that held utility when the buy phase ended show those stacks; health bars over heads and health lines on the boss bar are hidden. Hardcore hearts cannot be switched on mid-game (the client only reads that flag when joining), so the hearts show full instead | 🟡 needs a client test |
+| `freezing` (negative, 5 s) | The 3x3 blocks under their feet are shown to them as blue ice (the slipperiest block: the client slides), jump height halved, 0.5 hearts every 2 s (credited to the thrower), frozen hearts and the powdered snow overlay (freeze ticks locked at max) | 🟡 needs a client test |
