@@ -980,6 +980,7 @@ public final class PackBuilder {
         Map<String, Map<String, CustomBlock>> glazed = new TreeMap<>();
         Map<String, CustomBlock> rotating = new TreeMap<>();
         Map<String, CustomBlock> slabs = new TreeMap<>();
+        Map<String, CustomBlock> trapdoors = new TreeMap<>();
         for (CustomBlock b : blocks) {
             String where = "blocks/" + b.id();
             if (!knownBlocks.contains(b.blockId())) {
@@ -1016,6 +1017,19 @@ public final class PackBuilder {
                 String texRef = "tactical:" + b.texture().substring(0, b.texture().length() - 4);
                 JsonObject model = new JsonObject();
                 JsonObject textures = new JsonObject();
+                if (b.kind() == CustomBlock.Kind.TRAPDOOR) {
+                    // three models (closed bottom / closed top / open) on the vanilla trapdoor templates
+                    for (String part : new String[]{"bottom", "top", "open"}) {
+                        JsonObject tm = new JsonObject();
+                        tm.addProperty("parent", "minecraft:block/template_trapdoor_" + part);
+                        JsonObject tt = new JsonObject();
+                        tt.addProperty("texture", texRef);
+                        tm.add("textures", tt);
+                        out.put("assets/tactical/models/block/" + b.id() + "_" + part + ".json", json(tm));
+                    }
+                    trapdoors.put(b.blockId(), b);
+                    continue;
+                }
                 if (b.kind() == CustomBlock.Kind.GLAZED_ROTATING) {
                     model.addProperty("parent", "minecraft:block/template_glazed_terracotta");
                     textures.addProperty("pattern", texRef);
@@ -1030,6 +1044,7 @@ public final class PackBuilder {
                 case DOUBLE_SLAB -> slabs.put(b.blockId(), b);
                 case GLAZED_FACING -> glazed.computeIfAbsent(b.blockId(), k -> new TreeMap<>()).put(b.facing(), b);
                 case GLAZED_ROTATING -> rotating.put(b.blockId(), b);
+                case TRAPDOOR -> { }
             }
         }
         for (CustomBlock b : slabs.values()) {
@@ -1052,6 +1067,20 @@ public final class PackBuilder {
             JsonObject variants = new JsonObject();
             for (String facing : CustomBlock.FACINGS) variants.add("facing=" + facing, variant(b.modelRef(), glazedRotation(facing)));
             out.put("assets/minecraft/blockstates/" + b.blockId() + ".json", json(wrap(variants)));
+        }
+        // trapdoors: the vanilla variants (open ones turned by facing), on the custom models; the item looks the same
+        for (CustomBlock b : trapdoors.values()) {
+            JsonObject variants = new JsonObject();
+            for (String facing : CustomBlock.FACINGS) {
+                int y = switch (facing) { case "east" -> 90; case "south" -> 180; case "west" -> 270; default -> 0; };
+                for (String half : new String[]{"bottom", "top"}) {
+                    variants.add("facing=" + facing + ",half=" + half + ",open=false", variant(b.modelRef() + "_" + half, 0));
+                    variants.add("facing=" + facing + ",half=" + half + ",open=true", variant(b.modelRef() + "_open", y));
+                }
+            }
+            out.put("assets/minecraft/blockstates/" + b.blockId() + ".json", json(wrap(variants)));
+            out.put("assets/minecraft/items/" + b.blockId() + ".json", ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\""
+                    + b.modelRef() + "_bottom\"}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
     }
 

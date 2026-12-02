@@ -2,6 +2,8 @@
 #   - double slabs:      minecraft:<any>_slab[type=double]   (single slabs and the full block keep their look)
 #   - glazed terracotta: minecraft:<color>_glazed_terracotta[facing=north|south|east|west]  (one block per facing)
 #                        minecraft:<color>_glazed_terracotta  (no facing: new texture, keeps vanilla rotation)
+#   - trapdoors:         minecraft:waxed_copper_trapdoor (or waxed_exposed_ / waxed_weathered_ / waxed_oxidized_):
+#                        a new texture for that waxed trapdoor in every state (the unwaxed one keeps its look)
 # Textures go in resourcepack/assets/tactical/textures/<path>; models in resourcepack/assets/tactical/models/<path>.
 # Sounds (footsteps!) come from the vanilla block, so pick a slab whose material matches your texture.
 # After editing: /game pack rebuild, then /game blocks give <id> to get an item that places the exact state.
@@ -15,3 +17,7 @@ blocks: {}
 #    name: "Floor tile (north)"
 #    state: "minecraft:cyan_glazed_terracotta[facing=north]"
 #    model: block/floor_tile_north.json
+#  metal_hatch:
+#    name: "Metal hatch"
+#    state: "minecraft:waxed_copper_trapdoor"
+#    texture: block/metal_hatch.png

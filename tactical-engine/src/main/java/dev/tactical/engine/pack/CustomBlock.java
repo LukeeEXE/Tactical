@@ -17,6 +17,8 @@ import java.util.regex.Pattern;
  *   <li>{@code minecraft:<x>_slab[type=double]}: a new full block; single slabs and the real full block keep their look.</li>
  *   <li>{@code minecraft:<color>_glazed_terracotta[facing=<dir>]}: one independent block per facing (no rotation).</li>
  *   <li>{@code minecraft:<color>_glazed_terracotta} (no facing): replaces the texture but keeps vanilla rotation.</li>
+ *   <li>{@code minecraft:waxed_[exposed_|weathered_|oxidized_]copper_trapdoor}: replaces that trapdoor's texture (every
+ *       facing / half / open state keeps the vanilla shape; the unwaxed trapdoor keeps its look).</li>
  * </ul>
  *
  * @param texture texture path relative to {@code resourcepack/assets/tactical/textures/} (e.g. {@code block/panel.png}), or null
@@ -24,7 +26,7 @@ import java.util.regex.Pattern;
  */
 public record CustomBlock(String id, String name, String blockId, Kind kind, String facing, String texture, String model) {
 
-    public enum Kind { DOUBLE_SLAB, GLAZED_FACING, GLAZED_ROTATING }
+    public enum Kind { DOUBLE_SLAB, GLAZED_FACING, GLAZED_ROTATING, TRAPDOOR }
 
     public static final List<String> FACINGS = List.of("north", "south", "east", "west");
     public static final Pattern ID = Pattern.compile("[a-z0-9_]{1,40}");
@@ -35,7 +37,7 @@ public record CustomBlock(String id, String name, String blockId, Kind kind, Str
         return switch (kind) {
             case DOUBLE_SLAB -> blockId + "[type=double]";
             case GLAZED_FACING -> blockId + "[facing=" + facing + "]";
-            case GLAZED_ROTATING -> blockId + "[*]";
+            case GLAZED_ROTATING, TRAPDOOR -> blockId + "[*]";
         };
     }
 
@@ -88,8 +90,12 @@ public record CustomBlock(String id, String name, String blockId, Kind kind, Str
                         kind = Kind.GLAZED_FACING;
                         facing = value;
                     }
+                } else if (blockId.matches("waxed_(exposed_|weathered_|oxidized_)?copper_trapdoor")) {
+                    if (key != null) n.child("state").error("trapdoors take no property: the texture replaces every state");
+                    else if (model != null) n.child("model").error("trapdoors use a 'texture' (the vanilla trapdoor shape is kept)");
+                    else kind = Kind.TRAPDOOR;
                 } else {
-                    n.child("state").error("only double slabs and glazed terracotta are supported as custom blocks");
+                    n.child("state").error("only double slabs, glazed terracotta and waxed copper trapdoors are supported as custom blocks");
                 }
             }
         }

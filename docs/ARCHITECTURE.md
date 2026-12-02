@@ -534,6 +534,7 @@ All games and the lobby run on **one Paper server**. `TabService` picks a layout
       concrete_panel_a:   { state: "minecraft:stone_brick_slab[type=double]", texture: block/concrete_panel_a.png }
       tile_floor_n:       { state: "minecraft:cyan_glazed_terracotta[facing=north]", model: block/tile_floor_n.json }
       tile_floor_e:       { state: "minecraft:cyan_glazed_terracotta[facing=east]",  texture: block/tile_floor_e.png }
+      metal_hatch:        { state: "minecraft:waxed_copper_trapdoor", texture: block/metal_hatch.png }  # retextures the waxed trapdoor (all states)
     ```
   - **Placing them:** `/game blocks` opens a palette GUI that gives "exact state" builder items. On place, the plugin sets the exact `BlockData`: double slab in one click, and the chosen terracotta facing regardless of which way you look. The palette's own icons are placeholders until you add art.
   - **Sounds matter for a tactical shooter.** Break, step and hit sounds come from the *vanilla* block, so footsteps on a custom double slab sound like that slab's material. Rebuild and the editor warn about this. Pick a slab whose sound fits the texture: wooden slabs for wood-looking blocks, stone slabs for concrete, and so on. Glazed terracotta always has stone-type sounds.

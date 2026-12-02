@@ -434,7 +434,7 @@ public final class PackService implements Service, Listener {
                     e.getBlockPlaced().setBlockData(d, false);
                 }
             }
-            case GLAZED_ROTATING -> { }
+            case GLAZED_ROTATING, TRAPDOOR -> { } // placed like the vanilla block (trapdoors keep facing / half)
         }
     }
 

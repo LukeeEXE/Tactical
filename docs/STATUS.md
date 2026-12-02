@@ -573,3 +573,8 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Durations | Flash: timed 1.5 s, throwable 2.5 s; freezing 3.5 s; illusion 7.5 s | 🟡 |
 | Daggers | `wooden_dagger` (wooden sword damage) and `stone_dagger` (stone sword damage), `critical: false`: falling hits deal normal damage; your textures. Not in any kit shop yet | 🟡 |
 | Longbow | Full draw takes 2 s (pull animation stretched to match): a fully drawn shot flies 1.4x faster and deals 7.5 hearts; released earlier it is a vanilla bow (no more +0.5 bonus). `full-charge-ticks/-damage/-speed` | 🟡 needs a playtest |
+
+### Trapdoor retextures
+| Change | Detail | Status |
+|---|---|---|
+| Waxed copper trapdoors | `blocks/*.yml`: `state: "minecraft:waxed_copper_trapdoor"` (or waxed_exposed_ / waxed_weathered_ / waxed_oxidized_) with a `texture:` replaces that trapdoor's look in every facing / half / open state (vanilla trapdoor templates), and its item; the unwaxed trapdoors keep the copper look. Placed like a normal trapdoor (`/game blocks give <id>`) | 🟡 needs a client test |
