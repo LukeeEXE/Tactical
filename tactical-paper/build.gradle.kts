@@ -5,6 +5,7 @@ plugins {
 dependencies {
     compileOnly(libs.paper.api)
     compileOnly("io.netty:netty-transport:4.2.16.Final") // the server's own netty (smoke veil handler)
+    compileOnly(libs.voicechat.api) // Simple Voice Chat (optional plugin): team voice groups
     implementation(project(":tactical-engine"))
     implementation(libs.hikari)
     implementation(libs.sqlite.jdbc)

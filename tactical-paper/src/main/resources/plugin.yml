@@ -4,7 +4,8 @@ main: dev.tactical.paper.TacticalPlugin
 api-version: '26.3'
 description: Round-based 5v5 tactical shooter.
 load: POSTWORLD
-# Later phases add: depend: [packetevents]; softdepend: [voicechat, LuckPerms]
+# Simple Voice Chat is optional: with it, every team gets its own voice group in a match.
+softdepend: [voicechat]
 permissions:
   tactical.admin:
     description: Full administrator access.

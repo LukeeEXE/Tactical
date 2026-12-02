@@ -105,17 +105,43 @@ public final class TacticalPlugin extends JavaPlugin {
         GameCommand command = new GameCommand(config, matches, recorders, audit, messages, tasks, getPluginMeta().getVersion(),
                 maps, List.of(mapCommands::attach, new PackCommands(pack, audit, tasks)::attach, items::attach, kitEditor::attach));
         dev.tactical.paper.match.ForfeitService forfeit = new dev.tactical.paper.match.ForfeitService(this, matches);
+        dev.tactical.paper.chat.MatchChat chat = new dev.tactical.paper.chat.MatchChat(matches);
+        getServer().getPluginManager().registerEvents(chat, this);
+        enableVoice(matches);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(command.build(), "Tactical shooter commands", List.of("tactical"));
             event.registrar().register(forfeit.build(), "Vote with your team to forfeit the match");
             event.registrar().register(shops.buildRequestCommand(), "Buy a teammate's requested weapon for them");
             event.registrar().register(dev.tactical.paper.hud.KillFeed.command(), "Show eliminations in chat, on screen or both");
+            event.registrar().register(chat.allCommand(), "Send a message to everyone in your match");
         });
         getLogger().info("Tactical enabled in " + (System.currentTimeMillis() - start) + " ms");
     }
 
+    private Object voice;
+
+    /** Team voice groups when Simple Voice Chat is installed (its classes are only touched then). */
+    private void enableVoice(MatchService matches) {
+        if (getServer().getPluginManager().getPlugin("voicechat") == null) {
+            getLogger().info("Simple Voice Chat is not installed: no team voice");
+            return;
+        }
+        try {
+            dev.tactical.paper.voice.MatchVoice v = new dev.tactical.paper.voice.MatchVoice(this, matches);
+            if (v.enable()) {
+                voice = v;
+                getLogger().info("Simple Voice Chat found: team voice groups enabled");
+            } else {
+                getLogger().warning("Simple Voice Chat is installed but its service is not available: no team voice");
+            }
+        } catch (Throwable t) {
+            getLogger().log(Level.WARNING, "Could not hook into Simple Voice Chat: no team voice", t);
+        }
+    }
+
     @Override
     public void onDisable() {
+        if (voice instanceof dev.tactical.paper.voice.MatchVoice v) v.disable();
         if (services != null) services.disableAll();
     }
 }

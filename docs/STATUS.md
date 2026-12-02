@@ -638,3 +638,9 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 |---|---|---|
 | Saved hotbar | Weapons are remembered by kind: one melee slot and one ranged slot (bow / crossbow apart with the bow-and-crossbow rule). Whatever melee weapon you have next round goes into the melee slot (die with a stone sword: the wooden dagger takes its slot), same for ranged | 🟡 needs a playtest |
 | Stationary potion placing | Thrown from the player's hand: starts at the hand, arcs up tumbling (4 ticks), lands upright on the block (4 ticks), glass tap; snowball throw sound | 🟡 needs a client test |
+
+### Match chat and team voice
+| Change | Detail | Status |
+|---|---|---|
+| Team chat | In a match, chat goes to your team ("[Team] Name: ..." in the team colour); start the message with `!` or use `/all <message>` to reach everyone in the match ("[All]"). Lobby chat never reaches players in a match and match chat never reaches the lobby; the console sees all of it | 🟡 needs a playtest |
+| Team voice | With Simple Voice Chat (bukkit-2.6.27, optional `softdepend`) installed: each team of each match gets a hidden, password-protected ISOLATED group (teammates hear each other anywhere, nobody else hears them); after the match everyone in it shares one group for the results. Players cannot join / leave these groups themselves; reconnects are put back (checked every 2 s and on voice connect); groups are removed at match cleanup | 🟡 needs a test with the voice plugin and mod |
