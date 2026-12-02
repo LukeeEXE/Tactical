@@ -554,3 +554,11 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Pulsing potion | Item model `tactical:pulsing_potion` (default for `pulsing_potion`), tooltip icon | 🟡 |
 | Stationary potion | Inventory model `tactical:stationary_potion`, tooltip icon; once placed it is the 3D model `tactical:stationary_placed` (supplied Blockbench model, liquid tinted in the item colour), standing on the block at a random rotation | 🟡 needs a client test |
 | Lingering tooltip icon | Updated | 🟡 |
+
+### Stationary potion owner glow / pick-up, effect sounds
+| Change | Detail | Status |
+|---|---|---|
+| Stationary placement | Can be placed in the buy phase and the 5 s countdown too; it only arms once the round is live | 🟡 needs a playtest |
+| Owner glow | The placed potion glows (team colour) for the player who placed it only | 🟡 needs a client test |
+| Pick back up | Left-click (interaction hitbox) by its owner gives it back during the buy phase / countdown; after that: "It cannot be picked up once the round has started" | 🟡 needs a playtest |
+| Sounds | New effect sounds: constraining, freezing, illusion, vulnerability, weaving, suppression (start, end, 2 s ring loop replayed while suppressed, all on the Voice channel), the stationary potion's double bleep; the custom Weakness plays the old Mining Fatigue sound | 🟡 needs a client test |

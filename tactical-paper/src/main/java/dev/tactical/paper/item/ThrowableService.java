@@ -169,6 +169,10 @@ public final class ThrowableService implements Listener {
         if (d == null || d.throwable() == null) return;
         e.setCancelled(true);
         if (TimedEffects.denyConstrained(p)) return; // constraining: no utility
+        if (d.throwable().stationary() != null) { // placed: also before the round (buy phase and countdown)
+            if (a == Action.RIGHT_CLICK_BLOCK && placeMatchOf(p) != null) place(p, d, item, e.getClickedBlock(), e.getBlockFace());
+            return;
+        }
         if (left ? primeMatchOf(p) == null : liveMatchOf(p) == null) return; // lighting also works in the countdown
         if (left) {
             if (!d.throwable().primable() || primed.containsKey(p.getUniqueId())) return; // impact / lingering: no priming
@@ -176,8 +180,6 @@ public final class ThrowableService implements Listener {
             primedPiece.put(p.getUniqueId(), 1);
             fuse(p, piece(1));
             setFrame(item, 1);
-        } else if (d.throwable().stationary() != null) { // placed, not thrown
-            if (a == Action.RIGHT_CLICK_BLOCK) place(p, d, item, e.getClickedBlock(), e.getBlockFace());
         } else if (a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK) {
             Long last = lastThrow.get(p.getUniqueId());
             if (last != null && now - last < THROW_COOLDOWN) return; // one throw per second
@@ -463,12 +465,21 @@ public final class ThrowableService implements Listener {
         final ItemDefinition def;
         final UUID thrower;
         final org.bukkit.entity.ItemDisplay display;
+        final org.bukkit.entity.Interaction hitbox;
+        final ItemStack original; // given back when picked up before the round
         long goesOffAt = -1;
 
-        Placed(ItemDefinition def, UUID thrower, org.bukkit.entity.ItemDisplay display) {
+        Placed(ItemDefinition def, UUID thrower, org.bukkit.entity.ItemDisplay display, org.bukkit.entity.Interaction hitbox, ItemStack original) {
             this.def = def;
             this.thrower = thrower;
             this.display = display;
+            this.hitbox = hitbox;
+            this.original = original;
+        }
+
+        void remove() {
+            if (display.isValid()) display.remove();
+            if (hitbox.isValid()) hitbox.remove();
         }
 
         Location centre() {
@@ -488,14 +499,22 @@ public final class ThrowableService implements Listener {
         if (below.isPassable()) return; // needs ground under it
         ItemStack look = item.clone();
         look.setAmount(1);
+        ItemStack original = look.clone();
         look.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key("tactical", "stationary_placed")); // the placed 3D model, tinted
         Location spawnAt = at.clone().add(0, 0.5, 0); // the model's floor (y 0) sits on the block below
         spawnAt.setYaw(ThreadLocalRandom.current().nextFloat() * 360f);
+        TextColorHolder team = new TextColorHolder(teamColor(p));
         org.bukkit.entity.ItemDisplay display = at.getWorld().spawn(spawnAt, org.bukkit.entity.ItemDisplay.class, e -> {
             e.setItemStack(look);
             e.setPersistent(false);
+            if (team.color() != null) e.setGlowColorOverride(team.color()); // the glow (only its owner sees it) in their team colour
         });
-        placed.add(new Placed(d, p.getUniqueId(), display));
+        org.bukkit.entity.Interaction hitbox = at.getWorld().spawn(at, org.bukkit.entity.Interaction.class, h -> {
+            h.setInteractionWidth(0.6f);
+            h.setInteractionHeight(0.6f);
+            h.setPersistent(false);
+        });
+        placed.add(new Placed(d, p.getUniqueId(), display, hitbox, original));
         item.setAmount(item.getAmount() - 1);
         p.getWorld().playSound(at, Sound.BLOCK_GLASS_PLACE, SoundCategory.PLAYERS, 0.8f, 1.4f);
     }
@@ -506,11 +525,12 @@ public final class ThrowableService implements Listener {
         while (it.hasNext()) {
             Placed pl = it.next();
             GameMatch m = matches.matchOf(pl.thrower).orElse(null);
-            if (m == null || !m.state().isRoundActive() || !pl.display.isValid()) { // round over: gone
-                if (pl.display.isValid()) pl.display.remove();
+            if (m == null || !placeable(m.state()) || !pl.display.isValid()) { // round over: gone
+                pl.remove();
                 it.remove();
                 continue;
             }
+            if (!m.state().isRoundActive() || m.flow().isPaused()) continue; // before the round: it waits
             if (pl.goesOffAt >= 0) {
                 if (now == pl.goesOffAt - pl.def.throwable().stationary().warningTicks() + 4) beep(pl); // the second bleep
                 if (now >= pl.goesOffAt) {
@@ -526,13 +546,56 @@ public final class ThrowableService implements Listener {
         }
         for (Placed pl : burst) {
             Location c = pl.centre();
-            pl.display.remove();
+            pl.remove();
             explode(c, pl.def, pl.thrower);
         }
     }
 
     private static void beep(Placed pl) {
-        pl.display.getWorld().playSound(pl.centre(), Sound.BLOCK_NOTE_BLOCK_BIT, SoundCategory.PLAYERS, 1.2f, 1.8f);
+        pl.display.getWorld().playSound(pl.centre(), "tactical:effect.proximity_double_bleep", SoundCategory.PLAYERS, 1.2f, 1f);
+    }
+
+    private record TextColorHolder(Color color) {
+    }
+
+    private Color teamColor(Player p) {
+        GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+        MatchMember mm = m == null ? null : m.member(p.getUniqueId()).orElse(null);
+        if (mm == null) return null;
+        net.kyori.adventure.text.format.TextColor c = dev.tactical.paper.hud.TeamStyle.color(mm.team());
+        return Color.fromRGB(c.value());
+    }
+
+    /** States a stationary potion may be placed in (and stays placed): the buy phase, the countdown and the round. */
+    private static boolean placeable(MatchState s) {
+        return s == MatchState.BUY_PHASE || s == MatchState.ROUND_STARTING || s == MatchState.ROUND_LIVE || s == MatchState.BOMB_PLANTED;
+    }
+
+    private GameMatch placeMatchOf(Player p) {
+        GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+        if (m == null || m.flow().isPaused() || !placeable(m.state())) return null;
+        return m.flow().participant(p.getUniqueId()).map(Participant::active).orElse(false) ? m : null;
+    }
+
+    /** Before the round goes live, the player who placed a stationary potion takes it back with a left-click. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onPickUpPlaced(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
+        Placed pl = null;
+        for (Placed x : placed) if (x.hitbox.equals(e.getAttacked()) || x.display.equals(e.getAttacked())) pl = x;
+        if (pl == null) return;
+        e.setCancelled(true);
+        Player p = e.getPlayer();
+        GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+        if (m == null || !p.getUniqueId().equals(pl.thrower)) return;
+        if (m.state() != MatchState.BUY_PHASE && m.state() != MatchState.ROUND_STARTING) {
+            dev.tactical.paper.hud.ActionBars.status(p, net.kyori.adventure.text.Component.text("It cannot be picked up once the round has started",
+                    net.kyori.adventure.text.format.NamedTextColor.RED), 30);
+            return;
+        }
+        placed.remove(pl);
+        pl.remove();
+        p.getInventory().addItem(pl.original.clone()).values().forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
+        p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 1.2f);
     }
 
     /** A player it affects (not the one who placed it), alive, not crouching, within the trigger radius and in sight. */
@@ -1034,6 +1097,13 @@ public final class ThrowableService implements Listener {
                 veil.set(i, modes, resend);
                 seen.add(i.getEntityId());
             }
+        }
+        // placed stationary potions glow for the player who placed them (in their team colour)
+        for (Placed pl : placed) {
+            Player owner = Bukkit.getPlayer(pl.thrower);
+            if (owner == null || !pl.display.isValid() || !owner.getWorld().equals(pl.display.getWorld())) continue;
+            veil.set(pl.display, Map.of(owner, SmokeVeil.GLOW), resend);
+            seen.add(pl.display.getEntityId());
         }
         for (Integer id : new java.util.ArrayList<>(veil.targets())) if (!seen.contains(id)) veil.forget(id); // gone
     }

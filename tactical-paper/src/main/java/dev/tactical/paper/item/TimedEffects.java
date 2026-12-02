@@ -53,7 +53,9 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
     /** Freezing: half speed, jump height x0.5 = jump strength x0.707; 1 damage (half a heart) every 40 ticks. */
     static final double FREEZE_JUMP = Math.sqrt(0.5) - 1;
     static final int FREEZE_DAMAGE_EVERY = 40;
-    static final String RING_SOUND = "effect.suppression";
+    static final String RING_SOUND = "effect.suppression_ring_loop";
+    /** The ring loop file is 2 s long: replayed every 40 ticks while suppressed. */
+    static final int RING_EVERY = 40;
 
     private final Plugin plugin;
     private final MatchService matches;
@@ -170,7 +172,13 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
 
     void apply(TimedEffect.Kind kind, Player target, Player source, int ticks) {
         UUID id = target.getUniqueId();
-        if (kind != TimedEffect.Kind.SUPPRESSION) CustomEffects.playEffectSound(target, kind.id()); // suppression: its own ring
+        // weakness re-uses the old mining fatigue sound; suppression plays its sound before the mute starts
+        if (kind == TimedEffect.Kind.SUPPRESSION) { // on the Voice channel: the mute must not swallow its own sound
+            target.playSound(net.kyori.adventure.sound.Sound.sound(net.kyori.adventure.key.Key.key("tactical", "effect.suppression"),
+                    net.kyori.adventure.sound.Sound.Source.VOICE, 1f, 1f));
+        } else {
+            CustomEffects.playEffectSound(target, kind == TimedEffect.Kind.WEAKNESS ? "mining_fatigue" : kind.id());
+        }
         switch (kind) {
             case WEAVING -> {
                 weave(target);
@@ -184,10 +192,8 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                 recallTotal.put(id, ticks);
             }
             case SUPPRESSION -> {
-                target.stopAllSounds();
                 SUPPRESSED.add(id);
-                target.playSound(net.kyori.adventure.sound.Sound.sound(net.kyori.adventure.key.Key.key("tactical", RING_SOUND),
-                        net.kyori.adventure.sound.Sound.Source.VOICE, 0.7f, 1f)); // VOICE: let through by the mute
+                ring(target);
                 target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks, 0, false, false, true));
                 target.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, ticks + 20, 0, false, false, false)); // the dark vignette
             }
@@ -217,6 +223,12 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
         }
         EnumMap<TimedEffect.Kind, Long> m = until.computeIfAbsent(id, k -> new EnumMap<>(TimedEffect.Kind.class));
         m.merge(kind, now() + ticks, Math::max);
+    }
+
+    /** The ringing loop, on the Voice channel (the only sounds the suppression mute lets through). */
+    private static void ring(Player p) {
+        p.playSound(net.kyori.adventure.sound.Sound.sound(net.kyori.adventure.key.Key.key("tactical", RING_SOUND),
+                net.kyori.adventure.sound.Sound.Source.VOICE, 0.8f, 1f));
     }
 
     /** Constraining: every utility item shows the hotbar cooldown sweep for the duration (and cannot be used). */
@@ -359,6 +371,7 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
             case SUPPRESSION -> {
                 SUPPRESSED.remove(id);
                 p.stopSound(net.kyori.adventure.sound.SoundStop.named(net.kyori.adventure.key.Key.key("tactical", RING_SOUND)));
+                if (expired) CustomEffects.playEffectSound(p, "suppression_end");
                 p.removePotionEffect(PotionEffectType.SLOWNESS);
                 p.removePotionEffect(PotionEffectType.DARKNESS);
             }
@@ -434,6 +447,9 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                         p.sendExperienceChange(Math.max(0f, Math.min(1f, left)), (int) Math.ceil((u - now) / 20.0)); // countdown
                     }
                     case FREEZING -> tickFreezing(p, u, now);
+                    case SUPPRESSION -> {
+                        if ((u - now) % RING_EVERY == 0 && u - now >= RING_EVERY / 2) ring(p);
+                    }
                     default -> { }
                 }
             }

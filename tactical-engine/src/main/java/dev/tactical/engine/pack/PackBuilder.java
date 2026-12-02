@@ -425,7 +425,9 @@ public final class PackBuilder {
      * and the custom effects (cleansing, flashing, knockback).
      */
     public static final List<String> EFFECT_SOUNDS = List.of("blindness", "cleansing", "flashing", "glowing", "harming",
-            "jump_boost", "knockback", "mining_fatigue", "poison", "regeneration", "speed", "weakness", "suppression");
+            "jump_boost", "knockback", "mining_fatigue", "poison", "regeneration", "speed", "weakness", "suppression",
+            "suppression_end", "suppression_ring_loop", "constraining", "freezing", "illusion", "vulnerability", "weaving",
+            "proximity_double_bleep");
 
     private static void addEffectSounds(Map<String, byte[]> files) throws IOException {
         JsonObject sounds = new JsonObject();
