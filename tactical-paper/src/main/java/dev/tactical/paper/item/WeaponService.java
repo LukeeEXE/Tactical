@@ -45,7 +45,7 @@ final class WeaponService implements Listener {
     public void onShoot(EntityShootBowEvent e) {
         ItemDefinition.Weapon w = weapon(e.getBow());
         if (w == null || !(e.getProjectile() instanceof AbstractArrow arrow)) return;
-        if (w.arrowBonus() > 0) arrow.getPersistentDataContainer().set(arrowBonus, PersistentDataType.DOUBLE, w.arrowBonus());
+        if (w.arrowBonus() != 0) arrow.getPersistentDataContainer().set(arrowBonus, PersistentDataType.DOUBLE, w.arrowBonus());
         // a bow drawn the whole full-charge time: a faster arrow with fixed damage (before that: the vanilla bow)
         if (w.fullChargeTicks() > 0 && e.getEntity() instanceof org.bukkit.entity.LivingEntity shooter
                 && shooter.getActiveItemUsedTime() >= w.fullChargeTicks()) {
@@ -70,7 +70,7 @@ final class WeaponService implements Listener {
             Double full = arrow.getPersistentDataContainer().get(fullCharge, PersistentDataType.DOUBLE);
             Double bonus = arrow.getPersistentDataContainer().get(arrowBonus, PersistentDataType.DOUBLE);
             if (full != null && full > 0) e.setDamage(full); // fully drawn: fixed damage, whatever the speed
-            else if (bonus != null) e.setDamage(e.getDamage() + bonus);
+            else if (bonus != null) e.setDamage(Math.max(0.5, e.getDamage() + bonus)); // may be negative (lighter crossbow)
         }
         // blocking with a great sword
         if (!(e.getEntity() instanceof Player victim) || !victim.isBlocking()) return;

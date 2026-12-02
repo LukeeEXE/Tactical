@@ -1,6 +1,6 @@
 # Economy (all values are money). Design: losing never pays more than winning; loss streaks escalate the payout
 # (comeback) and a win only lowers the streak by one; sudden death keeps funds and tops everyone up to a floor.
-schema-version: 1
+schema-version: 2
 start-money: 800          # pistol rounds (round 1 and the first round after halftime)
 max-money: 9000
 round-win: 3000
@@ -9,7 +9,7 @@ kill: 200
 assist: 50
 plant-team: 300           # every attacker when the bomb is planted (even if the round is lost)
 defuse: 300               # the defuser
-survived-loss-factor: 0.5 # attackers who lose a round alive WITHOUT planting get this share of the loss payout
+survived-loss: 1000       # anyone still alive at the end of a lost round gets this instead of the loss payout (-1 = off)
 halftime:
   reset-money: true
   clear-purchases: true

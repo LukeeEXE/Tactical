@@ -98,8 +98,9 @@ public final class MatchEconomy {
             if (e.getValue() == winner) {
                 out.add(credit(e.getKey(), rules.winReward(), "round_win"));
             } else {
-                boolean saved = loser == attackers && !planted && survivors.contains(e.getKey());
-                int pay = saved ? (int) Math.round(lossPay * rules.surviveLossFactor()) : lossPay;
+                // survived the lost round: a flat survived-loss payout, whatever the streak
+                boolean saved = rules.survivedLossReward() >= 0 && survivors.contains(e.getKey());
+                int pay = saved ? rules.survivedLossReward() : lossPay;
                 out.add(credit(e.getKey(), pay, saved ? "round_loss_survived" : "round_loss"));
             }
         }

@@ -116,8 +116,25 @@ public record ShopDefinition(String id, Map<String, String> categories, Map<Stri
         }
         if (n.has("give")) {
             ConfigNode g = n.child("give");
-            g.warnUnknownKeys(List.of("material", "item", "amount"));
+            g.warnUnknownKeys(List.of("material", "item", "amount", "enchantments"));
             int amount = g.integer("amount", 1, 1, 64);
+            // enchantments already on the item: give: { material: wooden_sword, enchantments: { knockback: 1 } }
+            java.util.Map<String, Integer> ench = new java.util.LinkedHashMap<>();
+            ConfigNode en0 = g.child("enchantments");
+            for (java.util.Map.Entry<String, ConfigNode> ee : en0.children().entrySet()) {
+                String key = ee.getKey().toLowerCase(Locale.ROOT).replace("minecraft:", "");
+                if (org.bukkit.Registry.ENCHANTMENT.get(org.bukkit.NamespacedKey.minecraft(key)) == null) {
+                    ee.getValue().error("unknown enchantment '" + key + "'");
+                    continue;
+                }
+                ench.put(key, ee.getValue().scalar().map(v -> {
+                    try {
+                        return Math.max(1, Math.min(10, Integer.parseInt(v.trim())));
+                    } catch (NumberFormatException ex) {
+                        return 1;
+                    }
+                }).orElse(1));
+            }
             if (g.has("item") == g.has("material")) {
                 g.error("needs exactly one of 'material' (vanilla item) or 'item' (custom item from items/*.yml)");
                 return Optional.empty();
@@ -125,7 +142,7 @@ public record ShopDefinition(String id, Map<String, String> categories, Map<Stri
             if (g.has("item")) {
                 String custom = g.requireString("item");
                 return custom == null ? Optional.empty() : Optional.of(new ShopEntry(id, category, name, ShopEntry.Kind.ITEM, price, max,
-                        enabled, null, amount, null, 0, List.of(), custom.toLowerCase(Locale.ROOT), model));
+                        enabled, null, amount, null, 0, List.of(), custom.toLowerCase(Locale.ROOT), model, java.util.Map.copyOf(ench)));
             }
             String mat = g.requireString("material");
             Material m = mat == null ? null : Material.matchMaterial(mat);
@@ -134,7 +151,7 @@ public record ShopDefinition(String id, Map<String, String> categories, Map<Stri
                 return Optional.empty();
             }
             return m == null ? Optional.empty() : Optional.of(new ShopEntry(id, category, name, ShopEntry.Kind.ITEM, price, max,
-                    enabled, m.getKey().asString(), amount, null, 0, List.of(), null, model));
+                    enabled, m.getKey().asString(), amount, null, 0, List.of(), null, model, java.util.Map.copyOf(ench)));
         }
         ConfigNode en = n.child("enchant");
         en.warnUnknownKeys(List.of("enchantment", "level", "applies-to"));

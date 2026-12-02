@@ -3,7 +3,7 @@
 # solid in between, and is not crouching, it beeps twice and bursts 'warning-ticks' later (default 30 = 1.5 s),
 # applying its effects in 'radius' blocks (default 5, falloff 100% in the centre 3x3 to 75% at the edge).
 # Same effect types as shots (see shots.yml). Sell it in a kit's shop: give: { item: <id> }.
-schema-version: 14
+schema-version: 15
 items:
   slowness_stationary_potion:
     type: stationary_potion

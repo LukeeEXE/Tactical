@@ -578,3 +578,12 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Change | Detail | Status |
 |---|---|---|
 | Waxed copper trapdoors | `blocks/*.yml`: `state: "minecraft:waxed_copper_trapdoor"` (or waxed_exposed_ / waxed_weathered_ / waxed_oxidized_) with a `texture:` replaces that trapdoor's look in every facing / half / open state (vanilla trapdoor templates), and its item; the unwaxed trapdoors keep the copper look. Placed like a normal trapdoor (`/game blocks give <id>`) | 🟡 needs a client test |
+
+### New weapon shop and economy
+| Change | Detail | Status |
+|---|---|---|
+| Starting weapons | Wooden Dagger, Bow, 4 arrows in every kit | 🟡 |
+| Melee / ranged / absorption | See KITS.md "Shared weapon shop" (kits schema 9 replaces the kit files, old ones backed up) | 🟡 needs a playtest |
+| New weapon items | knockback_wooden_sword, punch_bow, light_crossbow (-1 heart per arrow: 3.5 hearts), multishot_crossbow (items schema 15 adds them); weapons can carry `enchantments`; `arrow-damage-bonus` may be negative | 🟡 |
+| Utility prices | Scaled so each kit's utility totals 650-850 (rounded to 50) | 🟡 |
+| Economy | Unchanged values (800 start, 200 kill, 300 plant for the team, 3000 win, 1900 / 2400 / 2900 loss streak); survivors of a lost round now get a flat 1000 whatever the streak (`survived-loss`, economy schema 2 migrates) | ✅ engine tests |

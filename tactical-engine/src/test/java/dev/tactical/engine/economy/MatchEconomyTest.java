@@ -49,10 +49,10 @@ class MatchEconomyTest {
     }
 
     @Test
-    void savingAttackersGetReducedPayAndLosingNeverBeatsWinning() {
+    void survivorsOfALostRoundGetAFlatPayAndLosingNeverBeatsWinning() {
         MatchEconomy e = eco();
         e.onRoundEnd(TeamId.B, TeamId.A, false, Set.of(A1));
-        assertEquals(800 + 950, e.balance(A1), "survived without planting: half the loss payout");
+        assertEquals(800 + 1000, e.balance(A1), "survived a lost round: the flat survived-loss payout");
         assertEquals(800 + 1900, e.balance(A2));
         EconomyRules r = EconomyRules.defaults();
         for (int s = 1; s < 10; s++) assertTrue(r.lossReward(s) < r.winReward());

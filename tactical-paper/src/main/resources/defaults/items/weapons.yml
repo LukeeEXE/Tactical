@@ -6,11 +6,12 @@
 #   arrow-damage-bonus: extra damage per arrow it shoots (1 = half a heart)
 #   offhand:            false = cannot be held in the offhand
 #   critical:           false = no critical hits (a falling hit deals normal damage)
+#   enchantments:       enchantments the weapon always has, e.g. { punch: 1 } (it is sold as its own weapon)
 #   full-charge-ticks:  bows: drawn at least this long, the arrow flies 'full-charge-speed' times faster and deals
 #   full-charge-damage: exactly this much (before that it is the vanilla bow)
 #   block:              right-click blocks like a 1.8 sword: { melee: 0.5, projectiles: 0.33, knockback: 0.75 } =
 #                       50% less melee damage, 33% less projectile damage, 75% less knockback while blocking
-schema-version: 14
+schema-version: 15
 items:
   long_bow:
     type: weapon
@@ -54,3 +55,28 @@ items:
     description: []
     model: "tactical:stone_dagger"
     critical: false
+  knockback_wooden_sword:
+    type: weapon
+    material: wooden_sword
+    name: "<white>Wooden Sword (Knockback I)"
+    description: []
+    enchantments: { knockback: 1 }
+  punch_bow:
+    type: weapon
+    material: bow
+    name: "<white>Punch Bow"
+    description: []
+    enchantments: { punch: 1 }
+  light_crossbow:
+    type: weapon
+    material: crossbow
+    name: "<white>Crossbow"
+    description: []
+    arrow-damage-bonus: -2
+  multishot_crossbow:
+    type: weapon
+    material: crossbow
+    name: "<white>Multishot Crossbow"
+    description: []
+    arrow-damage-bonus: -2
+    enchantments: { multishot: 1 }

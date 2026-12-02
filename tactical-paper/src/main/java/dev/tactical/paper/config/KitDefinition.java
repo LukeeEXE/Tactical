@@ -44,10 +44,11 @@ public record KitDefinition(String id, String name, String description, boolean 
     }
 
     /**
-     * 8: iron pickaxe with Efficiency II in every base kit (base-kit items can have enchantments); 7: melee Stone / Great Sword / Wooden Axe + Sharpness I / Knockback II, Punch II, arrows x6, Marksman bow + crossbow; 6: Stone Great Sword, Longbow, Compound Crossbow in the shops; 5: the kit design (base kits and utility shops); 4: the new kit roster (older files are replaced by the bundled defaults, or removed if that kit was retired;
+     * 9: the new shop (melee daggers -> stone sword, ranged punch bow / crossbows / longbow, absorption 400/700/1000,
+     * utility about 750 per kit), every kit starts with a wooden dagger, a bow and 4 arrows; 8: iron pickaxe with Efficiency II in every base kit (base-kit items can have enchantments); 7: melee Stone / Great Sword / Wooden Axe + Sharpness I / Knockback II, Punch II, arrows x6, Marksman bow + crossbow; 6: Stone Great Sword, Longbow, Compound Crossbow in the shops; 5: the kit design (base kits and utility shops); 4: the new kit roster (older files are replaced by the bundled defaults, or removed if that kit was retired;
      * either way backed up first).
      */
-    public static final int SCHEMA_VERSION = 8;
+    public static final int SCHEMA_VERSION = 9;
     public static final Pattern ID = Pattern.compile("[a-z0-9_]{1,32}");
 
     /**

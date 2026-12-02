@@ -93,7 +93,7 @@ These are player-facing MiniMessage strings. Placeholder values such as `<round>
 | `kill` / `assist` | 200 / 50 | Assist = a teammate of the killer damaged the victim in the last 10 s. |
 | `plant-team` | 300 | Every attacker, when the bomb is planted. |
 | `defuse` | 300 | The defuser. |
-| `survived-loss-factor` | 0.5 | Attackers who lose alive without planting get this share of the loss payout (anti-saving). |
+| `survived-loss` | 1000 | Anyone alive at the end of a lost round earns this flat amount instead of the loss payout (any streak); -1 = off. |
 | `halftime.reset-money` / `halftime.clear-purchases` | true / true | Second pistol round. |
 | `sudden-death-floor` | 5000 | Everyone is topped up to at least this before sudden death; nobody loses money. |
 | `item-retention-rounds` | 2 | Unused purchases last this many extra rounds. |

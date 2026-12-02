@@ -33,7 +33,8 @@ public record ItemDefinition(String id, String type, Material material, String n
      * drawn at least this long, the arrow flies {@code fullChargeSpeed} times faster and deals {@code fullChargeDamage}.
      */
     public record Weapon(double attackDamage, double attackSpeed, double arrowBonus, boolean offhand, Block block,
-                         boolean critical, int fullChargeTicks, double fullChargeDamage, double fullChargeSpeed) {
+                         boolean critical, int fullChargeTicks, double fullChargeDamage, double fullChargeSpeed,
+                         java.util.Map<String, Integer> enchantments) {
     }
 
     public record Block(double melee, double projectiles, double knockback) {
@@ -98,7 +99,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 14;
+    public static final int SCHEMA_VERSION = 15;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -117,6 +118,35 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 14;
+        }
+
+        /** items/*.yml 14 -> 15: the new shop's weapons (Knockback I sword, Punch Bow, 3.5-heart and Multishot crossbows). */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> raw)) return;
+            java.util.Map<String, Object> items = (java.util.Map<String, Object>) raw;
+            if (!items.containsKey("long_bow") || items.containsKey("punch_bow")) return; // weapons.yml only
+            items.put("knockback_wooden_sword", weapon("Wooden Sword (Knockback I)", "wooden_sword", 0, java.util.Map.of("knockback", 1)));
+            items.put("punch_bow", weapon("Punch Bow", "bow", 0, java.util.Map.of("punch", 1)));
+            items.put("light_crossbow", weapon("Crossbow", "crossbow", -2, java.util.Map.of()));
+            items.put("multishot_crossbow", weapon("Multishot Crossbow", "crossbow", -2, java.util.Map.of("multishot", 1)));
+        }
+
+        private static java.util.Map<String, Object> weapon(String name, String material, int arrowBonus, java.util.Map<String, Integer> ench) {
+            java.util.Map<String, Object> w = new java.util.LinkedHashMap<>();
+            w.put("type", "weapon");
+            w.put("material", material);
+            w.put("name", "<white>" + name);
+            w.put("description", new java.util.ArrayList<>());
+            if (arrowBonus != 0) w.put("arrow-damage-bonus", arrowBonus);
+            if (!ench.isEmpty()) w.put("enchantments", new java.util.LinkedHashMap<>(ench));
+            return w;
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 13;
@@ -532,7 +562,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     static Optional<ItemDefinition> parse(String id, ConfigNode n) {
         n.warnUnknownKeys(List.of("type", "material", "name", "description", "color", "ring-radius", "trail",
                 "cooldown-ticks", "effects", "model", "fuse-ticks", "prime-ticks", "radius", "cloud-radius", "cloud-ticks",
-                "pulses", "pulse-ticks", "intensity", "trigger-radius", "warning-ticks", "critical", "full-charge-ticks",
+                "pulses", "pulse-ticks", "intensity", "trigger-radius", "warning-ticks", "critical", "full-charge-ticks", "enchantments",
                 "full-charge-damage", "full-charge-speed",
                 "attack-damage", "attack-speed", "arrow-damage-bonus", "offhand", "block"));
         if (!id.matches("[a-z0-9_]{1,64}")) {
@@ -559,9 +589,9 @@ public record ItemDefinition(String id, String type, Material material, String n
                 block = new Block(b.number("melee", 0.5, 0, 1), b.number("projectiles", 0.33, 0, 1), b.number("knockback", 0.75, 0, 1));
             }
             Weapon w = new Weapon(n.number("attack-damage", 0, 0, 100), n.number("attack-speed", 0, 0, 20),
-                    n.number("arrow-damage-bonus", 0, 0, 40), n.bool("offhand", true), block, n.bool("critical", true),
+                    n.number("arrow-damage-bonus", 0, -20, 40), n.bool("offhand", true), block, n.bool("critical", true),
                     n.integer("full-charge-ticks", 0, 0, 20 * 10), n.number("full-charge-damage", 0, 0, 100),
-                    n.number("full-charge-speed", 1.0, 0.5, 3.0));
+                    n.number("full-charge-speed", 1.0, 0.5, 3.0), enchantments(n.child("enchantments")));
             return Optional.of(new ItemDefinition(id, type, material, n.string("name", id), n.stringList("description"),
                     TextColor.color(0xFFFFFF), 0.8, false, 0, ItemEffect.Polarity.POSITIVE, List.of(), model(n, material, type),
                     null, w));
@@ -605,6 +635,26 @@ public record ItemDefinition(String id, String type, Material material, String n
                                 new Stationary(n.number("trigger-radius", 3.5, 0.5, 16), n.integer("warning-ticks", 30, 0, 200)))
                         : null,
                 null));
+    }
+
+    /** {@code enchantments: { knockback: 1 }} on a weapon (it is its own item, e.g. the Punch Bow). */
+    private static java.util.Map<String, Integer> enchantments(ConfigNode n) {
+        java.util.Map<String, Integer> out = new java.util.LinkedHashMap<>();
+        for (java.util.Map.Entry<String, ConfigNode> e : n.children().entrySet()) {
+            String key = e.getKey().toLowerCase(Locale.ROOT).replace("minecraft:", "");
+            if (org.bukkit.Registry.ENCHANTMENT.get(org.bukkit.NamespacedKey.minecraft(key)) == null) {
+                e.getValue().error("unknown enchantment '" + key + "'");
+                continue;
+            }
+            out.put(key, e.getValue().scalar().map(v -> {
+                try {
+                    return Math.max(1, Math.min(10, Integer.parseInt(v.trim())));
+                } catch (NumberFormatException ex) {
+                    return 1;
+                }
+            }).orElse(1));
+        }
+        return java.util.Map.copyOf(out);
     }
 
     /** {@code model}: an item model id, or "none" for the material's own look; default tactical:shot for potions. */

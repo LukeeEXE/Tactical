@@ -14,7 +14,15 @@ import java.util.List;
  */
 public record ShopEntry(String id, String category, String name, Kind kind, int price, int maxCarry, boolean enabled,
                         String material, int amount, String enchantment, int level, List<String> appliesTo,
-                        String customItem, String iconModel) {
+                        String customItem, String iconModel, java.util.Map<String, Integer> enchantments) {
+
+    /** Without enchantments on the given item. */
+    public ShopEntry(String id, String category, String name, Kind kind, int price, int maxCarry, boolean enabled,
+                     String material, int amount, String enchantment, int level, List<String> appliesTo,
+                     String customItem, String iconModel) {
+        this(id, category, name, kind, price, maxCarry, enabled, material, amount, enchantment, level, appliesTo, customItem,
+                iconModel, java.util.Map.of());
+    }
 
     /** What identifies this entry's items in an inventory: {@code tactical:<id>} or the material key. */
     public String itemKey() {

@@ -18,17 +18,33 @@ public record EconomyRules(
         int assistReward,
         int plantTeamReward,
         int defuseReward,
-        double surviveLossFactor,
+        /** A player who survives a lost round earns this instead of the loss payout (any streak); negative = off. */
+        int survivedLossReward,
         boolean halftimeReset,
         boolean halftimeClearPurchases,
         int suddenDeathFloor,
         int retentionRounds,
         boolean sellBackSameRound
 ) {
-    public static final int SCHEMA_VERSION = 1;
+    /** 2: survivors of a lost round earn a flat survived-loss (1000) instead of a share of the loss payout. */
+    public static final int SCHEMA_VERSION = 2;
+
+    /** economy.yml 1 -> 2: survived-loss-factor (attackers saving) becomes the flat survived-loss (1000) for everyone. */
+    public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 1;
+        }
+
+        @Override
+        public void migrate(java.util.Map<String, Object> root) {
+            root.remove("survived-loss-factor");
+            root.putIfAbsent("survived-loss", 1000);
+        }
+    });
 
     public static EconomyRules defaults() {
-        return new EconomyRules(800, 9000, 3000, List.of(1900, 2400, 2900), 200, 50, 300, 300, 0.5, true, true, 5000, 2, true);
+        return new EconomyRules(800, 9000, 3000, List.of(1900, 2400, 2900), 200, 50, 300, 300, 1000, true, true, 5000, 2, true);
     }
 
     public EconomyRules {
@@ -46,7 +62,7 @@ public record EconomyRules(
         int before = root.report().errors().size();
         EconomyRules d = defaults();
         root.warnUnknownKeys(List.of("schema-version", "start-money", "max-money", "round-win", "round-loss", "kill", "assist",
-                "plant-team", "defuse", "survived-loss-factor", "halftime", "sudden-death-floor", "item-retention-rounds",
+                "plant-team", "defuse", "survived-loss", "halftime", "sudden-death-floor", "item-retention-rounds",
                 "sell-back-same-round"));
         int max = root.integer("max-money", d.maxMoney(), 100, 1_000_000);
         List<Integer> loss = new java.util.ArrayList<>();
@@ -74,7 +90,7 @@ public record EconomyRules(
                 root.integer("start-money", d.startMoney(), 0, max), max, win, loss,
                 root.integer("kill", d.killReward(), 0, max), root.integer("assist", d.assistReward(), 0, max),
                 root.integer("plant-team", d.plantTeamReward(), 0, max), root.integer("defuse", d.defuseReward(), 0, max),
-                root.number("survived-loss-factor", d.surviveLossFactor(), 0, 1),
+                root.integer("survived-loss", d.survivedLossReward(), -1, max),
                 h.bool("reset-money", d.halftimeReset()), h.bool("clear-purchases", d.halftimeClearPurchases()),
                 root.integer("sudden-death-floor", d.suddenDeathFloor(), 0, max),
                 root.integer("item-retention-rounds", d.retentionRounds(), 0, 30),

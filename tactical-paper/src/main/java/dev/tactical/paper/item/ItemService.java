@@ -438,6 +438,10 @@ public final class ItemService implements Service, Listener {
         });
         if (d.model() != null) item.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key(d.model()));
         item.setData(DataComponentTypes.UNBREAKABLE);
+        for (java.util.Map.Entry<String, Integer> en : w.enchantments().entrySet()) { // e.g. Punch Bow, Knockback I sword
+            org.bukkit.enchantments.Enchantment ench = org.bukkit.Registry.ENCHANTMENT.get(org.bukkit.NamespacedKey.minecraft(en.getKey()));
+            if (ench != null) item.addUnsafeEnchantment(ench, en.getValue());
+        }
         if (w.attackDamage() > 0 || w.attackSpeed() > 0) {
             var mods = io.papermc.paper.datacomponent.item.ItemAttributeModifiers.itemAttributes();
             // totals as shown in the tooltip: the player's base is 1 damage and 4 attacks a second

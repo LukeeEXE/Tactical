@@ -151,3 +151,21 @@ blank-skin:
 ```
 To make one: upload `docs/blank_head_skin.png` (64x64, all #25281E, no hat layer) on mineskin.org (classic arms,
 any visibility) and copy the texture **value** and **signature** it shows into the file, then restart.
+
+
+## Shared weapon shop (kits schema 9)
+Every kit starts with a **Wooden Dagger**, a **Bow** and **4 arrows** (plus its own items). The melee, ranged and
+absorption rows are the same in every kit:
+
+| Melee | Price | Ranged | Price | Absorption | Price |
+|---|---|---|---|---|---|
+| Stone Dagger | 500 | Punch Bow (Punch I) | 400 | 2 hearts | 400 |
+| Wooden Sword | 800 | Crossbow (3.5 hearts) | 1600 | 4 hearts | 700 |
+| Wooden Sword (Knockback I) | 1200 | Multishot Crossbow (3.5 hearts) | 2000 | 6 hearts | 1000 |
+| Wooden Axe | 1600 | Compound Crossbow (4.5 hearts) | 1500 | | |
+| Stone Sword | 3000 | Longbow (2 s draw, 7.5 hearts) | 3000 | | |
+
+Each kit's utility row adds up to 650-850 when every item is bought to its max (prices rounded to 50).
+The enchanted weapons are their own items (items/weapons.yml, `enchantments:`), so they never mix up with the plain
+ones when purchases are kept. Shop entries can also give enchanted items directly:
+`give: { material: bow, enchantments: { punch: 1 } }`.

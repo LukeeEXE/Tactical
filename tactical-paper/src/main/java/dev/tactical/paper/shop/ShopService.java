@@ -99,9 +99,20 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
 
     /** The stack a shop entry gives: a custom item, or a prepared vanilla item. Null if it cannot be made. */
     public org.bukkit.inventory.ItemStack createItem(ShopEntry e, int amount) {
-        if (e.customItem() != null) return items == null ? null : items.create(e.customItem(), amount).orElse(null);
-        org.bukkit.Material m = e.material() == null ? null : org.bukkit.Material.matchMaterial(e.material());
-        return m == null ? null : MatchShop.prepare(new org.bukkit.inventory.ItemStack(m, amount));
+        org.bukkit.inventory.ItemStack item;
+        if (e.customItem() != null) {
+            item = items == null ? null : items.create(e.customItem(), amount).orElse(null);
+        } else {
+            org.bukkit.Material m = e.material() == null ? null : org.bukkit.Material.matchMaterial(e.material());
+            item = m == null ? null : MatchShop.prepare(new org.bukkit.inventory.ItemStack(m, amount));
+        }
+        if (item != null && !e.enchantments().isEmpty()) { // e.g. a Knockback I wooden sword sold as its own weapon
+            for (java.util.Map.Entry<String, Integer> en : e.enchantments().entrySet()) {
+                org.bukkit.enchantments.Enchantment ench = org.bukkit.Registry.ENCHANTMENT.get(org.bukkit.NamespacedKey.minecraft(en.getKey()));
+                if (ench != null) item.addUnsafeEnchantment(ench, en.getValue());
+            }
+        }
+        return item;
     }
 
     String itemKey(org.bukkit.inventory.ItemStack item) {
