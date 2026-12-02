@@ -99,7 +99,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 16;
+    public static final int SCHEMA_VERSION = 17;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -118,6 +118,47 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 16;
+        }
+
+        /**
+         * items/*.yml 16 -> 17: glowing and revealing are two effects again. Throwables that reveal get the vanilla
+         * Glowing back (10 s, through walls); the Shot of Seeking is the Shot of Revealing.
+         */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> raw)) return;
+            java.util.Map<String, Object> items = (java.util.Map<String, Object>) raw;
+            if (items.get("seeking_shot") instanceof java.util.Map<?, ?> sk && !items.containsKey("revealing_shot")) {
+                java.util.Map<String, Object> shot = (java.util.Map<String, Object>) sk;
+                shot.put("name", "<white>Shot of Revealing");
+                items.remove("seeking_shot");
+                items.put("revealing_shot", shot);
+            }
+            for (Object v : items.values()) {
+                if (!(v instanceof java.util.Map<?, ?> r)) continue;
+                java.util.Map<String, Object> item = (java.util.Map<String, Object>) r;
+                if (!"throwable_potion".equals(String.valueOf(item.get("type"))) || !(item.get("effects") instanceof List<?> effects)) continue;
+                boolean reveals = effects.stream().anyMatch(e -> e instanceof java.util.Map<?, ?> em
+                        && List.of("revealing", "seeking", "glowing").contains(String.valueOf(em.get("type"))));
+                if (!reveals) continue;
+                java.util.Map<String, Object> glow = new java.util.LinkedHashMap<>();
+                glow.put("type", "potion");
+                glow.put("effect", "glowing");
+                glow.put("level", 1);
+                glow.put("duration-ticks", 200);
+                glow.put("polarity", "negative");
+                item.put("effects", new java.util.ArrayList<>(List.of(glow)));
+                String radius = item.get("radius") instanceof Number n ? (n.doubleValue() == Math.floor(n.doubleValue())
+                        ? String.valueOf(n.intValue()) : String.valueOf(n.doubleValue())) : "3";
+                item.put("description", new java.util.ArrayList<>(List.of("Opponents in <white>" + radius + " blocks</white> glow through walls",
+                        "for <white><duration></white>.")));
+            }
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 15;

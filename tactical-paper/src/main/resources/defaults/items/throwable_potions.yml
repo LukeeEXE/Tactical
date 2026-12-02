@@ -2,7 +2,7 @@
 # block or ANY player (teammates too), applying its effects to every player in 'radius' blocks (default 4) (walls do not
 # block it): OPPONENTS for a negative item, TEAMMATES (and you) for a positive one. No fuse, no priming.
 # Same effect types as shots (see shots.yml). Sell it in a kit's shop: give: { item: <id> }.
-schema-version: 16
+schema-version: 17
 items:
   slowness_throwable_potion:
     type: throwable_potion

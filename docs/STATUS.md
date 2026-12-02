@@ -610,3 +610,9 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | One glowing effect | `glowing`, `seeking`, `revealing` and a potion `effect: glowing` are all the same effect (opponents in range and in sight glow for the user's team, twice) | ✅ |
 | Effect items | items/effect_potions.yml: a throwable potion for every negative custom effect (suppression, constraining, vulnerability, weaving, levitation, illusion, freezing; weakness and glowing already exist) and the Shot of Recalling / Shot of Seeking. Not in any kit shop yet | 🟡 |
 | Ranges | Throwable potions 4 -> 3 blocks, pulsing 1.5 -> 2.5 (items schema 16 migrates) | 🟡 |
+
+### Glowing and revealing split again
+| Effect | Detail | Status |
+|---|---|---|
+| Glowing | The vanilla Glowing effect as before: the glowing throwable makes opponents in its radius glow through walls for 10 s (glowing sound on them). Items schema 17 turns revealing throwables back into this | 🟡 |
+| Revealing | The Shot of Revealing (was Shot of Seeking): opponents within 15 blocks of the user, in sight, glow for the user's team for 1 s and again 5 s later (resonating chime for the user on each pulse). `seeking` stays an alias of `revealing` | 🟡 |

@@ -27,14 +27,14 @@
 #   { type: constraining, duration-ticks: 150 } cannot use utility (cooldown sweep on the hotbar)
 #   { type: vulnerability, duration-ticks: 160 } hits taken deal 25% more damage
 #   { type: weakness, duration-ticks: 160 }    hits dealt deal 25% less damage, mining 75% slower (replaces mining fatigue)
-#   { type: revealing, radius: 15 }            (also "seeking" / "glowing", and potion glowing) opponents within the radius of the burst (shot: the user), not behind
+#   { type: revealing, radius: 15 }            (the Shot of Revealing; "seeking" is the same) opponents within the radius of the burst (shot: the user), not behind
 #                                              blocks, glow for the user's team for 1 s, and again 5 s later
 #   { type: levitation, duration-ticks: 50 }   floats ~2 blocks up, no fall damage after
 #   { type: illusion, duration-ticks: 300 }    sees full health, no health bars, and their utility as when the buy phase ended
 #   { type: freezing, duration-ticks: 100 }    slides like on blue ice, half jump height, 0.5 hearts / 2 s, frozen hearts
 #   { type: weaving }                          2-3 cobwebs appear in the 3x3 area around them
 #   (every type takes polarity: positive|negative to change who it is for)
-schema-version: 16
+schema-version: 17
 items:
   speed_shot:
     type: shot

@@ -1,7 +1,7 @@
 # The custom effects as items: every negative one as a throwable potion (bursts on impact, 'radius' 3 with falloff,
 # opponents only), the positive ones as shots (right-click: yourself, left-click: a teammate). Same keys as
 # throwable_potions.yml / shots.yml. Sell them in a kit's shop: give: { item: <id> }.
-schema-version: 16
+schema-version: 17
 items:
   suppression_throwable_potion:
     type: throwable_potion
@@ -82,12 +82,12 @@ items:
       - "to where you drank it."
     effects:
       - { type: recalling, duration-ticks: 200 }
-  seeking_shot:
+  revealing_shot:
     type: shot
     material: potion
-    name: "<white>Shot of Seeking"
+    name: "<white>Shot of Revealing"
     description:
       - "Opponents within <white>15 blocks</white> of you (not behind"
       - "walls) glow for your team for <white>1s</white>, and again <white>5s</white> later."
     effects:
-      - { type: seeking, radius: 15, polarity: positive }
+      - { type: revealing, radius: 15, polarity: positive }

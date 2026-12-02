@@ -321,7 +321,6 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
             if (!inSight(origin, t, radius)) continue;
             n++;
             for (UUID v : viewers) revealed.computeIfAbsent(v, k -> new HashMap<>()).put(t.getUniqueId(), now() + REVEAL_PULSE_TICKS);
-            CustomEffects.playEffectSound(t, "glowing");
         }
         Player src = Bukkit.getPlayer(sourceId);
         if (src != null) src.playSound(src.getLocation(), org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 0.8f, 1.6f);

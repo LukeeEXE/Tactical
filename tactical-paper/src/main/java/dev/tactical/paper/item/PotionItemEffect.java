@@ -33,10 +33,6 @@ public record PotionItemEffect(PotionEffectType effect, int level, int durationT
             n.child("effect").error("unknown potion effect '" + name + "'");
             return Optional.empty();
         }
-        if (PotionEffectType.GLOWING.equals(type)) { // one glowing effect: the custom revealing (seeking) one
-            Polarity pol = n.has("polarity") ? n.enumValue("polarity", Polarity.class, Polarity.NEGATIVE) : Polarity.NEGATIVE;
-            return Optional.of(new TimedEffect(TimedEffect.Kind.REVEALING, TimedEffect.Kind.REVEALING.defaultTicks, pol, 15));
-        }
         Polarity polarity;
         if (n.has("polarity")) {
             polarity = n.enumValue("polarity", Polarity.class, Polarity.POSITIVE);
