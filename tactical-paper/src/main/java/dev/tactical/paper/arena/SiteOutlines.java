@@ -60,6 +60,7 @@ final class SiteOutlines {
 
     private void spawn(World w, ItemStack look, double x, double y, double z, float yawDeg) {
         displays.add(w.spawn(new Location(w, x, y, z), ItemDisplay.class, d -> {
+                d.setInvisible(true); // no F3+B hitbox / facing arrow (displays still render when invisible)
             d.setItemStack(look);
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             d.setBrightness(new Display.Brightness(15, 15));

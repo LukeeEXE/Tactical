@@ -21,9 +21,9 @@ import java.util.Optional;
  *       the user) and not behind blocks glow for the user's team for 1 s, and again (re-checked) 5 s later;</li>
  *   <li>{@code weaving} (negative, instant): 2-3 cobwebs appear in the 3x3 area around the player;</li>
  *   <li>{@code levitation} (negative, 50): floats about 2 blocks up, no fall damage on the way down;</li>
- *   <li>{@code illusion} (negative, 300): the player sees full health, no health bars or lines of anyone, and the
+ *   <li>{@code illusion} (negative, 150): the player sees full health, no health bars or lines of anyone, and the
  *       utility they had when the buy phase ended;</li>
- *   <li>{@code freezing} (negative, 100): slides like on blue ice, half jump height, 0.5 hearts every 2 s, frozen
+ *   <li>{@code freezing} (negative, 70): slides like on blue ice, half jump height, 0.5 hearts every 2 s, frozen
  *       hearts and the powdered snow overlay.</li>
  * </ul>
  * {@code polarity} can be set on each ({@code { type: recalling, polarity: negative }} sends an opponent back).
@@ -33,8 +33,8 @@ public record TimedEffect(Kind kind, int durationTicks, Polarity polarity, doubl
     public enum Kind {
         RECALLING(200, Polarity.POSITIVE), SUPPRESSION(200, Polarity.NEGATIVE), CONSTRAINING(150, Polarity.NEGATIVE),
         VULNERABILITY(160, Polarity.NEGATIVE), WEAKNESS(160, Polarity.NEGATIVE), REVEALING(120, Polarity.NEGATIVE),
-        WEAVING(0, Polarity.NEGATIVE), LEVITATION(50, Polarity.NEGATIVE), ILLUSION(300, Polarity.NEGATIVE),
-        FREEZING(100, Polarity.NEGATIVE);
+        WEAVING(0, Polarity.NEGATIVE), LEVITATION(50, Polarity.NEGATIVE), ILLUSION(150, Polarity.NEGATIVE),
+        FREEZING(70, Polarity.NEGATIVE);
 
         final int defaultTicks;
         final Polarity defaultPolarity;

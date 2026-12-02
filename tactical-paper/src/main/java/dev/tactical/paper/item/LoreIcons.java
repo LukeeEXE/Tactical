@@ -149,10 +149,20 @@ public final class LoreIcons {
      * 4.5[heart] of damage." / Hold Right-Click to Load, Right-Click to Shoot. Plus the attack speed when set, and
      * "Cannot be held in the offhand" for main-hand-only weapons.
      */
-    public static WeaponLore weapon(Material m, double melee, double arrowBonus, double attackSpeed, boolean offhand) {
+    public static WeaponLore weapon(Material m, double melee, double arrowBonus, double attackSpeed, boolean offhand,
+                                    boolean critical, int fullChargeTicks, double fullChargeDamage) {
         java.util.List<Component> desc = new java.util.ArrayList<>(), use = new java.util.ArrayList<>();
         net.kyori.adventure.text.format.TextColor red = NamedTextColor.RED;
-        if (m == Material.BOW) {
+        if (m == Material.BOW && fullChargeTicks > 0) {
+            String secs = fullChargeTicks % 20 == 0 ? String.valueOf(fullChargeTicks / 20) : String.valueOf(fullChargeTicks / 20.0);
+            desc.add(Component.text().append(Component.text("Fires arrows that deal from ", red))
+                    .append(Component.text(hearts(1 + arrowBonus) + " - ", DAMAGE)).append(damage(hearts(8 + arrowBonus))).build());
+            desc.add(Component.text().append(Component.text("based on charge time; fully drawn (", red))
+                    .append(Component.text(secs + "s", NamedTextColor.WHITE)).append(Component.text(") a", red)).build());
+            desc.add(Component.text().append(Component.text("faster arrow that deals ", red)).append(damage(hearts(fullChargeDamage)))
+                    .append(Component.text(".", red)).build());
+            use.add(usage(HudGlyphs.MOUSE_RIGHT, "Hold Right-Click to Draw, Release to Shoot"));
+        } else if (m == Material.BOW) {
             desc.add(Component.text().append(Component.text("Fires arrows that deal from ", red))
                     .append(Component.text(hearts(1 + arrowBonus) + " - ", DAMAGE)).append(damage(hearts(8 + arrowBonus))).build());
             desc.add(Component.text("of damage based on charge time.", red));
@@ -162,6 +172,10 @@ public final class LoreIcons {
                     .append(damage(hearts(9 + arrowBonus))).append(Component.text(" of damage.", red)).build());
             use.add(usage(HudGlyphs.MOUSE_RIGHT, "Hold Right-Click to Load"));
             use.add(usage(HudGlyphs.MOUSE_RIGHT, "Right-Click to Shoot"));
+        } else if (melee > 0 && !critical) {
+            desc.add(Component.text().append(Component.text("Deals ", red)).append(damage(hearts(melee)))
+                    .append(Component.text(" per hit; no critical hits.", red)).build());
+            use.add(usage(HudGlyphs.MOUSE_LEFT, "Left-Click to Attack"));
         } else if (melee > 0) {
             // a critical hit (falling) deals 1.5x
             desc.add(Component.text().append(Component.text("Deals ", red)).append(damage(hearts(melee)))

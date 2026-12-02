@@ -7,18 +7,18 @@
 #
 # fuse-ticks:  fuse after the first hit (40 = 2 s)       prime-ticks: fuse when lit by left-click (100 = 5 s)
 # radius:      burst radius in blocks                    colour: the shared effect colour (see shots.yml)
-schema-version: 13
+schema-version: 14
 items:
   slowness_timed_throwable_potion:
     type: timed_potion
     material: potion
     name: "<white>Timed Potion of Slowness"
     description:
-      - "Slows opponents in <white>5 blocks</white> by <white>30%</white>"
+      - "Slows opponents in <white>7.5 blocks</white> by <white>30%</white>"
       - "for <white><duration></white>."
     fuse-ticks: 40
     prime-ticks: 100
-    radius: 5
+    radius: 7.5
     effects:
       - { type: potion, effect: slowness, level: 2, duration-ticks: 80 }
   regeneration_timed_throwable_potion:
@@ -26,8 +26,8 @@ items:
     material: potion
     name: "<white>Timed Potion of Regeneration"
     description:
-      - "Teammates in <white>5 blocks</white> regenerate <white>4</white> hearts"
+      - "Teammates in <white>7.5 blocks</white> regenerate <white>4</white> hearts"
       - "over <white><duration></white>."
-    radius: 5
+    radius: 7.5
     effects:
       - { type: potion, effect: regeneration, level: 3, duration-ticks: 100 }

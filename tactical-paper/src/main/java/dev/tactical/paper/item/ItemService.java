@@ -462,7 +462,8 @@ public final class ItemService implements Service, Listener {
             desc.add(MM.deserialize(line).colorIfAbsent(ItemLore.NEGATIVE));
         }
         double melee = w.attackDamage() > 0 ? w.attackDamage() : LoreIcons.meleeDamage(d.material());
-        LoreIcons.WeaponLore wl = LoreIcons.weapon(d.material(), melee, w.arrowBonus(), w.attackSpeed(), w.offhand());
+        LoreIcons.WeaponLore wl = LoreIcons.weapon(d.material(), melee, w.arrowBonus(), w.attackSpeed(), w.offhand(),
+                w.critical(), w.fullChargeTicks(), w.fullChargeDamage());
         List<net.kyori.adventure.text.Component> allDesc = new java.util.ArrayList<>(wl.description());
         allDesc.addAll(desc); // the weapon's own lines after its damage
         item.lore(ItemLore.lines(ItemCategory.WEAPON, allDesc, List.of(), wl.usage()));

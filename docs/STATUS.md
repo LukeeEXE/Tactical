@@ -562,3 +562,14 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Owner glow | The placed potion glows (team colour) for the player who placed it only | 🟡 needs a client test |
 | Pick back up | Left-click (interaction hitbox) by its owner gives it back during the buy phase / countdown; after that: "It cannot be picked up once the round has started" | 🟡 needs a playtest |
 | Sounds | New effect sounds: constraining, freezing, illusion, vulnerability, weaving, suppression (start, end, 2 s ring loop replayed while suppressed, all on the Voice channel), the stationary potion's double bleep; the custom Weakness plays the old Mining Fatigue sound | 🟡 needs a client test |
+
+### Balance, daggers, longbow, recall sounds, glow hitboxes
+| Change | Detail | Status |
+|---|---|---|
+| Recalling sounds | Enderman teleport sound where it was triggered, and again (higher) where the player reappears | 🟡 |
+| Site glow hitboxes | The glow displays (and placed stationary potions) are flagged invisible: the client skips invisible entities in the F3+B hitbox view, displays still render | 🟡 needs a client test |
+| Falloff | Edge of a burst now 66% (was 75%) | 🟡 |
+| Ranges | Timed potions +2.5 blocks (5 -> 7.5), smokes +1 (3 -> 4), pulsing potions 1.5; descriptions updated (items schema 14 migrates existing files) | 🟡 |
+| Durations | Flash: timed 1.5 s, throwable 2.5 s; freezing 3.5 s; illusion 7.5 s | 🟡 |
+| Daggers | `wooden_dagger` (wooden sword damage) and `stone_dagger` (stone sword damage), `critical: false`: falling hits deal normal damage; your textures. Not in any kit shop yet | 🟡 |
+| Longbow | Full draw takes 2 s (pull animation stretched to match): a fully drawn shot flies 1.4x faster and deals 7.5 hearts; released earlier it is a vanilla bow (no more +0.5 bonus). `full-charge-ticks/-damage/-speed` | 🟡 needs a playtest |

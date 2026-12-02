@@ -507,6 +507,7 @@ public final class ThrowableService implements Listener {
         org.bukkit.entity.ItemDisplay display = at.getWorld().spawn(spawnAt, org.bukkit.entity.ItemDisplay.class, e -> {
             e.setItemStack(look);
             e.setPersistent(false);
+            e.setInvisible(true); // no F3+B hitbox (displays still render)
             if (team.color() != null) e.setGlowColorOverride(team.color()); // the glow (only its owner sees it) in their team colour
         });
         org.bukkit.entity.Interaction hitbox = at.getWorld().spawn(at, org.bukkit.entity.Interaction.class, h -> {
@@ -623,10 +624,12 @@ public final class ThrowableService implements Listener {
 
     // ------------------------------------------------------------------ burst falloff
 
-    /** The centre 3x3 (1.5 blocks around the burst) gets 100%, the edge of the radius 75%, linear in between. */
+    /** The centre 3x3 (1.5 blocks around the burst) gets 100%, the edge of the radius 66%, linear in between. */
+    static final double FALLOFF_EDGE = 0.66;
+
     static double falloff(double dist, double radius) {
         if (dist <= 1.5 || radius <= 1.5) return 1.0;
-        return Math.max(0.75, 1.0 - 0.25 * Math.min(1.0, (dist - 1.5) / (radius - 1.5)));
+        return Math.max(FALLOFF_EDGE, 1.0 - (1 - FALLOFF_EDGE) * Math.min(1.0, (dist - 1.5) / (radius - 1.5)));
     }
 
     /** Applies an effect at {@code factor} of its strength: shorter effects (healing also by self / team rules). */
@@ -701,7 +704,7 @@ public final class ThrowableService implements Listener {
                     && (t.getEyeLocation().distance(at) <= r || looksAtSphere(t, at, r, Math.max(16, r * 3)));
             if (!inRadius && !sees) continue;
             Player by2 = source != null ? source : t;
-            // falloff: 100% in the centre 3x3, down to 75% at the edge (a flash seen from outside the radius: 75%)
+            // falloff: 100% in the centre 3x3, down to 66% at the edge (a flash seen from outside the radius: 66%)
             double factor = intensity * falloff(Math.min(body.distance(at), r), r);
             CustomEffects.withItemColor(c, () -> {
                 for (ItemEffect e : d.effects()) {

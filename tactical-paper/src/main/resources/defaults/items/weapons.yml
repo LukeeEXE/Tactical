@@ -5,9 +5,12 @@
 #   attack-speed:       total attacks per second (0 = the material's own)
 #   arrow-damage-bonus: extra damage per arrow it shoots (1 = half a heart)
 #   offhand:            false = cannot be held in the offhand
+#   critical:           false = no critical hits (a falling hit deals normal damage)
+#   full-charge-ticks:  bows: drawn at least this long, the arrow flies 'full-charge-speed' times faster and deals
+#   full-charge-damage: exactly this much (before that it is the vanilla bow)
 #   block:              right-click blocks like a 1.8 sword: { melee: 0.5, projectiles: 0.33, knockback: 0.75 } =
 #                       50% less melee damage, 33% less projectile damage, 75% less knockback while blocking
-schema-version: 13
+schema-version: 14
 items:
   long_bow:
     type: weapon
@@ -15,7 +18,9 @@ items:
     name: "<white>Longbow"
     description: []
     model: "tactical:long_bow"
-    arrow-damage-bonus: 1
+    full-charge-ticks: 40
+    full-charge-damage: 15
+    full-charge-speed: 1.4
     offhand: false
   compound_crossbow:
     type: weapon
@@ -35,3 +40,17 @@ items:
     attack-damage: 4.5
     attack-speed: 1.2
     block: { melee: 0.33, projectiles: 0.33, knockback: 0.75 }
+  wooden_dagger:
+    type: weapon
+    material: wooden_sword
+    name: "<white>Wooden Dagger"
+    description: []
+    model: "tactical:wooden_dagger"
+    critical: false
+  stone_dagger:
+    type: weapon
+    material: stone_sword
+    name: "<white>Stone Dagger"
+    description: []
+    model: "tactical:stone_dagger"
+    critical: false

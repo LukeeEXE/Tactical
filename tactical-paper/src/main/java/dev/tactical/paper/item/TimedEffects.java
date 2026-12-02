@@ -189,6 +189,8 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
             }
             case RECALLING -> {
                 if (!has(id, kind)) recallAnchor.put(id, target.getLocation().clone()); // a second recall keeps the first spot
+                // the Enderman's teleport sound where it was triggered (the "away" sound)
+                target.getWorld().playSound(target.getLocation(), org.bukkit.Sound.ENTITY_ENDERMAN_TELEPORT, org.bukkit.SoundCategory.PLAYERS, 1f, 0.8f);
                 recallTotal.put(id, ticks);
             }
             case SUPPRESSION -> {
@@ -361,11 +363,11 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                 recallTotal.remove(id);
                 p.sendExperienceChange(p.getExp(), p.getLevel()); // the real XP bar again
                 if (expired && back != null && back.getWorld().equals(p.getWorld()) && alive(p)) {
-                    p.getWorld().playSound(p.getLocation(), org.bukkit.Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1f);
                     back.setYaw(p.getLocation().getYaw());
                     back.setPitch(p.getLocation().getPitch());
                     p.teleport(back);
-                    p.getWorld().playSound(back, org.bukkit.Sound.ENTITY_ENDERMAN_TELEPORT, 1f, 1.2f);
+                    // the "appear" sound where they come back
+                    p.getWorld().playSound(back, org.bukkit.Sound.ENTITY_ENDERMAN_TELEPORT, org.bukkit.SoundCategory.PLAYERS, 1f, 1.2f);
                 }
             }
             case SUPPRESSION -> {

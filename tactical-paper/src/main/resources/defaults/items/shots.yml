@@ -34,7 +34,7 @@
 #   { type: freezing, duration-ticks: 100 }    slides like on blue ice, half jump height, 0.5 hearts / 2 s, frozen hearts
 #   { type: weaving }                          2-3 cobwebs appear in the 3x3 area around them
 #   (every type takes polarity: positive|negative to change who it is for)
-schema-version: 13
+schema-version: 14
 items:
   speed_shot:
     type: shot

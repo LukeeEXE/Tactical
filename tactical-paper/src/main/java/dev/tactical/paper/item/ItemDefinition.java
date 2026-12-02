@@ -28,7 +28,12 @@ public record ItemDefinition(String id, String type, Material material, String n
      * held in the offhand; {@code block}: right-click blocks like a 1.8 sword, taking {@code melee} / {@code projectiles}
      * less damage (0.5 = 50%) and {@code knockback} less knockback while blocking.
      */
-    public record Weapon(double attackDamage, double attackSpeed, double arrowBonus, boolean offhand, Block block) {
+    /**
+     * {@code critical}: false = no critical hits (falling hits deal normal damage). {@code fullChargeTicks} > 0 (bows):
+     * drawn at least this long, the arrow flies {@code fullChargeSpeed} times faster and deals {@code fullChargeDamage}.
+     */
+    public record Weapon(double attackDamage, double attackSpeed, double arrowBonus, boolean offhand, Block block,
+                         boolean critical, int fullChargeTicks, double fullChargeDamage, double fullChargeSpeed) {
     }
 
     public record Block(double melee, double projectiles, double knockback) {
@@ -93,7 +98,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 13;
+    public static final int SCHEMA_VERSION = 14;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -112,6 +117,98 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 13;
+        }
+
+        /**
+         * items/*.yml 13 -> 14: the Longbow charges for 2 s to a fast 7.5-heart arrow (no flat bonus); daggers; timed
+         * throwables +2.5 blocks, smokes +1 block, pulsing potions 1.5 blocks; flashes 1.5 s (timed) / 2.5 s (throwable);
+         * freezing 3.5 s, illusion 7.5 s.
+         */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> raw)) return;
+            java.util.Map<String, Object> items = (java.util.Map<String, Object>) raw;
+            if (items.get("long_bow") instanceof java.util.Map<?, ?> lb) {
+                java.util.Map<String, Object> m = (java.util.Map<String, Object>) lb;
+                m.remove("arrow-damage-bonus");
+                m.put("full-charge-ticks", 40);
+                m.put("full-charge-damage", 15);
+                m.put("full-charge-speed", 1.4);
+                if (!items.containsKey("wooden_dagger")) {
+                    items.put("wooden_dagger", dagger("Wooden Dagger", "wooden_sword", "tactical:wooden_dagger"));
+                    items.put("stone_dagger", dagger("Stone Dagger", "stone_sword", "tactical:stone_dagger"));
+                }
+            }
+            for (Object v : items.values()) {
+                if (!(v instanceof java.util.Map<?, ?> r)) continue;
+                java.util.Map<String, Object> item = (java.util.Map<String, Object>) r;
+                String type = String.valueOf(item.get("type"));
+                if (type.equals("timed_potion") || type.equals("throwable")) {
+                    double old = num(item.get("radius"), 5.0);
+                    item.put("radius", old + 2.5);
+                    describeRadius(item, old, old + 2.5);
+                } else if (type.equals("timed_smoke_potion")) {
+                    double old = num(item.get("cloud-radius"), 3.0);
+                    item.put("cloud-radius", old + 1);
+                    describeRadius(item, old, old + 1);
+                } else if (type.equals("pulsing_potion")) {
+                    describeRadius(item, num(item.get("radius"), 4.0), 1.5);
+                    item.put("radius", 1.5);
+                }
+                if (!(item.get("effects") instanceof List<?> effects)) continue;
+                for (Object e : effects) {
+                    if (!(e instanceof java.util.Map<?, ?> em)) continue;
+                    java.util.Map<String, Object> eff = (java.util.Map<String, Object>) em;
+                    String et = String.valueOf(eff.get("type"));
+                    if (et.equals("flash")) {
+                        if (type.equals("timed_potion") || type.equals("throwable")) eff.put("duration-ticks", 30);
+                        else if (type.equals("throwable_potion")) eff.put("duration-ticks", 50);
+                    } else if (et.equals("freezing")) {
+                        eff.put("duration-ticks", 70);
+                    } else if (et.equals("illusion")) {
+                        eff.put("duration-ticks", 150);
+                    }
+                }
+            }
+        }
+
+        /** "<white>5 blocks</white>" in the description becomes the new radius. */
+        @SuppressWarnings("unchecked")
+        private static void describeRadius(java.util.Map<String, Object> item, double from, double to) {
+            if (!(item.get("description") instanceof List<?> lines)) return;
+            List<Object> out = new java.util.ArrayList<>();
+            for (Object l : lines) {
+                String t = String.valueOf(l);
+                t = t.replace("<white>" + fmt(from) + " blocks</white>", "<white>" + fmt(to) + " blocks</white>")
+                        .replace("<white>" + fmt(from) + " block</white>", "<white>" + fmt(to) + " block</white>");
+                out.add(t);
+            }
+            item.put("description", out);
+        }
+
+        private static String fmt(double d) {
+            return d == Math.floor(d) ? String.valueOf((int) d) : String.valueOf(d);
+        }
+
+        private static double num(Object o, double def) {
+            return o instanceof Number n ? n.doubleValue() : def;
+        }
+
+        private static java.util.Map<String, Object> dagger(String name, String material, String model) {
+            java.util.Map<String, Object> d = new java.util.LinkedHashMap<>();
+            d.put("type", "weapon");
+            d.put("material", material);
+            d.put("name", "<white>" + name);
+            d.put("description", new java.util.ArrayList<>());
+            d.put("model", model);
+            d.put("critical", false);
+            return d;
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 12;
@@ -435,7 +532,8 @@ public record ItemDefinition(String id, String type, Material material, String n
     static Optional<ItemDefinition> parse(String id, ConfigNode n) {
         n.warnUnknownKeys(List.of("type", "material", "name", "description", "color", "ring-radius", "trail",
                 "cooldown-ticks", "effects", "model", "fuse-ticks", "prime-ticks", "radius", "cloud-radius", "cloud-ticks",
-                "pulses", "pulse-ticks", "intensity", "trigger-radius", "warning-ticks",
+                "pulses", "pulse-ticks", "intensity", "trigger-radius", "warning-ticks", "critical", "full-charge-ticks",
+                "full-charge-damage", "full-charge-speed",
                 "attack-damage", "attack-speed", "arrow-damage-bonus", "offhand", "block"));
         if (!id.matches("[a-z0-9_]{1,64}")) {
             n.error("item id '" + id + "' must be 1-64 chars of a-z, 0-9, _");
@@ -461,7 +559,9 @@ public record ItemDefinition(String id, String type, Material material, String n
                 block = new Block(b.number("melee", 0.5, 0, 1), b.number("projectiles", 0.33, 0, 1), b.number("knockback", 0.75, 0, 1));
             }
             Weapon w = new Weapon(n.number("attack-damage", 0, 0, 100), n.number("attack-speed", 0, 0, 20),
-                    n.number("arrow-damage-bonus", 0, 0, 40), n.bool("offhand", true), block);
+                    n.number("arrow-damage-bonus", 0, 0, 40), n.bool("offhand", true), block, n.bool("critical", true),
+                    n.integer("full-charge-ticks", 0, 0, 20 * 10), n.number("full-charge-damage", 0, 0, 100),
+                    n.number("full-charge-speed", 1.0, 0.5, 3.0));
             return Optional.of(new ItemDefinition(id, type, material, n.string("name", id), n.stringList("description"),
                     TextColor.color(0xFFFFFF), 0.8, false, 0, ItemEffect.Polarity.POSITIVE, List.of(), model(n, material, type),
                     null, w));
@@ -492,14 +592,14 @@ public record ItemDefinition(String id, String type, Material material, String n
                 polarity, List.copyOf(effects), model(n, material, type),
                 type.equals("timed_potion") || type.equals("timed_lingering_potion") || type.equals("timed_smoke_potion")
                         ? new Throw(n.integer("fuse-ticks", 40, 1, 20 * 30),
-                        n.integer("prime-ticks", 100, 1, 20 * 60), n.number("radius", 5.0, 0.5, 32), false,
+                        n.integer("prime-ticks", 100, 1, 20 * 60), n.number("radius", 7.5, 0.5, 32), false,
                         type.equals("timed_lingering_potion")
                                 ? new Cloud(n.number("cloud-radius", 2.5, 0.5, 16), n.integer("cloud-ticks", 200, 20, 20 * 60), false)
                                 : type.equals("timed_smoke_potion")
-                                ? new Cloud(n.number("cloud-radius", 3.0, 1.0, 8), n.integer("cloud-ticks", 300, 20, 20 * 60), true)
+                                ? new Cloud(n.number("cloud-radius", 4.0, 1.0, 8), n.integer("cloud-ticks", 300, 20, 20 * 60), true)
                                 : null)
                         : type.equals("throwable_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true, null)
-                        : type.equals("pulsing_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true, null,
+                        : type.equals("pulsing_potion") ? new Throw(0, 0, n.number("radius", 1.5, 0.5, 32), true, null,
                                 n.integer("pulses", 4, 1, 40), n.integer("pulse-ticks", 20, 1, 200), n.number("intensity", 0.66, 0.05, 1), null)
                         : type.equals("stationary_potion") ? new Throw(0, 0, n.number("radius", 5.0, 0.5, 32), true, null, 1, 0, 1.0,
                                 new Stationary(n.number("trigger-radius", 3.5, 0.5, 16), n.integer("warning-ticks", 30, 0, 200)))

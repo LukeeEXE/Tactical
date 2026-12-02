@@ -175,7 +175,7 @@ public final class ItemLore {
         }
         ItemCategory c = ItemCategory.of(item.getType());
         if (c != ItemCategory.WEAPON && c != ItemCategory.ARMOR) return item; // ammo stays plain so picked-up arrows stack
-        LoreIcons.WeaponLore w = LoreIcons.weapon(item.getType(), LoreIcons.meleeDamage(item.getType()), 0, 0, true);
+        LoreIcons.WeaponLore w = LoreIcons.weapon(item.getType(), LoreIcons.meleeDamage(item.getType()), 0, 0, true, true, 0, 0);
         item.lore(lines(c, w.description(), List.of(), w.usage()));
         hideVanillaLines(item);
         return item;

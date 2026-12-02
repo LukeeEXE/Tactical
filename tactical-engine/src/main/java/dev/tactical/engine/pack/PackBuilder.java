@@ -882,7 +882,7 @@ public final class PackBuilder {
                         .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         String[] textures = {"long_bow", "long_bow_pulling_0", "long_bow_pulling_1", "long_bow_pulling_2",
                 "compound_crossbow_standby", "compound_crossbow_arrow", "compound_crossbow_pulling_0",
-                "compound_crossbow_pulling_1", "compound_crossbow_pulling_2", "stone_great_sword"};
+                "compound_crossbow_pulling_1", "compound_crossbow_pulling_2", "stone_great_sword", "wooden_dagger", "stone_dagger"};
         for (String t : textures) {
             files.put("assets/tactical/textures/item/" + t + ".png", bundled("pack/weapons/" + t + ".png"));
             model.accept(t, t.startsWith("long_bow") ? "minecraft:item/bow" : t.startsWith("compound") ? "minecraft:item/crossbow"
@@ -891,7 +891,7 @@ public final class PackBuilder {
         String m = "{\"type\":\"minecraft:model\",\"model\":\"tactical:item/%s\"}";
         files.put("assets/tactical/items/long_bow.json", ("{\"model\":{\"type\":\"minecraft:condition\",\"property\":\"minecraft:using_item\","
                 + "\"on_false\":" + m.formatted("long_bow") + ",\"on_true\":{\"type\":\"minecraft:range_dispatch\","
-                + "\"property\":\"minecraft:use_duration\",\"scale\":0.05,\"entries\":["
+                + "\"property\":\"minecraft:use_duration\",\"scale\":0.025,\"entries\":[" // drawn for 2 s (40 ticks) to full
                 + "{\"threshold\":0.65,\"model\":" + m.formatted("long_bow_pulling_1") + "},"
                 + "{\"threshold\":0.9,\"model\":" + m.formatted("long_bow_pulling_2") + "}],"
                 + "\"fallback\":" + m.formatted("long_bow_pulling_0") + "}}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -904,8 +904,10 @@ public final class PackBuilder {
                 + "{\"threshold\":0.58,\"model\":" + m.formatted("compound_crossbow_pulling_1") + "},"
                 + "{\"threshold\":1.0,\"model\":" + m.formatted("compound_crossbow_pulling_2") + "}],"
                 + "\"fallback\":" + m.formatted("compound_crossbow_pulling_0") + "}}}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        files.put("assets/tactical/items/stone_great_sword.json", ("{\"model\":" + m.formatted("stone_great_sword") + "}")
-                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (String single : new String[]{"stone_great_sword", "wooden_dagger", "stone_dagger"}) {
+            files.put("assets/tactical/items/" + single + ".json", ("{\"model\":" + m.formatted(single) + "}")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
     }
 
     /** Marks a dust texture for the particle shader: pure white visible pixels get blue 254. */

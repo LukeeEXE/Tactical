@@ -1,7 +1,7 @@
 # Items of the kit roster (base kits and kit shops, see kits/*.yml). Same options as the other item files: shots.yml
 # (shots), throwable_potions.yml (burst on impact), throwables.yml (timed), lingering_potions.yml and smoke_potions.yml.
 # Every item uses the vanilla colour of its first effect.
-schema-version: 13
+schema-version: 14
 items:
   # --------------------------------------------------------------- drinkable potions (type: potion, vanilla bottle)
   speed_potion:
@@ -73,7 +73,7 @@ items:
       - "for <white><duration></white>."
     radius: 4
     effects:
-      - { type: flash, duration-ticks: 60 }
+      - { type: flash, duration-ticks: 50 }
   healing_throwable_potion:
     type: throwable_potion
     material: potion
@@ -111,8 +111,8 @@ items:
     material: potion
     name: "<white>Timed Throwable Potion of Harming"
     description:
-      - "Deals <white>3 hearts</white> to opponents in <white>5 blocks</white>."
-    radius: 5
+      - "Deals <white>3 hearts</white> to opponents in <white>7.5 blocks</white>."
+    radius: 7.5
     effects:
       - { type: potion, effect: instant_damage, level: 1, duration-ticks: 1 }
   poison_timed_throwable_potion:
@@ -120,8 +120,8 @@ items:
     material: potion
     name: "<white>Timed Throwable Potion of Poison"
     description:
-      - "Poisons opponents in <white>5 blocks</white> for <white><duration></white>."
-    radius: 5
+      - "Poisons opponents in <white>7.5 blocks</white> for <white><duration></white>."
+    radius: 7.5
     effects:
       - { type: potion, effect: poison, level: 1, duration-ticks: 100 }
   flash_timed_throwable_potion:
@@ -129,18 +129,18 @@ items:
     material: potion
     name: "<white>Timed Throwable Potion of Flashing"
     description:
-      - "Blinds opponents in <white>5 blocks</white> completely"
+      - "Blinds opponents in <white>7.5 blocks</white> completely"
       - "for <white><duration></white>."
-    radius: 5
+    radius: 7.5
     effects:
-      - { type: flash, duration-ticks: 60 }
+      - { type: flash, duration-ticks: 30 }
   blindness_timed_throwable_potion:
     type: timed_potion
     material: potion
     name: "<white>Timed Throwable Potion of Blindness"
     description:
-      - "Blinds opponents in <white>5 blocks</white> for <white><duration></white>."
-    radius: 5
+      - "Blinds opponents in <white>7.5 blocks</white> for <white><duration></white>."
+    radius: 7.5
     effects:
       - { type: potion, effect: blindness, level: 1, duration-ticks: 100 }
 
@@ -161,9 +161,9 @@ items:
     material: potion
     name: "<white>Smoking Timed Throwable Potion of Blindness"
     description:
-      - "A <white>3 block</white> smoke screen; opponents who walk in"
+      - "A <white>4 block</white> smoke screen; opponents who walk in"
       - "are blinded for <white><duration></white>."
-    cloud-radius: 3
+    cloud-radius: 4
     cloud-ticks: 300
     effects:
       - { type: potion, effect: blindness, level: 1, duration-ticks: 60 }
@@ -172,9 +172,9 @@ items:
     material: potion
     name: "<white>Smoking Timed Throwable Potion of Healing"
     description:
-      - "A <white>3 block</white> smoke screen; teammates who walk in"
+      - "A <white>4 block</white> smoke screen; teammates who walk in"
       - "regenerate <white>4</white> hearts over <white><duration></white>."
-    cloud-radius: 3
+    cloud-radius: 4
     cloud-ticks: 300
     effects:
       - { type: potion, effect: regeneration, level: 3, duration-ticks: 100 }

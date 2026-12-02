@@ -27,11 +27,12 @@ final class WeaponService implements Listener {
     private static final int OFFHAND_SLOT = 40;
 
     private final ItemService items;
-    private final NamespacedKey arrowBonus;
+    private final NamespacedKey arrowBonus, fullCharge;
 
     WeaponService(Plugin plugin, ItemService items) {
         this.items = items;
         this.arrowBonus = new NamespacedKey(plugin, "arrow_bonus");
+        this.fullCharge = new NamespacedKey(plugin, "full_charge_damage");
     }
 
     private ItemDefinition.Weapon weapon(ItemStack item) {
@@ -43,15 +44,33 @@ final class WeaponService implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onShoot(EntityShootBowEvent e) {
         ItemDefinition.Weapon w = weapon(e.getBow());
-        if (w == null || w.arrowBonus() <= 0 || !(e.getProjectile() instanceof AbstractArrow arrow)) return;
-        arrow.getPersistentDataContainer().set(arrowBonus, PersistentDataType.DOUBLE, w.arrowBonus());
+        if (w == null || !(e.getProjectile() instanceof AbstractArrow arrow)) return;
+        if (w.arrowBonus() > 0) arrow.getPersistentDataContainer().set(arrowBonus, PersistentDataType.DOUBLE, w.arrowBonus());
+        // a bow drawn the whole full-charge time: a faster arrow with fixed damage (before that: the vanilla bow)
+        if (w.fullChargeTicks() > 0 && e.getEntity() instanceof org.bukkit.entity.LivingEntity shooter
+                && shooter.getActiveItemUsedTime() >= w.fullChargeTicks()) {
+            arrow.getPersistentDataContainer().set(fullCharge, PersistentDataType.DOUBLE, w.fullChargeDamage());
+            arrow.setVelocity(arrow.getVelocity().multiply(w.fullChargeSpeed()));
+            arrow.setCritical(true);
+            arrow.getWorld().playSound(arrow.getLocation(), org.bukkit.Sound.ITEM_CROSSBOW_SHOOT, 0.8f, 1.4f);
+        }
+    }
+
+    /** Weapons with {@code critical: false} (daggers): a critical hit deals normal damage. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onCrit(EntityDamageByEntityEvent e) {
+        if (!e.isCritical() || !(e.getDamager() instanceof Player p)) return;
+        ItemDefinition.Weapon w = weapon(p.getInventory().getItemInMainHand());
+        if (w != null && !w.critical()) e.setDamage(e.getDamage() / 1.5);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent e) {
         if (e.getDamager() instanceof AbstractArrow arrow) {
+            Double full = arrow.getPersistentDataContainer().get(fullCharge, PersistentDataType.DOUBLE);
             Double bonus = arrow.getPersistentDataContainer().get(arrowBonus, PersistentDataType.DOUBLE);
-            if (bonus != null) e.setDamage(e.getDamage() + bonus);
+            if (full != null && full > 0) e.setDamage(full); // fully drawn: fixed damage, whatever the speed
+            else if (bonus != null) e.setDamage(e.getDamage() + bonus);
         }
         // blocking with a great sword
         if (!(e.getEntity() instanceof Player victim) || !victim.isBlocking()) return;

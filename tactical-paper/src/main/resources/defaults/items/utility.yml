@@ -1,6 +1,6 @@
 # Example utility shots using the custom effects (see shots.yml for every option). Not sold anywhere yet: add them to
 # a kit's shop (utility: <id>: { name, price, max, give: { item: <id> } }) to use them.
-schema-version: 13
+schema-version: 14
 items:
   cleanse_shot:
     type: shot
