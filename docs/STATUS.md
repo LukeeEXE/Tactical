@@ -625,3 +625,10 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Weakness | A potion `effect: weakness` (vanilla -4 melee damage, which cancelled a dagger hit) is the custom Weakness instead: 25% less damage, 75% slower mining | 🟡 |
 | Sell-back | Selling back a weapon you bought this round gives your starting weapon of that kind back (same slot) | 🟡 needs a playtest |
 | Self-healing | Regeneration from your own utility on yourself lasts a quarter as long (was half); shots heal in full | 🟡 |
+
+### Absorption carry-over, halftime reset, spectator clicks
+| Change | Detail | Status |
+|---|---|---|
+| Absorption | What is left of a survivor's absorption at round end comes back next round (not refundable, lost on death, reset at halftime); more can be bought on top as long as the bought hearts are more than what is left | 🟡 needs a playtest |
+| Halftime / kit selection | Every connected player counts as alive again (tab list and boss bar stop showing last round's deaths) and inventories stay empty while picking kits | 🟡 |
+| Spectator switching | Clicks are read from the packets (right-click / use: next teammate, left-click / spectator action / attack: previous); attached to a camera the client sends no normal interact events and a left-click in the air is a "spectator action" packet | 🟡 needs a client test |

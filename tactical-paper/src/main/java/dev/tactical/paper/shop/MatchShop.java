@@ -209,7 +209,8 @@ public final class MatchShop {
         if (!match.flow().participant(p.getUniqueId()).map(Participant::active).orElse(false)) return BuyResult.DEAD;
         if (!e.enabled()) return BuyResult.DISABLED;
         if (e.kind() == ShopEntry.Kind.ABSORPTION) {
-            if (absorptionLevel(p) >= e.level() / 2 - 1) return BuyResult.ALREADY_OWNED; // same or more hearts already
+            // same or more hearts already (hearts kept from last round count as what is left of them: they can be topped up)
+            if (p.getAbsorptionAmount() >= e.level() * 2 - 0.01) return BuyResult.ALREADY_OWNED;
         } else if (e.kind() == ShopEntry.Kind.ENCHANT) {
             // Limited by the ITEM, not by past purchases: a new item can always be enchanted again.
             ItemStack target = enchantTarget(p.getInventory(), e, true);
@@ -364,7 +365,24 @@ public final class MatchShop {
         }
     }
 
+    /** Absorption hearts (in health points) a survivor had left at round end: theirs again next round, never refunded. */
+    private final Map<UUID, Double> carriedAbsorption = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void giveCarriedAbsorption(Player p) {
+        Double amount = carriedAbsorption.remove(p.getUniqueId());
+        if (amount == null || amount <= 0) return;
+        int amplifier = Math.max(0, (int) Math.ceil(amount / 4.0) - 1);
+        // next tick: after the round start reset of the player's effects
+        org.bukkit.Bukkit.getScheduler().runTaskLater(org.bukkit.plugin.java.JavaPlugin.getProvidingPlugin(MatchShop.class), () -> {
+            if (!p.isOnline()) return;
+            p.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.ABSORPTION,
+                    org.bukkit.potion.PotionEffect.INFINITE_DURATION, amplifier, false, false, true));
+            p.setAbsorptionAmount(amount);
+        }, 1L);
+    }
+
     private void giveCarried(Player p) {
+        giveCarriedAbsorption(p);
         List<ItemStack> weapons = carried.remove(p.getUniqueId());
         if (weapons == null) return;
         PlayerInventory inv = p.getInventory();
@@ -427,6 +445,9 @@ public final class MatchShop {
 
     void reconcile(Player p) {
         reconcileCarried(p);
+        double absorption = p.getAbsorptionAmount();
+        if (absorption > 0.01) carriedAbsorption.put(p.getUniqueId(), absorption);
+        else carriedAbsorption.remove(p.getUniqueId());
         List<Purchase> list = ledger.get(p.getUniqueId());
         if (list == null) return;
         Map<String, Integer> remaining = new HashMap<>();
@@ -460,16 +481,19 @@ public final class MatchShop {
     void onDeath(UUID player) {
         ledger.remove(player);
         carried.remove(player);
+        carriedAbsorption.remove(player);
     }
 
     /** New kits (halftime, sudden death): no picked-up weapon is carried over. */
     void clearCarried() {
         carried.clear();
+        carriedAbsorption.clear();
     }
 
     void clearAll() {
         ledger.clear();
         carried.clear();
+        carriedAbsorption.clear();
     }
 
     // ------------------------------------------------------------------ item helpers

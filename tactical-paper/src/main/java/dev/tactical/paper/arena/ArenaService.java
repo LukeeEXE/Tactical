@@ -95,6 +95,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         matches.addHook(this);
         dev.tactical.paper.item.CustomEffects.setBlockClearer(b -> arenaOfWorld(b.getWorld())
                 .ifPresentOrElse(a -> a.clearBlock(b), () -> b.setType(org.bukkit.Material.AIR)));
+        dev.tactical.paper.item.SmokeVeil.clicks = this::onSpectatorClick;
         dev.tactical.paper.item.CustomEffects.setBlockPlacer((b, data) -> arenaOfWorld(b.getWorld())
                 .map(a -> a.placeBlock(b, data)).orElse(false));
     }
@@ -492,23 +493,19 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
                 "You can only plant on a bomb site", net.kyori.adventure.text.format.NamedTextColor.RED), 30);
     }
 
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onSpectatorInteract(PlayerInteractEvent e) {
-        MatchArena a = arenaOf(e.getPlayer()).orElse(null);
-        if (a == null || !a.spectators().isSpectating(e.getPlayer().getUniqueId())) return;
-        logInput(e.getPlayer(), "INTERACT(" + e.getAction() + ")");
-        if (debounce(e.getPlayer())) return;
-        boolean left = e.getAction() == Action.LEFT_CLICK_AIR || e.getAction() == Action.LEFT_CLICK_BLOCK;
-        a.spectators().cycle(e.getPlayer(), left ? -1 : 1);
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onSpectatorSwing(io.papermc.paper.event.player.PlayerArmSwingEvent e) {
-        MatchArena a = arenaOf(e.getPlayer()).orElse(null);
-        if (a == null || !a.spectators().isSpectating(e.getPlayer().getUniqueId())) return;
-        logInput(e.getPlayer(), "SWING(" + e.getHand() + ")");
-        if (debounce(e.getPlayer())) return;
-        a.spectators().cycle(e.getPlayer(), -1);
+    /**
+     * Spectators switch teammates with clicks: right-click the next one, left-click the previous one. Read from the
+     * packets (see SmokeVeil.clicks): attached to a teammate's camera the client sends no usual interact / swing.
+     */
+    private void onSpectatorClick(UUID id, int direction) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            Player p = Bukkit.getPlayer(id);
+            MatchArena a = p == null ? null : arenaOf(p).orElse(null);
+            if (a == null || !a.spectators().isSpectating(id)) return;
+            logInput(p, direction < 0 ? "CLICK(left)" : "CLICK(right)");
+            if (debounce(p)) return;
+            a.spectators().cycle(p, direction);
+        });
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

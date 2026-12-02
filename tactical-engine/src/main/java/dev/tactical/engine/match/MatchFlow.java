@@ -350,6 +350,8 @@ public final class MatchFlow {
 
     private void openKitSelection(MatchState state, KitSelectionPhase phase, int duration, KitSelection selection) {
         kitSelection = selection;
+        // everyone is back (alive) for the kit selection: the HUD and tab list stop showing last round's deaths
+        for (Participant p : participants.values()) p.setAlive(p.connected());
         skipVotes.clear();
         transition(state, duration);
         emit(new MatchFlowEvent.KitSelectionOpened(tick, phase, duration));

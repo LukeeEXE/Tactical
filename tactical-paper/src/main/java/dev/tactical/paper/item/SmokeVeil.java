@@ -26,7 +26,7 @@ import java.util.logging.Level;
  * real packets, so they see each other normally. Uses the server's internal (Mojang-named) packet classes by
  * reflection; if those ever change, it logs once and turns itself off (players then simply stay visible).
  */
-final class SmokeVeil {
+public final class SmokeVeil {
 
     private static final String HANDLER = "tactical_smoke_veil";
     private static final byte INVISIBLE = 0x20, GLOWING = 0x40;
@@ -229,11 +229,27 @@ final class SmokeVeil {
 
     // ------------------------------------------------------------------ network threads
 
-    private final class Handler extends ChannelOutboundHandlerAdapter {
+    /**
+     * Clicks of a player, read straight from the packets (+1 right-click, -1 left-click): a spectator's clicks never
+     * reach the usual events (a left-click in the air is a "spectator action" packet). Set by the arena service.
+     */
+    public static volatile java.util.function.BiConsumer<UUID, Integer> clicks = (id, dir) -> { };
+
+    private final class Handler extends io.netty.channel.ChannelDuplexHandler {
         private final UUID viewer;
 
         Handler(UUID viewer) {
             this.viewer = viewer;
+        }
+
+        @Override
+        public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+            switch (msg.getClass().getSimpleName()) {
+                case "ServerboundSpectatorActionPacket", "ServerboundAttackPacket" -> clicks.accept(viewer, -1);
+                case "ServerboundUseItemPacket", "ServerboundInteractPacket", "ServerboundUseItemOnPacket" -> clicks.accept(viewer, 1);
+                default -> { }
+            }
+            super.channelRead(ctx, msg);
         }
 
         @Override

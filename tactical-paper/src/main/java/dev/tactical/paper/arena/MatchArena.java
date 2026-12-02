@@ -239,7 +239,7 @@ public final class MatchArena {
     private void respawnAll() {
         spectators.reset();
         for (Player p : match.onlinePlayers()) {
-            if (match.isMember(p.getUniqueId())) placeAtSpawn(p);
+            if (match.isMember(p.getUniqueId())) placeAtSpawn(p, false); // empty inventory while picking kits
         }
     }
 
@@ -432,6 +432,10 @@ public final class MatchArena {
     // ------------------------------------------------------------------ placement
 
     private void placeAtSpawn(Player p) {
+        placeAtSpawn(p, true);
+    }
+
+    private void placeAtSpawn(Player p, boolean equipKit) {
         int index = indexOnSide(p.getUniqueId());
         dev.tactical.paper.core.Teleports.to(p, spawnFor(p.getUniqueId(), index));
         // the item held on the cursor and the 2x2 crafting grid are not part of the inventory: empty them first,
@@ -444,7 +448,7 @@ public final class MatchArena {
         p.setItemOnCursor(null);
         LobbyService.resetPlayer(p, GameMode.ADVENTURE);
         p.getInventory().clear();
-        equipper.accept(p, flow.participant(p.getUniqueId()).map(Participant::currentKit).orElse(null));
+        equipper.accept(p, equipKit ? flow.participant(p.getUniqueId()).map(Participant::currentKit).orElse(null) : null);
     }
 
     private int indexOnSide(UUID id) {
