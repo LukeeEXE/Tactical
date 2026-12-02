@@ -660,3 +660,4 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Team scoreboard teams | One scoreboard team per match team: the team's colour (colours glow outlines), no pushing between teammates, no vanilla name tags | 🟡 needs a client test |
 | Teammate glow | Teammates always glow for each other (team colour); the Glowing effect on opponents glows in their team colour | 🟡 needs a client test |
 | Bomb carrier | A bomb icon above the carrier's name tag, shown to their teammates only | 🟡 needs a client test |
+| Bought arrows (follow-up) | Bought items that merge into a stack the player already has (e.g. arrows) stay in that stack wherever the player keeps it; only new stacks are moved into the hotbar row | 🟡 |

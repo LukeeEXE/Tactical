@@ -338,7 +338,7 @@ final class ShopMenu extends Menu {
             int added = before == null || before.getType().isAir() ? now.getAmount()
                     : before.isSimilar(now) ? now.getAmount() - before.getAmount() : now.getAmount();
             if (added <= 0) continue;
-            if (before != null && !before.getType().isAir() && !before.isSimilar(now)) continue; // not ours to move
+            if (before != null && !before.getType().isAir()) continue; // merged into a stack the player keeps there (e.g. arrows): stays
             ItemStack moving = now.clone();
             moving.setAmount(added);
             // back into the slot this item used to have, if that slot is free
