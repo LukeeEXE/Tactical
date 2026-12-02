@@ -531,3 +531,10 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | `levitation` (negative, 2.5 s) | Vanilla Levitation I (~2 blocks up over 2.5 s), no fall damage on the way down | 🟡 |
 | `illusion` (negative, 15 s) | Outgoing packets rewritten for that player: health always full (own hearts), item slots that held utility when the buy phase ended show those stacks; health bars over heads and health lines on the boss bar are hidden. Hardcore hearts cannot be switched on mid-game (the client only reads that flag when joining), so the hearts show full instead | 🟡 needs a client test |
 | `freezing` (negative, 5 s) | The 3x3 blocks under their feet are shown to them as blue ice (the slipperiest block: the client slides), jump height halved, 0.5 hearts every 2 s (credited to the thrower), frozen hearts and the powdered snow overlay (freeze ticks locked at max) | 🟡 needs a client test |
+
+### Effects v2 follow-up
+| Change | Behaviour | Status |
+|---|---|---|
+| Illusion hearts | A Wither effect is shown to that player only (no damage, no icon); the pack draws every withered heart sprite transparent, so their hearts are invisible (empty outlines). Health is still sent as full (no low-health shaking) | 🟡 needs a client test |
+| Freezing | No more fake blue ice: movement speed x0.5 instead (plus half jump height, frozen hearts, snow overlay, 0.5 hearts / 2 s) | 🟡 |
+| Suppression | Darkness (the dark pulsing vignette) instead of Nausea | 🟡 |

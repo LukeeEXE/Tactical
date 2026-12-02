@@ -100,6 +100,12 @@ public final class PackBuilder {
         files.put("pack.mcmeta", json(packMeta()));
         byte[] clear = transparentPng(9, 9);
         for (String p : PROTECTED) files.put(p, clear);
+        // withered hearts are invisible: the illusion effect shows a fake Wither to that player only, hiding their health
+        for (String v : new String[]{"", "_blinking"}) {
+            for (String kind : new String[]{"full", "half", "hardcore_full", "hardcore_half"}) {
+                files.put("assets/minecraft/textures/gui/sprites/hud/heart/withered_" + kind + v + ".png", clear);
+            }
+        }
         generateConstructionBlock(files);
         addNegativeSpaceFont(files, issues);
         generateVerticalOffsetFonts(files);

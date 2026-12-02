@@ -50,14 +50,14 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
     /** Revealing: each pulse lasts this long, the second one starts this long after the first. */
     static final int REVEAL_PULSE_TICKS = 20, REVEAL_SECOND_PULSE = 100;
     static final double VULNERABILITY = 1.25, WEAKNESS_DAMAGE = 0.75, WEAKNESS_MINING = -0.75;
-    /** Freezing: jump height x0.5 = jump strength x0.707; 1 damage (half a heart) every 40 ticks. */
+    /** Freezing: half speed, jump height x0.5 = jump strength x0.707; 1 damage (half a heart) every 40 ticks. */
     static final double FREEZE_JUMP = Math.sqrt(0.5) - 1;
     static final int FREEZE_DAMAGE_EVERY = 40;
     static final String RING_SOUND = "effect.suppression";
 
     private final Plugin plugin;
     private final MatchService matches;
-    private final NamespacedKey miningKey, jumpKey;
+    private final NamespacedKey miningKey, jumpKey, speedKey;
     private final Map<UUID, EnumMap<TimedEffect.Kind, Long>> until = new HashMap<>();
     private final Map<UUID, UUID> sources = new HashMap<>(); // freezing: who froze them (kill credit)
     private final Map<UUID, Location> recallAnchor = new HashMap<>();
@@ -66,8 +66,6 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
     private final List<Reveal> reveals = new ArrayList<>();
     /** viewer -> (target -> tick the glow ends). */
     private final Map<UUID, Map<UUID, Long>> revealed = new HashMap<>();
-    /** Freezing: the fake blue ice each frozen player is shown under their feet. */
-    private final Map<UUID, Set<Location>> ice = new HashMap<>();
     /** Utility in each player's inventory when the buy phase ended (inventory slot -> stack), for illusions. */
     private final Map<UUID, Map<Integer, ItemStack>> buySnapshot = new ConcurrentHashMap<>();
     /** Suppressed players (read on network threads). */
@@ -88,6 +86,7 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
         this.matches = matches;
         this.miningKey = new NamespacedKey(plugin, "weakness_mining");
         this.jumpKey = new NamespacedKey(plugin, "freezing_jump");
+        this.speedKey = new NamespacedKey(plugin, "freezing_speed");
         instance = this;
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
         matches.addHook(this);
@@ -190,7 +189,7 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                 target.playSound(net.kyori.adventure.sound.Sound.sound(net.kyori.adventure.key.Key.key("tactical", RING_SOUND),
                         net.kyori.adventure.sound.Sound.Source.VOICE, 0.7f, 1f)); // VOICE: let through by the mute
                 target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, ticks, 0, false, false, true));
-                target.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, ticks + 20, 0, false, false, false)); // the screen distortion
+                target.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, ticks + 20, 0, false, false, false)); // the dark vignette
             }
             case CONSTRAINING -> constrainCooldowns(target, ticks);
             case WEAKNESS -> {
@@ -205,6 +204,10 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                 AttributeInstance jump = target.getAttribute(Attribute.JUMP_STRENGTH);
                 if (jump != null && jump.getModifier(jumpKey) == null) {
                     jump.addTransientModifier(new AttributeModifier(jumpKey, FREEZE_JUMP, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+                }
+                AttributeInstance speed = target.getAttribute(Attribute.MOVEMENT_SPEED);
+                if (speed != null && speed.getModifier(speedKey) == null) {
+                    speed.addTransientModifier(new AttributeModifier(speedKey, -0.5, AttributeModifier.Operation.MULTIPLY_SCALAR_1));
                 }
                 target.lockFreezeTicks(true);
                 target.setFreezeTicks(target.getMaxFreezeTicks()); // frozen hearts and the powdered snow overlay
@@ -235,7 +238,9 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
         var maxAttr = p.getAttribute(Attribute.MAX_HEALTH);
         float max = (float) (maxAttr == null ? 20 : maxAttr.getValue());
         ILLUSIONS.put(p.getUniqueId(), new Illusion(max, items));
-        p.sendHealthUpdate(max, p.getFoodLevel(), p.getSaturation()); // full hearts
+        p.sendHealthUpdate(max, p.getFoodLevel(), p.getSaturation()); // no low-health shaking
+        // a Wither shown to this player only (no damage): the pack draws withered hearts invisible
+        p.sendPotionEffectChange(p, new PotionEffect(PotionEffectType.WITHER, 20 * 60 * 5, 0, false, false, false));
         p.updateInventory(); // rewritten on the way out: the bought utility looks untouched
     }
 
@@ -355,7 +360,7 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                 SUPPRESSED.remove(id);
                 p.stopSound(net.kyori.adventure.sound.SoundStop.named(net.kyori.adventure.key.Key.key("tactical", RING_SOUND)));
                 p.removePotionEffect(PotionEffectType.SLOWNESS);
-                p.removePotionEffect(PotionEffectType.NAUSEA);
+                p.removePotionEffect(PotionEffectType.DARKNESS);
             }
             case CONSTRAINING -> {
                 if (!expired) { // cleansed early: the cooldown sweep goes too
@@ -375,12 +380,16 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                 sources.remove(id);
                 AttributeInstance jump = p.getAttribute(Attribute.JUMP_STRENGTH);
                 if (jump != null) jump.removeModifier(jumpKey);
+                AttributeInstance speed = p.getAttribute(Attribute.MOVEMENT_SPEED);
+                if (speed != null) speed.removeModifier(speedKey);
                 p.lockFreezeTicks(false);
                 p.setFreezeTicks(0);
-                restoreIce(p, Set.of());
             }
             case ILLUSION -> {
                 ILLUSIONS.remove(id);
+                p.sendPotionEffectChangeRemove(p, PotionEffectType.WITHER);
+                PotionEffect realWither = p.getPotionEffect(PotionEffectType.WITHER);
+                if (realWither != null) p.sendPotionEffectChange(p, realWither);
                 p.sendHealthUpdate(); // the real health
                 p.updateInventory(); // the real items
             }
@@ -450,30 +459,6 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
             dev.tactical.paper.arena.KillMethods.pending(p, "freezing", by);
             p.damage(1.0, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.FREEZE).build());
         }
-        // sliding: the blocks under their feet look like blue ice to them (the client's physics use it)
-        Set<Location> want = new HashSet<>();
-        Location feet = p.getLocation();
-        Block under = feet.clone().subtract(0, 0.2, 0).getBlock();
-        if (!under.isPassable()) {
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    Block b = under.getRelative(dx, 0, dz);
-                    if (!b.isPassable() && b.getType().isOccluding()) want.add(b.getLocation());
-                }
-            }
-        }
-        Set<Location> had = ice.getOrDefault(p.getUniqueId(), Set.of());
-        org.bukkit.block.data.BlockData blue = Material.BLUE_ICE.createBlockData();
-        for (Location l : want) if (!had.contains(l)) p.sendBlockChange(l, blue);
-        restoreIce(p, want);
-        ice.put(p.getUniqueId(), want);
-    }
-
-    /** Shows the real blocks again where the fake ice no longer belongs. */
-    private void restoreIce(Player p, Set<Location> keep) {
-        Set<Location> had = ice.remove(p.getUniqueId());
-        if (had == null) return;
-        for (Location l : had) if (!keep.contains(l)) p.sendBlockChange(l, l.getBlock().getBlockData());
     }
 
     // ------------------------------------------------------------------ listeners
