@@ -435,6 +435,27 @@ public final class MatchShop {
     }
 
     /** Round end, survivors only: keep what is still in the inventory; used items are consumed oldest-first. */
+    /**
+     * Purchased items the player no longer has are used up right away (not only at round end), so something used
+     * during the round can never come back next round. Only lowers amounts; enchantments and absorption untouched.
+     */
+    void reconcileItems(Player p) {
+        List<Purchase> list = ledger.get(p.getUniqueId());
+        if (list == null) return;
+        Map<String, Integer> remaining = new HashMap<>();
+        for (int i = list.size() - 1; i >= 0; i--) { // newest first keep their amounts
+            Purchase pu = list.get(i);
+            ShopEntry e = entry(p.getUniqueId(), pu.entryId());
+            if (e == null || e.kind() != ShopEntry.Kind.ITEM) continue;
+            String key = e.itemKey();
+            int left = remaining.computeIfAbsent(key, k -> Math.max(0, count(p.getInventory(), k) - baseCount.applyAsInt(p.getUniqueId(), k)));
+            int have = Math.min(left, pu.amount());
+            remaining.put(key, left - have);
+            if (have != pu.amount()) list.set(i, new Purchase(pu.entryId(), pu.round(), have, pu.giver()));
+        }
+        list.removeIf(pu -> pu.amount() <= 0);
+    }
+
     /** The picked-up weapons a player has now are the ones carried into the next round. */
     void reconcileCarried(Player p) {
         List<ItemStack> picked = new ArrayList<>();

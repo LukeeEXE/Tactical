@@ -231,6 +231,10 @@ public final class ThrowableService implements Listener {
         for (Live x : live) if (x.flying == ball) l = x;
         if (l == null) return;
         boolean impact = l.def.throwable().impact();
+        if (e.getHitEntity() instanceof Player && l.def.polarity() == ItemEffect.Polarity.NEGATIVE) {
+            e.setCancelled(true); // negative utility flies through players (it only stops on blocks)
+            return;
+        }
         if (e.isCancelled() && !impact) return; // passed through a teammate: keeps flying
         e.setCancelled(true); // no snowball knockback
         Location at = ball.getLocation();
@@ -1160,7 +1164,8 @@ public final class ThrowableService implements Listener {
                         if (!smokeHide) mode |= SmokeVeil.KEEP_HANDS; // invisibility shot: armour hidden, held items shown
                     }
                     if (flashed.contains(v.getUniqueId())) mode |= SmokeVeil.NO_GLOW;
-                    else if (TimedEffects.reveals(v.getUniqueId(), t.getUniqueId())) mode |= SmokeVeil.GLOW; // seeking
+                    else if (TimedEffects.reveals(v.getUniqueId(), t.getUniqueId())) mode |= SmokeVeil.GLOW; // revealing
+                    else if (teammate) mode |= SmokeVeil.GLOW; // teammates always glow (in the team colour)
                     if (mode != 0) modes.put(v, mode);
                 }
                 if (!modes.isEmpty() || veil.targets().contains(t.getEntityId())) {

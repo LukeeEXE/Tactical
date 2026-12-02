@@ -269,7 +269,8 @@ public final class ConfigService implements Service {
             if (parsed.isEmpty()) return Optional.empty();
             int fileVersion = parsed.get().integer(ConfigMigrator.VERSION_KEY, 1, 1, Integer.MAX_VALUE);
             if (fileVersion == version) return parsed;
-            if ((kind.equals("hud") || kind.equals("kit") || kind.equals("messages")) && fileVersion < version) {
+            boolean kitMigrates = kind.equals("kit") && fileVersion >= KitDefinition.FIRST_MIGRATABLE;
+            if ((kind.equals("hud") || kind.equals("kit") && !kitMigrates || kind.equals("messages")) && fileVersion < version) {
                 // Layout tuning / placeholder kits whose format changed: start over from the bundled default, if any.
                 String bundledPath = "defaults/" + root.relativize(file).toString().replace('\\', '/');
                 try (var in = ConfigService.class.getClassLoader().getResourceAsStream(bundledPath)) {
@@ -292,7 +293,8 @@ public final class ConfigService implements Service {
             Map<String, Object> map = YamlLoader.loadMap(text);
             ConfigMigrator.Result result = new ConfigMigrator(kind, version, kind.equals("mode") ? dev.tactical.engine.config.ModeRulesParser.MIGRATIONS
                     : kind.equals("items") ? dev.tactical.paper.item.ItemDefinition.MIGRATIONS
-                    : kind.equals("economy") ? dev.tactical.engine.economy.EconomyRules.MIGRATIONS : List.of()).migrate(map);
+                    : kind.equals("economy") ? dev.tactical.engine.economy.EconomyRules.MIGRATIONS
+                    : kind.equals("kit") ? KitDefinition.MIGRATIONS : List.of()).migrate(map);
             switch (result.outcome()) {
                 case MIGRATED -> {
                     backup(file);

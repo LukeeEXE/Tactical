@@ -7,7 +7,7 @@
 #           Entries: name, price, max (how many a player may carry), and one of
 #             give: { material | item, amount }   enchant: { enchantment, level, applies-to }
 #             absorption: { hearts: 2 | 4 | 6 }  (Absorption I/II/III for the round; model: shop icon item model)
-schema-version: 9
+schema-version: 10
 id: specialist
 name: "Specialist"
 description: "Utility expert."
@@ -23,7 +23,7 @@ base-kit:
   - { slot: 2, item: jump_boost_potion }
   - { slot: 3, item: cleanse_throwable_potion }
   - { slot: 4, material: bow }
-  - { slot: 9, material: arrow, amount: 4 }
+  - { slot: 8, material: arrow, amount: 4 }
 shop:
   # single-melee / single-ranged: hold at most one melee weapon / one bow or crossbow. Buying another replaces it
   # (refunded if it was bought this round; the base kit's weapon is simply swapped out).

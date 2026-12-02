@@ -650,3 +650,13 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 |---|---|---|
 | Proximity voice | Off everywhere: microphone audio from a player who is not in one of the match groups is dropped, so the voice mod is only used for team (and end-of-match) voice | 🟡 needs a test with the voice plugin and mod |
 | Potion kills | Potion damage carries no attacker, so kills by Harming / Poison / Wither from lingering clouds, bursts, pulses and stationary potions were not credited. Whoever applied the harmful effect is now the attacker for that damage (for as long as the effect lasts, +1 s): kill, money, kill feed (utility icon) | 🟡 needs a playtest |
+
+### Arrows slot, used utility, negative utility, team colours, bomb carrier
+| Change | Detail | Status |
+|---|---|---|
+| Starting arrows | In the last hotbar slot (kits schema 10 migrates in place, keeping edited prices); bought arrows join that stack | 🟡 |
+| Used utility | The purchase ledger follows the inventory as soon as something is used (interact, consume, place, shoot, shot on a teammate), not only at round end, so used utility never comes back next round | 🟡 needs a playtest |
+| Negative utility | Thrown negative utility passes through players (stops only on blocks) | 🟡 |
+| Team scoreboard teams | One scoreboard team per match team: the team's colour (colours glow outlines), no pushing between teammates, no vanilla name tags | 🟡 needs a client test |
+| Teammate glow | Teammates always glow for each other (team colour); the Glowing effect on opponents glows in their team colour | 🟡 needs a client test |
+| Bomb carrier | A bomb icon above the carrier's name tag, shown to their teammates only | 🟡 needs a client test |

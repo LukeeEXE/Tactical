@@ -96,6 +96,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         dev.tactical.paper.item.CustomEffects.setBlockClearer(b -> arenaOfWorld(b.getWorld())
                 .ifPresentOrElse(a -> a.clearBlock(b), () -> b.setType(org.bukkit.Material.AIR)));
         dev.tactical.paper.item.SmokeVeil.clicks = this::onSpectatorClick;
+        dev.tactical.paper.hud.NametagService.setBombCarrier(m -> arena(m.id()).flatMap(a -> a.bomb().carrier()));
         dev.tactical.paper.item.CustomEffects.setBlockPlacer((b, data) -> arenaOfWorld(b.getWorld())
                 .map(a -> a.placeBlock(b, data)).orElse(false));
     }

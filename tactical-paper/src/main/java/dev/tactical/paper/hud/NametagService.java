@@ -58,22 +58,25 @@ public final class NametagService implements Service, Listener {
     private static final class Tag {
         final TextDisplay name;
         final TextDisplay health;
+        final TextDisplay bomb; // the bomb icon over the carrier's name, for their teammates
         Component nameText;
         Component healthText;
         boolean hidden;
 
-        Tag(TextDisplay name, TextDisplay health) {
+        Tag(TextDisplay name, TextDisplay health, TextDisplay bomb) {
             this.name = name;
             this.health = health;
+            this.bomb = bomb;
         }
 
         boolean valid() {
-            return name.isValid() && health.isValid();
+            return name.isValid() && health.isValid() && bomb.isValid();
         }
 
         void remove() {
             if (name.isValid()) name.remove();
             if (health.isValid()) health.remove();
+            if (bomb.isValid()) bomb.remove();
         }
     }
 
@@ -97,30 +100,53 @@ public final class NametagService implements Service, Listener {
         HandlerList.unregisterAll(damage);
         for (Tag t : tags.values()) t.remove();
         tags.clear();
-        Team team = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(TEAM);
-        if (team != null) team.unregister();
+        var board = Bukkit.getScoreboardManager().getMainScoreboard();
+        for (String n : new String[]{TEAM, TEAM_PREFIX + "a", TEAM_PREFIX + "b"}) {
+            Team team = board.getTeam(n);
+            if (team != null) team.unregister();
+        }
     }
 
-    private static Team hiddenNames() {
+    /** Who carries the bomb in a match (set by the arena service). */
+    private static volatile java.util.function.Function<GameMatch, java.util.Optional<UUID>> bombCarrier = m -> java.util.Optional.empty();
+
+    public static void setBombCarrier(java.util.function.Function<GameMatch, java.util.Optional<UUID>> f) {
+        bombCarrier = f;
+    }
+
+    private static final String TEAM_PREFIX = "tactical_";
+
+    /**
+     * One scoreboard team per match team: no vanilla name tags (ours are displays), the team's colour (it colours
+     * the glow outline: teammates' glow and the Glowing effect on opponents), no pushing between teammates, and no
+     * see-through invisible teammates (smoke = invisible).
+     */
+    private static Team scoreboardTeam(dev.tactical.engine.team.TeamId id) {
         var board = Bukkit.getScoreboardManager().getMainScoreboard();
-        Team t = board.getTeam(TEAM);
+        String n = TEAM_PREFIX + id.name().toLowerCase(java.util.Locale.ROOT);
+        Team t = board.getTeam(n);
         if (t == null) {
-            t = board.registerNewTeam(TEAM);
+            t = board.registerNewTeam(n);
             t.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
+            t.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.FOR_OTHER_TEAMS);
+            t.setCanSeeFriendlyInvisibles(false);
+            t.color(net.kyori.adventure.text.format.NamedTextColor.nearestTo(TeamStyle.color(id)));
         }
-        // everyone in a match is on this team; vanilla would draw invisible teammates see-through (smoke = invisible)
-        if (t.canSeeFriendlyInvisibles()) t.setCanSeeFriendlyInvisibles(false);
         return t;
     }
 
     private void tick() {
-        Team vanillaHidden = hiddenNames();
+        Team legacy = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(TEAM);
+        if (legacy != null) legacy.unregister(); // replaced by one team per match team
         Set<UUID> wanted = new HashSet<>();
+        Set<String> inTeams = new HashSet<>();
         for (GameMatch match : matches.matches()) {
             for (MatchMember m : match.members()) {
                 Player p = Bukkit.getPlayer(m.uuid());
                 if (p == null || m.virtual()) continue;
-                if (!vanillaHidden.hasEntry(p.getName())) vanillaHidden.addEntry(p.getName());
+                Team st = scoreboardTeam(m.team());
+                if (!st.hasEntry(p.getName())) st.addEntry(p.getName());
+                inTeams.add(p.getName());
                 boolean alive = match.flow().participant(m.uuid()).map(Participant::active).orElse(false)
                         && p.getGameMode() != GameMode.SPECTATOR && !p.isDead();
                 if (!alive) continue;
@@ -141,17 +167,19 @@ public final class NametagService implements Service, Listener {
             e.getValue().remove();
             it.remove();
         }
-        // players no longer in a match get their vanilla name tag back
-        for (String entry : new HashSet<>(vanillaHidden.getEntries())) {
-            Player p = Bukkit.getPlayerExact(entry);
-            if (p == null || matches.matchOf(p.getUniqueId()).isEmpty()) vanillaHidden.removeEntry(entry);
+        // players no longer in a match get their vanilla name tag (and team-less look) back
+        for (dev.tactical.engine.team.TeamId id : dev.tactical.engine.team.TeamId.values()) {
+            Team st = scoreboardTeam(id);
+            for (String entry : new HashSet<>(st.getEntries())) if (!inTeams.contains(entry)) st.removeEntry(entry);
         }
     }
 
     private Tag create(Player p) {
         TextDisplay name = display(p, 0.3f, Color.fromARGB(0x40000000));
         TextDisplay health = display(p, 0.58f, Color.fromARGB(0));
-        return new Tag(name, health);
+        TextDisplay bomb = display(p, 0.86f, Color.fromARGB(0));
+        bomb.text(dev.tactical.paper.hud.ChatStyle.icon(dev.tactical.engine.pack.HudGlyphs.CHAT_BOMB));
+        return new Tag(name, health, bomb);
     }
 
     private TextDisplay display(Player p, float up, Color background) {
@@ -170,7 +198,7 @@ public final class NametagService implements Service, Listener {
     }
 
     private void update(GameMatch match, MatchMember m, Player owner, Tag tag) {
-        for (TextDisplay d : new TextDisplay[]{tag.name, tag.health}) {
+        for (TextDisplay d : new TextDisplay[]{tag.name, tag.health, tag.bomb}) {
             if (!owner.getPassengers().contains(d)) owner.addPassenger(d); // e.g. after a teleport dismounted it
         }
         boolean hide = owner.isSneaking();
@@ -189,6 +217,7 @@ public final class NametagService implements Service, Listener {
             tag.hidden = hide;
         }
         boolean invisible = owner.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
+        boolean carrier = bombCarrier.apply(match).filter(owner.getUniqueId()::equals).isPresent();
         for (Player viewer : owner.getWorld().getPlayers()) {
             boolean self = viewer.equals(owner);
             // smoke hides name tags across its edge: both outside all smoke, or inside the same one
@@ -203,6 +232,8 @@ public final class NametagService implements Service, Listener {
                 seen = false;
             }
             show(viewer, tag.name, seen);
+            boolean teammate = !self && match.member(viewer.getUniqueId()).map(MatchMember::team).orElse(null) == m.team();
+            show(viewer, tag.bomb, carrier && teammate && !hide); // the bomb over the carrier, for their team
             show(viewer, tag.health, seen && damage.canSeeHealth(match, viewer.getUniqueId(), owner.getUniqueId())
                     && !dev.tactical.paper.item.TimedEffects.illusioned(viewer.getUniqueId())); // illusion: no health bars
         }

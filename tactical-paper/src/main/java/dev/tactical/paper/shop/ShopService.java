@@ -151,6 +151,44 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                 .build();
     }
 
+    // ------------------------------------------------------------------ used purchases
+
+    /** After anything that can use up an item during the round, the ledger follows the inventory (next tick). */
+    private void itemsMaybeUsed(Player p) {
+        GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+        if (m == null || !m.state().isRoundActive()) return;
+        MatchShop shop = shops.get(m.id());
+        if (shop == null) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (p.isOnline() && m.state().isRoundActive()) shop.reconcileItems(p);
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onUseForLedger(org.bukkit.event.player.PlayerInteractEvent e) {
+        if (e.getItem() != null) itemsMaybeUsed(e.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onConsumeForLedger(org.bukkit.event.player.PlayerItemConsumeEvent e) {
+        itemsMaybeUsed(e.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlaceForLedger(org.bukkit.event.block.BlockPlaceEvent e) {
+        itemsMaybeUsed(e.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onApplyForLedger(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if (e.getDamager() instanceof Player p) itemsMaybeUsed(p); // shots applied to a teammate with a left-click
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onShootForLedger(org.bukkit.event.entity.EntityShootBowEvent e) {
+        if (e.getEntity() instanceof Player p) itemsMaybeUsed(p); // arrows
+    }
+
     /** The ACCEPT button on a teammate's buy request (chat): a custom click with "requesterUuid entryId". */
     public static final net.kyori.adventure.key.Key BUY_REQUEST_CLICK = net.kyori.adventure.key.Key.key("tactical", "buy_request");
 
