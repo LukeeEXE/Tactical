@@ -286,6 +286,29 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         a.weaponDrops().pickUp(p, e.getRightClicked());
     }
 
+    /** Blocks with a screen that are not containers (containers are found by their block state). */
+    private static final java.util.Set<org.bukkit.Material> UI_BLOCKS = java.util.EnumSet.of(
+            org.bukkit.Material.CRAFTING_TABLE, org.bukkit.Material.ANVIL, org.bukkit.Material.CHIPPED_ANVIL,
+            org.bukkit.Material.DAMAGED_ANVIL, org.bukkit.Material.ENCHANTING_TABLE, org.bukkit.Material.GRINDSTONE,
+            org.bukkit.Material.STONECUTTER, org.bukkit.Material.LOOM, org.bukkit.Material.CARTOGRAPHY_TABLE,
+            org.bukkit.Material.SMITHING_TABLE, org.bukkit.Material.ENDER_CHEST, org.bukkit.Material.LECTERN,
+            org.bukkit.Material.BEACON, org.bukkit.Material.CRAFTER, org.bukkit.Material.RESPAWN_ANCHOR);
+
+    /**
+     * In a match nobody opens trapdoors, fence gates or anything with a screen (barrels, chests, furnaces, crafting
+     * tables...): the map stays as built. Items in the hand still work (placing, throwing).
+     */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onUseMapBlock(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null) return;
+        if (arenaOf(e.getPlayer()).isEmpty() || e.getPlayer().getGameMode() == org.bukkit.GameMode.CREATIVE) return;
+        org.bukkit.block.Block b = e.getClickedBlock();
+        String n = b.getType().name();
+        boolean blocked = n.endsWith("_TRAPDOOR") || n.endsWith("_FENCE_GATE") || UI_BLOCKS.contains(b.getType())
+                || n.endsWith("SHULKER_BOX") || b.getState(false) instanceof org.bukkit.inventory.InventoryHolder;
+        if (blocked) e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+    }
+
     /** Structure voids are walls for players (spectators fly through); utility and arrows pass. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onMoveIntoVoid(org.bukkit.event.player.PlayerMoveEvent e) {

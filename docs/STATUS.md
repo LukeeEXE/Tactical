@@ -661,3 +661,4 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Teammate glow | Teammates always glow for each other (team colour); the Glowing effect on opponents glows in their team colour | 🟡 needs a client test |
 | Bomb carrier | A bomb icon above the carrier's name tag, shown to their teammates only | 🟡 needs a client test |
 | Bought arrows (follow-up) | Bought items that merge into a stack the player already has (e.g. arrows) stay in that stack wherever the player keeps it; only new stacks are moved into the hotbar row | 🟡 |
+| Map blocks | In a match, right-clicking trapdoors, fence gates, containers (barrels, chests, furnaces, hoppers, shulker boxes...) and blocks with a screen (crafting / smithing / enchanting tables, anvils, grindstones, stonecutters, looms, lecterns, ender chests, beacons...) does nothing; held items still work. Creative-mode builders are not affected | 🟡 |
