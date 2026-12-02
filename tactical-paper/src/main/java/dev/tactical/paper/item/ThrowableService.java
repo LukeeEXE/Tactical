@@ -503,14 +503,20 @@ public final class ThrowableService implements Listener {
         ItemStack original = look.clone();
         look.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key("tactical", "stationary_placed")); // the placed 3D model, tinted
         Location spawnAt = at.clone().add(0, 0.5, 0); // the model's floor (y 0) sits on the block below
-        spawnAt.setYaw(ThreadLocalRandom.current().nextFloat() * 360f);
+        spawnAt.setYaw(0); // turned by the transformation instead, so the throw offsets below are in world axes
+        float yaw = (float) Math.toRadians(ThreadLocalRandom.current().nextFloat() * 360f);
+        // thrown from the player's hand: starts there (as an offset from where it lands), arcs up, lands spinning
+        Location hand = p.getEyeLocation().add(p.getLocation().getDirection().multiply(0.6)).add(0, -0.45, 0);
+        org.joml.Vector3f start = new org.joml.Vector3f((float) (hand.getX() - spawnAt.getX()), (float) (hand.getY() - spawnAt.getY()),
+                (float) (hand.getZ() - spawnAt.getZ()));
+        float lift = 0.5f + Math.min(1.5f, start.length() * 0.15f);
+        org.joml.Vector3f mid = new org.joml.Vector3f(start).mul(0.5f).add(0, lift, 0);
         TextColorHolder team = new TextColorHolder(teamColor(p));
         org.bukkit.entity.ItemDisplay display = at.getWorld().spawn(spawnAt, org.bukkit.entity.ItemDisplay.class, e -> {
             e.setItemStack(look);
             e.setPersistent(false);
-            // throwdown: it starts a bit up and tilted, then drops onto the block (interpolated next tick)
-            e.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(0, 0.7f, 0),
-                    new org.joml.Quaternionf().rotateX((float) Math.toRadians(35)), new org.joml.Vector3f(1, 1, 1), new org.joml.Quaternionf()));
+            e.setTransformation(new org.bukkit.util.Transformation(start, new org.joml.Quaternionf().rotateY(yaw),
+                    new org.joml.Vector3f(0.7f, 0.7f, 0.7f), new org.joml.Quaternionf()));
             e.setInvisible(true); // no F3+B hitbox (displays still render)
             if (team.color() != null) e.setGlowColorOverride(team.color()); // the glow (only its owner sees it) in their team colour
         });
@@ -520,18 +526,25 @@ public final class ThrowableService implements Listener {
             h.setPersistent(false);
         });
         placed.add(new Placed(d, p.getUniqueId(), display, hitbox, original));
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { // up the arc, tumbling
             if (!display.isValid()) return;
             display.setInterpolationDelay(0);
-            display.setInterpolationDuration(5);
-            display.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.Quaternionf(),
-                    new org.joml.Vector3f(1, 1, 1), new org.joml.Quaternionf()));
+            display.setInterpolationDuration(4);
+            display.setTransformation(new org.bukkit.util.Transformation(mid, new org.joml.Quaternionf().rotateY(yaw).rotateX((float) Math.PI),
+                    new org.joml.Vector3f(0.85f, 0.85f, 0.85f), new org.joml.Quaternionf()));
         }, 2L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { // down onto the block, upright
+            if (!display.isValid()) return;
+            display.setInterpolationDelay(0);
+            display.setInterpolationDuration(4);
+            display.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.Quaternionf().rotateY(yaw),
+                    new org.joml.Vector3f(1, 1, 1), new org.joml.Quaternionf()));
+        }, 6L);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (display.isValid()) display.getWorld().playSound(display.getLocation(), Sound.BLOCK_GLASS_HIT, SoundCategory.PLAYERS, 0.9f, 1.3f);
-        }, 7L);
+        }, 10L);
         item.setAmount(item.getAmount() - 1);
-        p.getWorld().playSound(at, Sound.BLOCK_GLASS_PLACE, SoundCategory.PLAYERS, 0.8f, 1.4f);
+        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 0.7f, 0.8f);
     }
 
     private void tickPlaced() {

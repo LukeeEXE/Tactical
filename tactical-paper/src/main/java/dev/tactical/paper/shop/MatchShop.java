@@ -726,7 +726,7 @@ public final class MatchShop {
         for (int i = 0; i < 9; i++) {
             ItemStack it = p.getInventory().getItem(i);
             String k = it == null || it.getType().isAir() ? null : this.keys.keyOf(it);
-            now[i] = BOMB_KEY.equals(k) ? null : k; // the bomb changes hands every round: never part of a layout
+            now[i] = BOMB_KEY.equals(k) ? null : layoutKey(p.getUniqueId(), it); // the bomb changes hands every round: never part of a layout
         }
         String[] before = layouts.get(p.getUniqueId());
         if (before != null) {
@@ -736,6 +736,16 @@ public final class MatchShop {
             }
         }
         layouts.put(p.getUniqueId(), now);
+    }
+
+    /**
+     * The key a hotbar layout remembers an item by: weapons by their kind (one melee slot, one ranged slot; bow and
+     * crossbow apart with the bow-and-crossbow rule), so whichever melee weapon you have next round takes the melee
+     * weapon's slot (a stone sword's slot gets the wooden dagger after a death); everything else by its item key.
+     */
+    public String layoutKey(UUID player, ItemStack it) {
+        WeaponClass cls = it == null ? null : classOf(player, it.getType());
+        return cls != null ? "weapon:" + cls.name().toLowerCase(java.util.Locale.ROOT) : keys.keyOf(it);
     }
 
     /** Hotbar slot the player keeps this item in (-1 = none remembered). */
@@ -776,7 +786,7 @@ public final class MatchShop {
             if (layout[i] == null || inv.getItem(i) != null) continue;
             reserved[i] = true;
             for (int j = 0; j < pool.size(); j++) {
-                if (layout[i].equals(keys.keyOf(pool.get(j)))) {
+                if (layout[i].equals(layoutKey(p.getUniqueId(), pool.get(j)))) {
                     inv.setItem(i, pool.remove(j));
                     break;
                 }

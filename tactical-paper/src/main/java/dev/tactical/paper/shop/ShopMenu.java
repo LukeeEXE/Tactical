@@ -342,7 +342,7 @@ final class ShopMenu extends Menu {
             ItemStack moving = now.clone();
             moving.setAmount(added);
             // back into the slot this item used to have, if that slot is free
-            int slot = shop.rememberedSlot(viewer.getUniqueId(), shop.keyOf(moving),
+            int slot = shop.rememberedSlot(viewer.getUniqueId(), shop.layoutKey(viewer.getUniqueId(), moving),
                     s -> inv.getItem(ROW_START + s) == null || inv.getItem(ROW_START + s).getType().isAir());
             if (slot >= 0) {
                 inv.setItem(ROW_START + slot, moving.clone());

@@ -632,3 +632,9 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Absorption | What is left of a survivor's absorption at round end comes back next round (not refundable, lost on death, reset at halftime); more can be bought on top as long as the bought hearts are more than what is left | 🟡 needs a playtest |
 | Halftime / kit selection | Every connected player counts as alive again (tab list and boss bar stop showing last round's deaths) and inventories stay empty while picking kits | 🟡 |
 | Spectator switching | Clicks are read from the packets (right-click / use: next teammate, left-click / spectator action / attack: previous); attached to a camera the client sends no normal interact events and a left-click in the air is a "spectator action" packet | 🟡 needs a client test |
+
+### Weapon slots in the saved hotbar, stationary throw
+| Change | Detail | Status |
+|---|---|---|
+| Saved hotbar | Weapons are remembered by kind: one melee slot and one ranged slot (bow / crossbow apart with the bow-and-crossbow rule). Whatever melee weapon you have next round goes into the melee slot (die with a stone sword: the wooden dagger takes its slot), same for ranged | 🟡 needs a playtest |
+| Stationary potion placing | Thrown from the player's hand: starts at the hand, arcs up tumbling (4 ticks), lands upright on the block (4 ticks), glass tap; snowball throw sound | 🟡 needs a client test |
