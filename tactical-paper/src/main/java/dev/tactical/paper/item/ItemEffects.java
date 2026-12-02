@@ -26,6 +26,9 @@ public final class ItemEffects {
         register("knockback", KnockbackItemEffect::parse);
         register("flash", FlashItemEffect::parse);
         for (TimedEffect.Kind k : TimedEffect.Kind.values()) register(k.id(), TimedEffect.parser(k));
+        // glowing and seeking are the same effect as revealing (opponents in range, in sight, glow for the user's team)
+        register("seeking", TimedEffect.parser(TimedEffect.Kind.REVEALING));
+        register("glowing", TimedEffect.parser(TimedEffect.Kind.REVEALING));
     }
 
     private ItemEffects() {

@@ -468,6 +468,7 @@ public final class ThrowableService implements Listener {
         final org.bukkit.entity.Interaction hitbox;
         final ItemStack original; // given back when picked up before the round
         long goesOffAt = -1;
+        int critHits; // two critical hits break it
 
         Placed(ItemDefinition def, UUID thrower, org.bukkit.entity.ItemDisplay display, org.bukkit.entity.Interaction hitbox, ItemStack original) {
             this.def = def;
@@ -507,6 +508,9 @@ public final class ThrowableService implements Listener {
         org.bukkit.entity.ItemDisplay display = at.getWorld().spawn(spawnAt, org.bukkit.entity.ItemDisplay.class, e -> {
             e.setItemStack(look);
             e.setPersistent(false);
+            // throwdown: it starts a bit up and tilted, then drops onto the block (interpolated next tick)
+            e.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(0, 0.7f, 0),
+                    new org.joml.Quaternionf().rotateX((float) Math.toRadians(35)), new org.joml.Vector3f(1, 1, 1), new org.joml.Quaternionf()));
             e.setInvisible(true); // no F3+B hitbox (displays still render)
             if (team.color() != null) e.setGlowColorOverride(team.color()); // the glow (only its owner sees it) in their team colour
         });
@@ -516,6 +520,16 @@ public final class ThrowableService implements Listener {
             h.setPersistent(false);
         });
         placed.add(new Placed(d, p.getUniqueId(), display, hitbox, original));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!display.isValid()) return;
+            display.setInterpolationDelay(0);
+            display.setInterpolationDuration(5);
+            display.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.Quaternionf(),
+                    new org.joml.Vector3f(1, 1, 1), new org.joml.Quaternionf()));
+        }, 2L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (display.isValid()) display.getWorld().playSound(display.getLocation(), Sound.BLOCK_GLASS_HIT, SoundCategory.PLAYERS, 0.9f, 1.3f);
+        }, 7L);
         item.setAmount(item.getAmount() - 1);
         p.getWorld().playSound(at, Sound.BLOCK_GLASS_PLACE, SoundCategory.PLAYERS, 0.8f, 1.4f);
     }
@@ -532,6 +546,11 @@ public final class ThrowableService implements Listener {
                 continue;
             }
             if (!m.state().isRoundActive() || m.flow().isPaused()) continue; // before the round: it waits
+            if (hitByFullArrow(pl)) { // one fully drawn arrow breaks it
+                it.remove();
+                shatter(pl);
+                continue;
+            }
             if (pl.goesOffAt >= 0) {
                 if (now == pl.goesOffAt - pl.def.throwable().stationary().warningTicks() + 4) beep(pl); // the second bleep
                 if (now >= pl.goesOffAt) {
@@ -550,6 +569,37 @@ public final class ThrowableService implements Listener {
             pl.remove();
             explode(c, pl.def, pl.thrower);
         }
+    }
+
+    /** A fully drawn (critical) arrow inside its hitbox: the arrow is used up. */
+    private static boolean hitByFullArrow(Placed pl) {
+        org.bukkit.util.BoundingBox box = pl.hitbox.getBoundingBox().expand(0.15);
+        for (org.bukkit.entity.AbstractArrow a : pl.display.getWorld().getNearbyEntitiesByType(org.bukkit.entity.AbstractArrow.class,
+                pl.hitbox.getLocation(), 5.0)) {
+            if (a.isInBlock() || !a.isCritical()) continue;
+            Vector v = a.getVelocity();
+            // fast arrows move up to ~4 blocks a tick: test the path of the next tick, not just where it is now
+            boolean hits = box.overlaps(a.getBoundingBox()) || v.lengthSquared() > 1e-6
+                    && box.rayTrace(a.getLocation().toVector(), v.clone().normalize(), v.length()) != null;
+            if (!hits) continue;
+            a.remove();
+            return true;
+        }
+        return false;
+    }
+
+    /** Broken: gone without going off. */
+    private static void shatter(Placed pl) {
+        Location c = pl.centre();
+        pl.remove();
+        c.getWorld().playSound(c, Sound.BLOCK_GLASS_BREAK, SoundCategory.PLAYERS, 1f, 1.1f);
+        c.getWorld().spawnParticle(org.bukkit.Particle.ITEM, c, 12, 0.15, 0.15, 0.15, 0.05, pl.original);
+    }
+
+    /** A real critical hit: falling, not on the ground / climbing / in water, not sprinting, fully charged. */
+    private static boolean critical(Player p) {
+        return p.getFallDistance() > 0 && !p.isOnGround() && !p.isClimbing() && !p.isInWater() && !p.isSprinting()
+                && !p.isInsideVehicle() && p.getAttackCooldown() >= 0.9f;
     }
 
     private static void beep(Placed pl) {
@@ -587,7 +637,22 @@ public final class ThrowableService implements Listener {
         e.setCancelled(true);
         Player p = e.getPlayer();
         GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
-        if (m == null || !p.getUniqueId().equals(pl.thrower)) return;
+        if (m == null) return;
+        if (m.state().isRoundActive()) { // in the round: two critical hits (anyone) break it
+            if (!critical(p)) {
+                p.getWorld().playSound(pl.centre(), Sound.BLOCK_GLASS_HIT, SoundCategory.PLAYERS, 0.6f, 1.6f);
+                return;
+            }
+            if (++pl.critHits >= 2) {
+                placed.remove(pl);
+                shatter(pl);
+            } else {
+                p.getWorld().playSound(pl.centre(), Sound.BLOCK_GLASS_HIT, SoundCategory.PLAYERS, 1f, 0.9f);
+                p.getWorld().spawnParticle(org.bukkit.Particle.CRIT, pl.centre(), 6, 0.15, 0.15, 0.15, 0.1);
+            }
+            return;
+        }
+        if (!p.getUniqueId().equals(pl.thrower)) return;
         if (m.state() != MatchState.BUY_PHASE && m.state() != MatchState.ROUND_STARTING) {
             dev.tactical.paper.hud.ActionBars.status(p, net.kyori.adventure.text.Component.text("It cannot be picked up once the round has started",
                     net.kyori.adventure.text.format.NamedTextColor.RED), 30);

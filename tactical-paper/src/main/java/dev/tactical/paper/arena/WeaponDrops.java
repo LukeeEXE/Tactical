@@ -54,6 +54,9 @@ public final class WeaponDrops {
 
     public enum Kind { MELEE, RANGED }
 
+    /** Told about every weapon picked up (the shop carries it into the next round, even after the round ended). */
+    public static volatile java.util.function.BiConsumer<Player, ItemStack> onPickedUp = (p, i) -> { };
+
     /** Melee or ranged, or null for anything that is not a weapon. */
     public static Kind kindOf(ItemStack it) {
         if (it == null || it.getType().isAir()) return null;
@@ -146,6 +149,7 @@ public final class WeaponDrops {
         if (slot >= 0) {
             ItemStack own = inv.getItem(slot);
             inv.setItem(slot, weapon);
+            onPickedUp.accept(p, weapon);
             if (own != null) spawn(at, own); // swapped: yours lies where the other one was
         } else {
             int free = inv.firstEmpty();
@@ -154,6 +158,7 @@ public final class WeaponDrops {
                 return true;
             }
             inv.setItem(free, weapon);
+            onPickedUp.accept(p, weapon);
         }
         p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_GENERIC, 1f, 1.2f);
         return true;

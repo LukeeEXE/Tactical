@@ -44,7 +44,7 @@ public record HudConfig(
 
     public static HudConfig defaults() {
         return new HudConfig("pinch", -1, 9, 9, 9, 8, 8, 10, 2, 2, 3, 19, -1, 0,
-                19, 160, -10, -1, true, 33, 32, 45, 430, 5, 5);
+                19, 160, -10, -1, true, 33, 32, 45, 290, 5, 5);
     }
 
     public HudLayout layout() {

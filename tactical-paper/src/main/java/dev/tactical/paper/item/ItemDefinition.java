@@ -99,7 +99,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 15;
+    public static final int SCHEMA_VERSION = 16;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -118,6 +118,37 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 15;
+        }
+
+        /** items/*.yml 15 -> 16: throwable potions 1 block smaller, pulsing potions 1 block bigger (descriptions too). */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> raw)) return;
+            for (Object v : ((java.util.Map<String, Object>) raw).values()) {
+                if (!(v instanceof java.util.Map<?, ?> r)) continue;
+                java.util.Map<String, Object> item = (java.util.Map<String, Object>) r;
+                String type = String.valueOf(item.get("type"));
+                double old = item.get("radius") instanceof Number n ? n.doubleValue() : type.equals("pulsing_potion") ? 1.5 : 4.0;
+                double now;
+                if (type.equals("throwable_potion")) now = Math.max(1, old - 1);
+                else if (type.equals("pulsing_potion")) now = old + 1;
+                else continue;
+                item.put("radius", now);
+                if (!(item.get("description") instanceof List<?> lines)) continue;
+                List<Object> out = new java.util.ArrayList<>();
+                for (Object l : lines) out.add(String.valueOf(l).replace("<white>" + fmt(old) + " blocks</white>", "<white>" + fmt(now) + " blocks</white>"));
+                item.put("description", out);
+            }
+        }
+
+        private static String fmt(double d) {
+            return d == Math.floor(d) ? String.valueOf((int) d) : String.valueOf(d);
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 14;
@@ -628,8 +659,8 @@ public record ItemDefinition(String id, String type, Material material, String n
                                 : type.equals("timed_smoke_potion")
                                 ? new Cloud(n.number("cloud-radius", 4.0, 1.0, 8), n.integer("cloud-ticks", 300, 20, 20 * 60), true)
                                 : null)
-                        : type.equals("throwable_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true, null)
-                        : type.equals("pulsing_potion") ? new Throw(0, 0, n.number("radius", 1.5, 0.5, 32), true, null,
+                        : type.equals("throwable_potion") ? new Throw(0, 0, n.number("radius", 3.0, 0.5, 32), true, null)
+                        : type.equals("pulsing_potion") ? new Throw(0, 0, n.number("radius", 2.5, 0.5, 32), true, null,
                                 n.integer("pulses", 4, 1, 40), n.integer("pulse-ticks", 20, 1, 200), n.number("intensity", 0.66, 0.05, 1), null)
                         : type.equals("stationary_potion") ? new Throw(0, 0, n.number("radius", 5.0, 0.5, 32), true, null, 1, 0, 1.0,
                                 new Stationary(n.number("trigger-radius", 3.5, 0.5, 16), n.integer("warning-ticks", 30, 0, 200)))

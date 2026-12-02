@@ -408,11 +408,16 @@ public final class MatchShop {
     }
 
     /** Round end, survivors only: keep what is still in the inventory; used items are consumed oldest-first. */
-    void reconcile(Player p) {
+    /** The picked-up weapons a player has now are the ones carried into the next round. */
+    void reconcileCarried(Player p) {
         List<ItemStack> picked = new ArrayList<>();
         for (ItemStack it : p.getInventory().getContents()) if (pickedUp(it)) picked.add(it.clone());
         if (picked.isEmpty()) carried.remove(p.getUniqueId());
         else carried.put(p.getUniqueId(), picked);
+    }
+
+    void reconcile(Player p) {
+        reconcileCarried(p);
         List<Purchase> list = ledger.get(p.getUniqueId());
         if (list == null) return;
         Map<String, Integer> remaining = new HashMap<>();

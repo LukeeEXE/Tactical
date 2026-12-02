@@ -1,7 +1,7 @@
 # Items of the kit roster (base kits and kit shops, see kits/*.yml). Same options as the other item files: shots.yml
 # (shots), throwable_potions.yml (burst on impact), throwables.yml (timed), lingering_potions.yml and smoke_potions.yml.
 # Every item uses the vanilla colour of its first effect.
-schema-version: 15
+schema-version: 16
 items:
   # --------------------------------------------------------------- drinkable potions (type: potion, vanilla bottle)
   speed_potion:
@@ -48,9 +48,9 @@ items:
     material: potion
     name: "<white>Throwable Potion of Weakness"
     description:
-      - "Opponents in <white>4 blocks</white> deal <white>25%</white> less damage"
+      - "Opponents in <white>3 blocks</white> deal <white>25%</white> less damage"
       - "and mine <white>75%</white> slower for <white><duration></white>."
-    radius: 4
+    radius: 3
     effects:
       - { type: weakness, duration-ticks: 200 }
   glowing_throwable_potion:
@@ -61,7 +61,7 @@ items:
       - "Opponents within <white>15 blocks</white> of the burst (not"
       - "behind walls) glow for your team for <white>1s</white>, and"
       - "again <white>5s</white> later."
-    radius: 4
+    radius: 3
     effects:
       - { type: revealing, radius: 15 }
   flash_throwable_potion:
@@ -69,9 +69,9 @@ items:
     material: potion
     name: "<white>Throwable Potion of Flashing"
     description:
-      - "Blinds opponents in <white>4 blocks</white> completely"
+      - "Blinds opponents in <white>3 blocks</white> completely"
       - "for <white><duration></white>."
-    radius: 4
+    radius: 3
     effects:
       - { type: flash, duration-ticks: 50 }
   healing_throwable_potion:
@@ -79,9 +79,9 @@ items:
     material: potion
     name: "<white>Throwable Potion of Healing"
     description:
-      - "Teammates in <white>4 blocks</white> regenerate <white>4</white> hearts"
+      - "Teammates in <white>3 blocks</white> regenerate <white>4</white> hearts"
       - "over <white><duration></white>."
-    radius: 4
+    radius: 3
     effects:
       - { type: potion, effect: regeneration, level: 3, duration-ticks: 100 }
   weakness_throwable_potion:
@@ -89,9 +89,9 @@ items:
     material: potion
     name: "<white>Throwable Potion of Weakness"
     description:
-      - "Opponents in <white>4 blocks</white> deal less melee damage"
+      - "Opponents in <white>3 blocks</white> deal less melee damage"
       - "for <white><duration></white>."
-    radius: 4
+    radius: 3
     effects:
       - { type: potion, effect: weakness, level: 1, duration-ticks: 200 }
   cleanse_throwable_potion:
@@ -100,8 +100,8 @@ items:
     name: "<white>Throwable Potion of Cleansing"
     description:
       - "Removes <white>every effect</white> from teammates"
-      - "in <white>4 blocks</white>."
-    radius: 4
+      - "in <white>3 blocks</white>."
+    radius: 3
     effects:
       - { type: cleanse }
 

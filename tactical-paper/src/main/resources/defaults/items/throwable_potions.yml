@@ -2,16 +2,16 @@
 # block or ANY player (teammates too), applying its effects to every player in 'radius' blocks (default 4) (walls do not
 # block it): OPPONENTS for a negative item, TEAMMATES (and you) for a positive one. No fuse, no priming.
 # Same effect types as shots (see shots.yml). Sell it in a kit's shop: give: { item: <id> }.
-schema-version: 15
+schema-version: 16
 items:
   slowness_throwable_potion:
     type: throwable_potion
     material: potion
     name: "<white>Throwable Potion of Slowness"
     description:
-      - "Slows opponents in <white>4 blocks</white> by <white>30%</white>"
+      - "Slows opponents in <white>3 blocks</white> by <white>30%</white>"
       - "for <white><duration></white>."
-    radius: 4
+    radius: 3
     effects:
       - { type: potion, effect: slowness, level: 2, duration-ticks: 80 }
   regeneration_throwable_potion:
@@ -19,8 +19,8 @@ items:
     material: potion
     name: "<white>Throwable Potion of Regeneration"
     description:
-      - "Teammates in <white>4 blocks</white> regenerate <white>4</white> hearts"
+      - "Teammates in <white>3 blocks</white> regenerate <white>4</white> hearts"
       - "over <white><duration></white>."
-    radius: 4
+    radius: 3
     effects:
       - { type: potion, effect: regeneration, level: 3, duration-ticks: 100 }

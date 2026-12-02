@@ -191,17 +191,24 @@ public final class HudService implements Service {
         int hintX = SPEC_PADDING + 2 * iconW + 3;
         int width = Math.max(nameX + pinchWidth(name), hintX + pinchWidth(hintText)) - 1 + SPEC_PADDING;
         Key bar = Key.key("tactical", "hud_actionbar");
+        // every part is placed from the same pen position with a net advance of 0 (the translated "offset" keys
+        // still advance by their content's width, which pushed each part further right)
         return Component.text()
-                .append(TextOffsets.offset(SPEC_LEFT, HudShapes.rect(HudGlyphs.SPEC_PANEL, width, "hud_actionbar", NamedTextColor.BLACK)))
-                .append(TextOffsets.offset(SPEC_LEFT + SPEC_PADDING, Heads.text(watched.getUniqueId(), name)))
-                .append(TextOffsets.offset(SPEC_LEFT + nameX, pinch(Component.text(name, NamedTextColor.WHITE), h.bossbarTextOffsetY())))
-                .append(TextOffsets.offset(SPEC_LEFT + SPEC_PADDING,
-                        Component.text(String.valueOf(HudGlyphs.SPEC_MOUSE_LEFT)).font(bar).color(NamedTextColor.WHITE)))
-                .append(TextOffsets.offset(SPEC_LEFT + SPEC_PADDING + iconW,
-                        Component.text(String.valueOf(HudGlyphs.SPEC_MOUSE_RIGHT)).font(bar).color(NamedTextColor.WHITE)))
-                .append(TextOffsets.offset(SPEC_LEFT + hintX, pinch(Component.text(hintText, NamedTextColor.GRAY), 9)))
+                .append(at(SPEC_LEFT, HudShapes.rect(HudGlyphs.SPEC_PANEL, width, "hud_actionbar", NamedTextColor.BLACK), width))
+                .append(at(SPEC_LEFT + SPEC_PADDING, Heads.text(watched.getUniqueId(), name), h.headAdvance()))
+                .append(at(SPEC_LEFT + nameX, pinch(Component.text(name, NamedTextColor.WHITE), h.bossbarTextOffsetY()), pinchWidth(name)))
+                .append(at(SPEC_LEFT + SPEC_PADDING,
+                        Component.text(String.valueOf(HudGlyphs.SPEC_MOUSE_LEFT)).font(bar).color(NamedTextColor.WHITE), iconW))
+                .append(at(SPEC_LEFT + SPEC_PADDING + iconW,
+                        Component.text(String.valueOf(HudGlyphs.SPEC_MOUSE_RIGHT)).font(bar).color(NamedTextColor.WHITE), iconW))
+                .append(at(SPEC_LEFT + hintX, pinch(Component.text(hintText, NamedTextColor.GRAY), 9), pinchWidth(hintText)))
                 .build()
                 .shadowColor(ShadowColor.none());
+    }
+
+    /** {@code c} ({@code width} px wide) drawn {@code x} px right of the pen, net advance 0. */
+    private static Component at(int x, Component c, int width) {
+        return Component.text().append(TextOffsets.space(x)).append(c).append(TextOffsets.space(-x - width)).build();
     }
 
     /** Zero-advance money widget on the hunger-bar row: panel with "$1,234" right-aligned in Pinch. */

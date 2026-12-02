@@ -1,0 +1,93 @@
+# The custom effects as items: every negative one as a throwable potion (bursts on impact, 'radius' 3 with falloff,
+# opponents only), the positive ones as shots (right-click: yourself, left-click: a teammate). Same keys as
+# throwable_potions.yml / shots.yml. Sell them in a kit's shop: give: { item: <id> }.
+schema-version: 16
+items:
+  suppression_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Suppression"
+    description:
+      - "Opponents in <white>3 blocks</white> hear only a ringing,"
+      - "are slowed and see darkness for <white><duration></white>."
+    radius: 3
+    effects:
+      - { type: suppression, duration-ticks: 200 }
+  constraining_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Constraining"
+    description:
+      - "Opponents in <white>3 blocks</white> cannot use utility"
+      - "for <white><duration></white>."
+    radius: 3
+    effects:
+      - { type: constraining, duration-ticks: 150 }
+  vulnerability_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Vulnerability"
+    description:
+      - "Opponents in <white>3 blocks</white> take <white>25%</white> more damage"
+      - "for <white><duration></white>."
+    radius: 3
+    effects:
+      - { type: vulnerability, duration-ticks: 160 }
+  weaving_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Weaving"
+    description:
+      - "Spins <white>2-3</white> cobwebs around every opponent"
+      - "in <white>3 blocks</white>."
+    radius: 3
+    effects:
+      - { type: weaving }
+  levitation_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Levitation"
+    description:
+      - "Opponents in <white>3 blocks</white> float up about"
+      - "<white>2 blocks</white> over <white><duration></white>."
+    radius: 3
+    effects:
+      - { type: levitation, duration-ticks: 50 }
+  illusion_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Illusion"
+    description:
+      - "Opponents in <white>3 blocks</white> cannot see anyone's health"
+      - "or their own utility left for <white><duration></white>."
+    radius: 3
+    effects:
+      - { type: illusion, duration-ticks: 150 }
+  freezing_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Freezing"
+    description:
+      - "Opponents in <white>3 blocks</white> move and jump at half"
+      - "strength and freeze slowly for <white><duration></white>."
+    radius: 3
+    effects:
+      - { type: freezing, duration-ticks: 70 }
+  recalling_shot:
+    type: shot
+    material: potion
+    name: "<white>Shot of Recalling"
+    description:
+      - "After <white><duration></white> you are teleported back"
+      - "to where you drank it."
+    effects:
+      - { type: recalling, duration-ticks: 200 }
+  seeking_shot:
+    type: shot
+    material: potion
+    name: "<white>Shot of Seeking"
+    description:
+      - "Opponents within <white>15 blocks</white> of you (not behind"
+      - "walls) glow for your team for <white>1s</white>, and again <white>5s</white> later."
+    effects:
+      - { type: seeking, radius: 15, polarity: positive }

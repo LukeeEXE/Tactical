@@ -279,7 +279,8 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         Player p = e.getPlayer();
         MatchArena a = arenaOfWorld(e.getRightClicked().getWorld()).orElse(null);
         GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
-        if (a == null || m == null || arenas.get(m.id()) != a || !isActive(p) || !m.state().isRoundActive() || m.flow().isPaused()) return;
+        boolean pickupTime = m != null && (m.state().isRoundActive() || m.state() == dev.tactical.engine.state.MatchState.ROUND_END); // also the 7 s after a round
+        if (a == null || m == null || arenas.get(m.id()) != a || !isActive(p) || !pickupTime || m.flow().isPaused()) return;
         a.weaponDrops().pickUp(p, e.getRightClicked());
     }
 

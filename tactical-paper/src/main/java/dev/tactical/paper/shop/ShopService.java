@@ -83,6 +83,12 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
     public void enable() {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         matches.addHook(this);
+        // picked up after the round's bookkeeping (in the 7 s after it): still carried into the next round
+        dev.tactical.paper.arena.WeaponDrops.onPickedUp = (p, weapon) -> {
+            GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+            MatchShop shop = m == null ? null : shops.get(m.id());
+            if (shop != null && m.state() == MatchState.ROUND_END) shop.reconcileCarried(p);
+        };
     }
 
     @Override

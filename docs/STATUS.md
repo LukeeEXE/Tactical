@@ -599,3 +599,14 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Change | Detail | Status |
 |---|---|---|
 | Kill method icon | The kill feed shows how the kill happened instead of the weapon: melee (swords, axes, daggers), ranged (bows, crossbows, tridents, projectiles), utility (throwables, potions, TNT, effects, everything else), fall (falls, the void). Deaths without a killer: the fall icon for falls / the void, the skull otherwise | 🟡 needs a client test |
+
+### Post-round pickups, spectator panel, effect items
+| Change | Detail | Status |
+|---|---|---|
+| Post-round pickups | Dropped weapons can be swapped in the 7 s after a round too (and are carried into the next round) | 🟡 |
+| Spectator panel | Every part is placed with a net advance of 0 (the old translated offsets still advanced by their content's width, pushing the head, name and hint to the right of the box) | 🟡 needs a client test |
+| Kill feed | Rows end 290 px right of the centre (fits GUI scale 3 at 1080p) | 🟡 |
+| Stationary potion | Throwdown: drops 0.7 blocks onto the block with a tilt (5-tick interpolation) and a glass tap; during the round one fully drawn / critical arrow or two critical melee hits (anyone) break it without it going off | 🟡 needs a playtest |
+| One glowing effect | `glowing`, `seeking`, `revealing` and a potion `effect: glowing` are all the same effect (opponents in range and in sight glow for the user's team, twice) | ✅ |
+| Effect items | items/effect_potions.yml: a throwable potion for every negative custom effect (suppression, constraining, vulnerability, weaving, levitation, illusion, freezing; weakness and glowing already exist) and the Shot of Recalling / Shot of Seeking. Not in any kit shop yet | 🟡 |
+| Ranges | Throwable potions 4 -> 3 blocks, pulsing 1.5 -> 2.5 (items schema 16 migrates) | 🟡 |
