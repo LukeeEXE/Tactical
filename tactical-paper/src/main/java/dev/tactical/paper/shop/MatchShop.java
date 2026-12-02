@@ -64,6 +64,12 @@ public final class MatchShop {
     /** Each player's shop is their current kit's shop. */
     private final java.util.function.Function<UUID, ShopDefinition> shopOf;
     private final java.util.function.ToIntBiFunction<UUID, String> baseCount;
+    /** A player's base kit items by slot (fresh stacks): the starting weapon comes back when a bought one is sold. */
+    private java.util.function.Function<UUID, Map<Integer, ItemStack>> baseItems = id -> Map.of();
+
+    void setBaseItems(java.util.function.Function<UUID, Map<Integer, ItemStack>> f) {
+        baseItems = f;
+    }
     private final ItemFactory factory;
     private final Map<UUID, List<Purchase>> ledger = new HashMap<>();
 
@@ -314,7 +320,10 @@ public final class MatchShop {
             } else if (e.kind() == ShopEntry.Kind.ITEM) {
                 String k = e.itemKey();
                 if (k == null || count(p.getInventory(), k) - baseCount.applyAsInt(p.getUniqueId(), k) < pu.amount()) continue;
+                WeaponClass cls = weaponClass(p.getUniqueId(), e);
+                int slot = cls == null ? -1 : firstSlot(p.getInventory(), cls);
                 remove(p.getInventory(), k, pu.amount());
+                if (cls != null && firstSlot(p.getInventory(), cls) < 0) restoreBaseWeapon(p, cls, slot);
             } else {
                 removeEnchant(p, e);
             }
@@ -540,6 +549,19 @@ public final class MatchShop {
         }
         removeClass(p.getInventory(), cls); // whatever is left (the base kit's weapon)
         return slot;
+    }
+
+    /** A sold weapon leaves the player without one of that kind: the base kit's weapon of that kind comes back. */
+    private void restoreBaseWeapon(Player p, WeaponClass cls, int preferredSlot) {
+        PlayerInventory inv = p.getInventory();
+        for (Map.Entry<Integer, ItemStack> en : baseItems.apply(p.getUniqueId()).entrySet()) {
+            ItemStack it = en.getValue();
+            if (classOf(p.getUniqueId(), it.getType()) != cls) continue;
+            int slot = preferredSlot >= 0 && inv.getItem(preferredSlot) == null ? preferredSlot
+                    : en.getKey() < 36 && inv.getItem(en.getKey()) == null ? en.getKey() : inv.firstEmpty();
+            if (slot >= 0) inv.setItem(slot, it);
+            return;
+        }
     }
 
     private int firstSlot(PlayerInventory inv, WeaponClass cls) {

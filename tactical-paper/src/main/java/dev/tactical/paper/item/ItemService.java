@@ -206,6 +206,21 @@ public final class ItemService implements Service, Listener {
         }
     }
 
+    /** Fresh stacks of a kit's base kit items in hotbar / inventory slots (slot -> item), e.g. its starting weapons. */
+    public java.util.Map<Integer, ItemStack> baseItems(String kitId) {
+        dev.tactical.paper.config.KitDefinition kit = kitId == null ? null : config.kits().get(kitId);
+        java.util.Map<Integer, ItemStack> out = new java.util.LinkedHashMap<>();
+        if (kit == null) return out;
+        int auto = 100; // "auto" items: no fixed slot
+        for (var ki : kit.baseKit()) {
+            ItemStack item = stack(ki);
+            if (item == null) continue;
+            if (ki.slot().matches("\\d+")) out.put(Integer.parseInt(ki.slot()), item);
+            else if (ki.slot().equals("auto")) out.put(auto++, item);
+        }
+        return out;
+    }
+
     /** How many of an inventory item key ({@code tactical:<id>} or a material key) a kit's base kit gives. */
     public int baseCount(String kitId, String key) {
         dev.tactical.paper.config.KitDefinition kit = kitId == null ? null : config.kits().get(kitId);

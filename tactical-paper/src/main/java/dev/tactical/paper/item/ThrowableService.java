@@ -387,8 +387,8 @@ public final class ThrowableService implements Listener {
 
     // ------------------------------------------------------------------ burst
 
-    /** Healing from your own throwables: half as long on yourself, half as long again on teammates. */
-    private static final double HEAL_SELF = 0.5, HEAL_TEAM = 1.5;
+    /** Healing from your own utility: a quarter as long on yourself, half as long again on teammates (shots: full). */
+    private static final double HEAL_SELF = 0.25, HEAL_TEAM = 1.5; // healing yourself with utility: a quarter (shots: full)
 
     /** Applies an effect; healing (regeneration) lasts shorter on the thrower and longer on teammates. */
     private static void applyHealing(ItemEffect e, Player target, Player source, UUID thrower) {

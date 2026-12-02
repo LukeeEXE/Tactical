@@ -616,3 +616,12 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 |---|---|---|
 | Glowing | The vanilla Glowing effect as before: the glowing throwable makes opponents in its radius glow through walls for 10 s (glowing sound on them). Items schema 17 turns revealing throwables back into this | 🟡 |
 | Revealing | The Shot of Revealing (was Shot of Seeking): opponents within 15 blocks of the user, in sight, glow for the user's team for 1 s and again 5 s later (resonating chime for the user on each pulse). `seeking` stays an alias of `revealing` | 🟡 |
+
+### Buy-request click, halftime cleanup, weakness, sell-back, self-healing
+| Change | Detail | Status |
+|---|---|---|
+| Buy for a teammate | The ACCEPT button is a custom click action (handled by PlayerCustomClickEvent) instead of a run_command click, so the client no longer asks to confirm a command | 🟡 needs a client test |
+| Halftime / kit selection | Dropped weapons, arrows, loose items and placed blocks are cleared when kit selection opens (match start, halftime, sudden death) | 🟡 |
+| Weakness | A potion `effect: weakness` (vanilla -4 melee damage, which cancelled a dagger hit) is the custom Weakness instead: 25% less damage, 75% slower mining | 🟡 |
+| Sell-back | Selling back a weapon you bought this round gives your starting weapon of that kind back (same slot) | 🟡 needs a playtest |
+| Self-healing | Regeneration from your own utility on yourself lasts a quarter as long (was half); shots heal in full | 🟡 |

@@ -175,8 +175,9 @@ final class ShopMenu extends Menu {
                 .append(itemName(e)).append(Component.text(" ($" + String.format("%,d", e.price()) + ")", NamedTextColor.GOLD))
                 .build();
         Component accept = dev.tactical.paper.hud.ChatStyle.icon(dev.tactical.engine.pack.HudGlyphs.CHAT_ACCEPT)
-                .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand(
-                        "/buyrequest " + viewer.getUniqueId() + " " + e.id()))
+                // a custom click action: no "run this command?" confirmation screen (run_command clicks get one)
+                .clickEvent(net.kyori.adventure.text.event.ClickEvent.custom(ShopService.BUY_REQUEST_CLICK,
+                        net.kyori.adventure.nbt.api.BinaryTagHolder.binaryTagHolder("\"" + viewer.getUniqueId() + " " + e.id() + "\"")))
                 .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Component.text(
                         "Buy " + e.name() + " for " + viewer.getName() + " ($" + String.format("%,d", e.price()) + ")",
                         NamedTextColor.GREEN)));

@@ -166,7 +166,12 @@ public final class MatchArena {
     private void onEvent(MatchFlowEvent event) {
         switch (event) {
             case MatchFlowEvent.RoundStarted e -> startRound();
-            case MatchFlowEvent.KitSelectionOpened e -> respawnAll();
+            case MatchFlowEvent.KitSelectionOpened e -> { // match start, halftime, sudden death: a clean map first
+                placed.clear();
+                clearLeftovers();
+                journal.restoreAll();
+                respawnAll();
+            }
             case MatchFlowEvent.RoundLive e -> {
                 int removed = removeBarriers();
                 world.playSound(world.getSpawnLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0f, 1f);

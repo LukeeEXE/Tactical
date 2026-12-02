@@ -33,6 +33,10 @@ public record PotionItemEffect(PotionEffectType effect, int level, int durationT
             n.child("effect").error("unknown potion effect '" + name + "'");
             return Optional.empty();
         }
+        if (PotionEffectType.WEAKNESS.equals(type)) {
+            // vanilla Weakness (-4 melee damage) cancels a dagger's hit completely: it is the custom 25% weakness instead
+            return Optional.of(new TimedEffect(TimedEffect.Kind.WEAKNESS, duration, Polarity.NEGATIVE, 0));
+        }
         Polarity polarity;
         if (n.has("polarity")) {
             polarity = n.enumValue("polarity", Polarity.class, Polarity.POSITIVE);

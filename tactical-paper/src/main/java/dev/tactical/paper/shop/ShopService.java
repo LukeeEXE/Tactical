@@ -151,6 +151,21 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                 .build();
     }
 
+    /** The ACCEPT button on a teammate's buy request (chat): a custom click with "requesterUuid entryId". */
+    public static final net.kyori.adventure.key.Key BUY_REQUEST_CLICK = net.kyori.adventure.key.Key.key("tactical", "buy_request");
+
+    @EventHandler
+    public void onBuyRequestClick(io.papermc.paper.event.player.PlayerCustomClickEvent e) {
+        if (!BUY_REQUEST_CLICK.equals(e.getIdentifier()) || e.getTag() == null) return;
+        if (!(e.getCommonConnection() instanceof io.papermc.paper.connection.PlayerGameConnection game)) return;
+        Player giver = game.getPlayer();
+        String raw = e.getTag().string().trim();
+        if (raw.length() >= 2 && (raw.startsWith("\"") || raw.startsWith("'"))) raw = raw.substring(1, raw.length() - 1);
+        String[] parts = raw.split(" ");
+        if (parts.length != 2) return;
+        Bukkit.getScheduler().runTask(plugin, () -> acceptRequest(giver, parts[0], parts[1])); // the event may come off the main thread
+    }
+
     private int acceptRequest(Player giver, String requesterId, String entryId) {
         GameMatch m = matches.matchOf(giver.getUniqueId()).orElse(null);
         MatchShop shop = m == null ? null : shops.get(m.id());
@@ -209,6 +224,7 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                 },
                 (id, key) -> items == null ? 0 : items.baseCount(kitOf.apply(id), key),
                 this::createItem, this::itemKey);
+        shop.setBaseItems(id -> items == null ? Map.of() : items.baseItems(kitOf.apply(id)));
         shops.put(match.id(), shop);
         match.bus().subscribe(MatchFlowEvent.class, e -> onEvent(shop, e));
         match.bus().subscribe(dev.tactical.paper.match.MatchEvents.AssistAwarded.class, a -> {
