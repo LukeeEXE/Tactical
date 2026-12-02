@@ -36,7 +36,11 @@ final class MatchAnnouncer {
         this.logStates = logStates;
     }
 
+    /** Eliminations each player made this round (kill sound streak; an ace for the whole enemy team). */
+    private final java.util.Map<java.util.UUID, Integer> roundKills = new java.util.concurrent.ConcurrentHashMap<>();
+
     void announce(GameMatch match, MatchFlowEvent event) {
+        sounds(match, event);
         switch (event) {
             case MatchFlowEvent.StateChanged e -> {
                 if (logStates.getAsBoolean()) log.info("[match=" + match.id() + "] " + e.from() + " -> " + e.to()
@@ -115,6 +119,64 @@ final class MatchAnnouncer {
             case MatchFlowEvent.PlayerReconnected e -> all(match, HudGlyphs.CHAT_WARNING, "chat.reconnected", "player", ChatStyle.player(match, e.player()));
             default -> { }
         }
+    }
+
+    /** Kill streak sounds, the GO of the countdown, and the round won / lost title and sound. */
+    private void sounds(GameMatch match, MatchFlowEvent event) {
+        switch (event) {
+            case MatchFlowEvent.RoundStarted e -> {
+                for (MatchMember m : match.members()) roundKills.remove(m.uuid());
+            }
+            case MatchFlowEvent.RoundLive e -> {
+                net.kyori.adventure.title.Title go = net.kyori.adventure.title.Title.title(
+                        Component.text("GO!", NamedTextColor.GREEN).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD),
+                        Component.empty(), net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO,
+                                java.time.Duration.ofMillis(800), java.time.Duration.ofMillis(300)));
+                for (Player p : match.onlinePlayers()) {
+                    p.showTitle(go);
+                    play(p, "countdown_go");
+                }
+            }
+            case MatchFlowEvent.PlayerEliminated e -> {
+                if (e.cause() != EliminationCause.KILLED || e.killer() == null) return;
+                Player killer = org.bukkit.Bukkit.getPlayer(e.killer());
+                int n = roundKills.merge(e.killer(), 1, Integer::sum);
+                TeamId killerTeam = match.member(e.killer()).map(MatchMember::team).orElse(null);
+                long enemies = match.members().stream().filter(m -> m.team() != killerTeam).count();
+                if (killer != null) play(killer, enemies > 1 && n >= enemies ? "ace" : "kill_" + Math.min(4, n));
+            }
+            case MatchFlowEvent.RoundEnded e -> {
+                for (Player p : match.onlinePlayers()) {
+                    MatchMember me = match.member(p.getUniqueId()).orElse(null);
+                    if (me == null) continue;
+                    boolean won = me.team() == e.winnerTeam();
+                    p.showTitle(net.kyori.adventure.title.Title.title(
+                            Component.text(won ? "Round Won" : "Round Lost", won ? NamedTextColor.GREEN : NamedTextColor.RED)
+                                    .decorate(net.kyori.adventure.text.format.TextDecoration.BOLD),
+                            Component.text(roundEndReason(e.reason(), won), NamedTextColor.GRAY),
+                            net.kyori.adventure.title.Title.Times.times(java.time.Duration.ofMillis(150),
+                                    java.time.Duration.ofMillis(2500), java.time.Duration.ofMillis(500))));
+                    play(p, won ? "round_victory" : "round_loss");
+                }
+            }
+            default -> { }
+        }
+    }
+
+    /** "Enemy Defused", "Bomb Detonated", "Team Wiped"... from the viewer's side. */
+    private static String roundEndReason(dev.tactical.engine.round.RoundEndReason r, boolean won) {
+        return switch (r) {
+            case BOMB_DEFUSED -> won ? "Bomb Defused" : "Enemy Defused";
+            case BOMB_DETONATED -> "Bomb Detonated";
+            case DEFENDERS_ELIMINATED_AFTER_PLANT, ATTACKERS_ELIMINATED, DEFENDERS_ELIMINATED -> won ? "Enemy Team Wiped" : "Team Wiped";
+            case TIME_EXPIRED -> "Time Ran Out";
+            case FORCED -> "Round Ended";
+        };
+    }
+
+    private static void play(Player p, String name) {
+        p.playSound(net.kyori.adventure.sound.Sound.sound(net.kyori.adventure.key.Key.key("tactical", "game." + name),
+                net.kyori.adventure.sound.Sound.Source.MASTER, 1f, 1f));
     }
 
     private void all(GameMatch match, char icon, String key, Object... placeholders) {

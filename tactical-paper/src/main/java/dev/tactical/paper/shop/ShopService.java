@@ -235,7 +235,8 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                             java.time.Duration.ofMillis(150)));
             for (Player p : match.onlinePlayers()) {
                 p.showTitle(title);
-                p.playSound(p, org.bukkit.Sound.BLOCK_NOTE_BLOCK_HAT, 1f, n == 1 ? 1.6f : 1.2f);
+                if (n <= 3) p.playSound(net.kyori.adventure.sound.Sound.sound(net.kyori.adventure.key.Key.key("tactical", "game.countdown_tick"),
+                        net.kyori.adventure.sound.Sound.Source.MASTER, 1f, 1f)); // 3, 2, 1 (the GO plays when the round goes live)
             }
         });
         int[] ticks = {0};

@@ -429,6 +429,10 @@ public final class PackBuilder {
             "suppression_end", "suppression_ring_loop", "constraining", "freezing", "illusion", "vulnerability", "weaving",
             "proximity_double_bleep");
 
+    /** {@code tactical:game.<name>}: kill_1..kill_4, ace, countdown_tick, countdown_go, round_victory, round_loss. */
+    public static final List<String> GAME_SOUNDS = List.of("kill_1", "kill_2", "kill_3", "kill_4", "ace",
+            "countdown_tick", "countdown_go", "round_victory", "round_loss");
+
     private static void addEffectSounds(Map<String, byte[]> files) throws IOException {
         JsonObject sounds = new JsonObject();
         for (String n : EFFECT_SOUNDS) {
@@ -440,6 +444,17 @@ public final class PackBuilder {
             list.add(snd);
             entry.add("sounds", list);
             sounds.add("effect." + n, entry);
+        }
+        // Match sounds (stereo, played to one player): elimination streak, ace, pre-round countdown, round won / lost.
+        for (String n : GAME_SOUNDS) {
+            files.put("assets/tactical/sounds/game/" + n + ".ogg", bundled("pack/sounds/game/" + n + ".ogg"));
+            JsonObject entry = new JsonObject();
+            com.google.gson.JsonArray list = new com.google.gson.JsonArray();
+            JsonObject snd = new JsonObject();
+            snd.addProperty("name", "tactical:game/" + n);
+            list.add(snd);
+            entry.add("sounds", list);
+            sounds.add("game." + n, entry);
         }
         // Throwable potions: 3 mono explosion variants (the client picks one at random each time).
         com.google.gson.JsonArray explode = new com.google.gson.JsonArray();

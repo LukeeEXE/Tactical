@@ -587,3 +587,10 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | New weapon items | knockback_wooden_sword, punch_bow, light_crossbow (-1 heart per arrow: 3.5 hearts), multishot_crossbow (items schema 15 adds them); weapons can carry `enchantments`; `arrow-damage-bonus` may be negative | 🟡 |
 | Utility prices | Scaled so each kit's utility totals 650-850 (rounded to 50) | 🟡 |
 | Economy | Unchanged values (800 start, 200 kill, 300 plant for the team, 3000 win, 1900 / 2400 / 2900 loss streak); survivors of a lost round now get a flat 1000 whatever the streak (`survived-loss`, economy schema 2 migrates) | ✅ engine tests |
+
+### Elimination, countdown and round-end sounds and titles
+| Change | Detail | Status |
+|---|---|---|
+| Elimination sounds | The killer hears kill_1..kill_4 for their 1st..4th+ elimination of the round, and the ace sound when they eliminate the whole enemy team alone | 🟡 needs a client test |
+| Countdown | 3, 2, 1 play countdown_tick (5 and 4 silent); when the round goes live: "GO!" title (green, bold) + countdown_go | 🟡 |
+| Round end | Title "Round Won" (lime) / "Round Lost" (red), subtitle in grey: Bomb Defused / Enemy Defused, Bomb Detonated, Enemy Team Wiped / Team Wiped, Time Ran Out; round_victory / round_loss sound | 🟡 needs a client test |
