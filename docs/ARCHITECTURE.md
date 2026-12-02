@@ -352,6 +352,7 @@ challenges_progress(uuid, challenge_id, period_key, progress, completed_at)
 achievements(uuid, achievement_id, unlocked_at)
 stats_resets(id, actor_uuid, actor_name, at, categories, backup_path, result)
 match_seq(day PK, seq)                                  -- MATCH-YYYYMMDD-NNNNNN
+player_mmr(uuid, mode, mmr, matches, wins, updated_at)  -- V2: hidden matchmaking rating, PK (uuid, mode)
 ```
 `rewards_granted` is set inside the same transaction that writes stats, so a match can never be rewarded twice. **Test matches** (`is_test=1`) skip stats, XP, leaderboards, challenges and the economy records, but **are still recorded** to JSONL for debugging.
 
@@ -392,14 +393,20 @@ match_seq(day PK, seq)                                  -- MATCH-YYYYMMDD-NNNNNN
 - Round 3 starts → if `afk-grace-seconds` (default 20) of the live phase pass and the player still hasn't moved, their inactivity spans **more than** two consecutive rounds. They are marked AFK and eliminated (`AFK_ELIMINATION`, no compensation).
 - Any later movement clears the flag, and they play normally from the next round.
 
-### 5.4 Matchmaking solver (in `tactical-engine`, pure function)
-The input is the queue of parties (sizes 1–3) ordered by enqueue time.
-1. Depth-first search over the age-ordered list, always trying to include the oldest parties first, for a subset whose sizes sum to exactly 10 **and** which splits into two teams of exactly 5. A team of 5 can be made from 3+2, 3+1+1, 2+2+1, 2+1+1+1 or 1×5. The search space is tiny: at most 10 parties per match.
-2. Among valid splits for the chosen subset, pick one **uniformly at random**. Parties are never split.
-3. Four trios (12 players) → no valid 10 exists, so the queue waits for solos and duos.
-4. Aging: parties waiting longer than `priority-boost-seconds` are forced into the next candidate set first.
+### 5.4 Matchmaking solver (in `tactical-engine`, pure function: `MatchmakingSolver`)
+The input is the mode's queue of groups (solo players and parties, any size up to the team size), each with every player's hidden rating (MMR, §5.4.1) and its enqueue time. A match only ever starts with two **full** teams (the mode's team size, 5v5).
+1. The oldest group that can be in a match at all anchors the match, so nobody is skipped forever.
+2. Candidate groups (oldest first, at most 24) must have every player's rating inside a window around the anchor's average: ±150 right after queueing, +10 per second the anchor has waited, open to anyone after 90 s.
+3. Depth-first search over subsets of the candidates whose sizes fill the match exactly and which split into two full teams with no group split (e.g. 4+4+2 never does). The search is bounded (100 000 nodes, 3 000 complete subsets).
+4. Each subset's best split is the one with the smallest difference in average team rating. The subset with the smallest difference wins; ties go to the subset whose groups waited longest.
+5. Groups larger than a team are never matched.
 
-Any party change (join, leave, disconnect, leader change) **dequeues and re-enqueues the party with its original timestamp**, provided the new party is still valid. A party that is assembling a match is locked: changes cancel the assembly and return the other players to the queue with their age kept.
+#### 5.4.1 Hidden MMR (`MmrRules`, table `player_mmr`)
+- One rating per player per mode, starting at 1000. It is never shown to anyone.
+- Elo-style update after each rated match (real matches that ended normally or by forfeit; never test matches): `K × (result − expected)`, where `expected` comes from the two teams' average ratings (400-point logistic). K is 48 for the first 10 matches in a mode, then 24.
+- Performance scales the change by up to ±25%: the player's combat score (`kills×150 + assists×50 + damage`) compared with their team's average. Carrying a win gains more; a strong game in a loss loses less.
+
+Any party change (join, leave, disconnect, leader change) **dequeues and re-enqueues the party with its original timestamp** (parties: Phase 4.2), provided the new party is still valid. A party that is assembling a match is locked: changes cancel the assembly and return the other players to the queue with their age kept.
 
 **Map vote:** draw 3 maps uniformly at random from the pool's valid, enabled maps, excluding the last *k* maps played in that mode (if enough remain). Votes are shown live. Voting lasts 20 s (configurable) and ends early when all 10 have voted. Ties are broken with `SecureRandom` among the tied maps. Players who don't vote don't count; disconnecting removes your vote. GUI slot order is shuffled for each viewer, so position gives no bias.
 

@@ -19,3 +19,6 @@ icons:
   shop.opener: { material: emerald }
   shop.category: { material: chest }
   shop.sold_out: { material: barrier }
+  queue.mode: { material: compass }
+  queue.unavailable: { material: gray_dye }
+  queue.leave: { material: barrier }

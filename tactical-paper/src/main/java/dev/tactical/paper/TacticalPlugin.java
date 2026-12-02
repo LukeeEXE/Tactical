@@ -68,6 +68,10 @@ public final class TacticalPlugin extends JavaPlugin {
         HotbarItems hotbar = new HotbarItems(this, icons);
         // Order matters: these hooks run after ArenaService's, so they act on the freshly placed players.
         StatsTracker statsTracker = services.register(StatsTracker.class, new StatsTracker(this, matches));
+        dev.tactical.paper.queue.MmrService mmr = services.register(dev.tactical.paper.queue.MmrService.class,
+                new dev.tactical.paper.queue.MmrService(this, db, matches, statsTracker, getLogger()));
+        dev.tactical.paper.queue.QueueService queue = services.register(dev.tactical.paper.queue.QueueService.class,
+                new dev.tactical.paper.queue.QueueService(this, config, maps, matches, mmr, menus, icons, getLogger()));
         dev.tactical.paper.hud.DamageMemory damageMemory = new dev.tactical.paper.hud.DamageMemory(matches);
         services.register(dev.tactical.paper.hud.NametagService.class, new dev.tactical.paper.hud.NametagService(this, matches, damageMemory));
         services.register(dev.tactical.paper.hud.PingService.class, new dev.tactical.paper.hud.PingService(this, matches));
@@ -114,6 +118,7 @@ public final class TacticalPlugin extends JavaPlugin {
             event.registrar().register(shops.buildRequestCommand(), "Buy a teammate's requested weapon for them");
             event.registrar().register(dev.tactical.paper.hud.KillFeed.command(), "Show eliminations in chat, on screen or both");
             event.registrar().register(chat.allCommand(), "Send a message to everyone in your match");
+            event.registrar().register(queue.command(), "Queue for a match", List.of("queue"));
         });
         getLogger().info("Tactical enabled in " + (System.currentTimeMillis() - start) + " ms");
     }

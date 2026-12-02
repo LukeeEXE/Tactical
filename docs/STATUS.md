@@ -662,3 +662,14 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Bomb carrier | A bomb icon above the carrier's name tag, shown to their teammates only | 🟡 needs a client test |
 | Bought arrows (follow-up) | Bought items that merge into a stack the player already has (e.g. arrows) stay in that stack wherever the player keeps it; only new stacks are moved into the hotbar row | 🟡 |
 | Map blocks | In a match, right-clicking trapdoors, fence gates, containers (barrels, chests, furnaces, hoppers, shulker boxes...) and blocks with a screen (crafting / smithing / enchanting tables, anvils, grindstones, stonecutters, looms, lecterns, ender chests, beacons...) does nothing; held items still work. Creative-mode builders are not affected | 🟡 |
+
+## Phase 4: Multiplayer
+
+### 4.1 Queues and matchmaking
+| Change | Detail | Status |
+|---|---|---|
+| `/play` (alias `/queue`) | No argument opens the Play menu: one button per mode with team size, rounds, players in queue and why a mode is unavailable (e.g. no published map in its pool); click to queue or leave. `/play <mode>` queues, `/play leave` leaves | 🟡 needs a client test |
+| Queue | One queue per mode. Only full matches start (two teams of the mode's team size: 5v5). Action bar shows mode, time in queue and players queued. Logging out, joining a match some other way or the mode closing removes the whole group. "Match found" message and sound; if the match cannot start, everyone goes back into the queue with their original time | 🟡 needs 10 players |
+| Solver | Groups (parties) stay on one team; among the possible teams the closest average hidden rating is picked; the longest-waiting group is always in; a rating window widens with waiting time (open after 90 s). See ARCHITECTURE §5.4 | ✅ unit + fuzz tests |
+| Hidden MMR | Per player per mode (`player_mmr`, DB migration V2), Elo-style with a ±25% performance factor and faster placement (first 10 matches). Updated after real matches that ended normally or by forfeit | ✅ unit tests; 🟡 live update needs a real match |
+| Map | Random published, enabled map from the mode's pool (map vote comes in 4.4) | ✅ |

@@ -58,7 +58,10 @@ public final class Icons {
             Map.entry("kit.opener", "nether_star"),
             Map.entry("shop.opener", "emerald"),
             Map.entry("shop.category", "chest"),
-            Map.entry("shop.sold_out", "barrier"));
+            Map.entry("shop.sold_out", "barrier"),
+            Map.entry("queue.mode", "compass"),
+            Map.entry("queue.unavailable", "gray_dye"),
+            Map.entry("queue.leave", "barrier"));
 
     private final Logger log;
     private final Map<String, Material> materials = new HashMap<>();

@@ -38,7 +38,7 @@ import java.util.logging.Logger;
 public final class Database implements Service {
 
     /** Ordered list of bundled migrations ({@code db/migration/<name>}). Never edit or reorder applied ones. */
-    static final List<String> MIGRATIONS = List.of("V1__init.sql");
+    static final List<String> MIGRATIONS = List.of("V1__init.sql", "V2__mmr.sql");
 
     private final ConfigService config;
     private final Tasks tasks;
