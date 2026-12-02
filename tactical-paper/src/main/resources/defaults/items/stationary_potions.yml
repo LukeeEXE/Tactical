@@ -1,0 +1,20 @@
+# Stationary potions (type: stationary_potion). Right-click a block to place it. Once a player it affects (opponents
+# for a negative item, teammates for a positive one) comes within 'trigger-radius' blocks (default 3.5) with nothing
+# solid in between, and is not crouching, it beeps twice and bursts 'warning-ticks' later (default 30 = 1.5 s),
+# applying its effects in 'radius' blocks (default 5, falloff 100% in the centre 3x3 to 75% at the edge).
+# Same effect types as shots (see shots.yml). Sell it in a kit's shop: give: { item: <id> }.
+schema-version: 13
+items:
+  slowness_stationary_potion:
+    type: stationary_potion
+    material: potion
+    name: "<white>Stationary Potion of Slowness"
+    description:
+      - "Place it: goes off <white>1.5s</white> after an opponent"
+      - "walks within <white>3.5 blocks</white> (not crouching),"
+      - "slowing everyone in <white>5 blocks</white> for <white><duration></white>."
+    radius: 5
+    trigger-radius: 3.5
+    warning-ticks: 30
+    effects:
+      - { type: potion, effect: slowness, level: 2, duration-ticks: 100 }

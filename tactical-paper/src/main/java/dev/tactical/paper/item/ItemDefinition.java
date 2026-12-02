@@ -43,11 +43,33 @@ public record ItemDefinition(String id, String type, Material material, String n
      * player it hits; left-click primes it ({@code prime-ticks}, also running after the throw); it bursts in
      * {@code radius} blocks and applies its effects to opponents (negative) or teammates (positive) in sight.
      */
-    public record Throw(int fuseTicks, int primeTicks, double radius, boolean impact, Cloud cloud) {
-        /** Left-click lights the fuse: timed potions only (not impact potions, not lingering ones). */
-        public boolean primable() {
-            return !impact && cloud == null;
+    /**
+     * How a utility potion is thrown and bursts. {@code impact}: bursts on the first block / player. A lingering potion
+     * ({@code cloud} without smoke) bounces once and bursts where it lands. {@code pulses} > 1: the burst repeats every
+     * {@code pulseEvery} ticks at {@code intensity} (pulsing potion). {@code stationary}: placed, not thrown.
+     */
+    public record Throw(int fuseTicks, int primeTicks, double radius, boolean impact, Cloud cloud, int pulses, int pulseEvery,
+                        double intensity, Stationary stationary) {
+        public Throw(int fuseTicks, int primeTicks, double radius, boolean impact, Cloud cloud) {
+            this(fuseTicks, primeTicks, radius, impact, cloud, 1, 0, 1.0, null);
         }
+
+        /** Left-click lights the fuse: timed potions only (not impact, lingering, smoke-less cloud or placed ones). */
+        public boolean primable() {
+            return !impact && cloud == null && stationary == null;
+        }
+
+        /** Lingering: no fuse, it bursts once it has bounced and landed. */
+        public boolean burstsOnLanding() {
+            return cloud != null && !cloud.smoke();
+        }
+    }
+
+    /**
+     * {@code type: stationary_potion}: right-click to place it; it goes off {@code warning-ticks} (30) after a player it
+     * affects (not crouching, in sight) comes within {@code trigger-radius} (3.5), bursting with {@code radius} (5).
+     */
+    public record Stationary(double triggerRadius, int warningTicks) {
     }
 
     public static final String DEFAULT_LINGERING_MODEL = "tactical:timed_lingering";
@@ -71,7 +93,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 12;
+    public static final int SCHEMA_VERSION = 13;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -90,6 +112,24 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 12;
+        }
+
+        /** items/*.yml 12 -> 13: lingering potions have no fuse any more ("Timed Lingering Potion" -> "Lingering Potion"). */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> items)) return;
+            for (Object v : items.values()) {
+                if (!(v instanceof java.util.Map<?, ?> raw) || !"timed_lingering_potion".equals(String.valueOf(raw.get("type")))) continue;
+                java.util.Map<String, Object> item = (java.util.Map<String, Object>) raw;
+                item.remove("fuse-ticks");
+                if (item.get("name") instanceof String n) item.put("name", n.replace("Timed Lingering", "Lingering"));
+            }
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 11;
@@ -369,7 +409,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_SHOT_MODEL = "tactical:shot";
 
     public static final List<String> TYPES = List.of("shot", "timed_potion", "throwable_potion", "timed_lingering_potion",
-            "timed_smoke_potion", "weapon", "potion");
+            "timed_smoke_potion", "weapon", "potion", "pulsing_potion", "stationary_potion");
 
     public ItemCategory category() {
         return weapon != null ? ItemCategory.WEAPON : ItemCategory.UTILITY;
@@ -395,6 +435,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     static Optional<ItemDefinition> parse(String id, ConfigNode n) {
         n.warnUnknownKeys(List.of("type", "material", "name", "description", "color", "ring-radius", "trail",
                 "cooldown-ticks", "effects", "model", "fuse-ticks", "prime-ticks", "radius", "cloud-radius", "cloud-ticks",
+                "pulses", "pulse-ticks", "intensity", "trigger-radius", "warning-ticks",
                 "attack-damage", "attack-speed", "arrow-damage-bonus", "offhand", "block"));
         if (!id.matches("[a-z0-9_]{1,64}")) {
             n.error("item id '" + id + "' must be 1-64 chars of a-z, 0-9, _");
@@ -457,7 +498,12 @@ public record ItemDefinition(String id, String type, Material material, String n
                                 : type.equals("timed_smoke_potion")
                                 ? new Cloud(n.number("cloud-radius", 3.0, 1.0, 8), n.integer("cloud-ticks", 300, 20, 20 * 60), true)
                                 : null)
-                        : type.equals("throwable_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true, null) : null,
+                        : type.equals("throwable_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true, null)
+                        : type.equals("pulsing_potion") ? new Throw(0, 0, n.number("radius", 4.0, 0.5, 32), true, null,
+                                n.integer("pulses", 4, 1, 40), n.integer("pulse-ticks", 20, 1, 200), n.number("intensity", 0.66, 0.05, 1), null)
+                        : type.equals("stationary_potion") ? new Throw(0, 0, n.number("radius", 5.0, 0.5, 32), true, null, 1, 0, 1.0,
+                                new Stationary(n.number("trigger-radius", 3.5, 0.5, 16), n.integer("warning-ticks", 30, 0, 200)))
+                        : null,
                 null));
     }
 
@@ -467,7 +513,8 @@ public record ItemDefinition(String id, String type, Material material, String n
         String def = !potion || type.equals("potion") ? "none" : type.equals("timed_potion") ? DEFAULT_THROWABLE_MODEL
                 : type.equals("timed_lingering_potion") ? DEFAULT_LINGERING_MODEL
                 : type.equals("timed_smoke_potion") ? DEFAULT_SMOKE_MODEL
-                : type.equals("throwable_potion") ? DEFAULT_IMPACT_MODEL : DEFAULT_SHOT_MODEL;
+                : type.equals("throwable_potion") || type.equals("pulsing_potion") || type.equals("stationary_potion")
+                ? DEFAULT_IMPACT_MODEL : DEFAULT_SHOT_MODEL;
         String m = n.string("model", def).trim().toLowerCase(Locale.ROOT);
         if (m.equals("none") || m.isEmpty()) return null;
         if (net.kyori.adventure.key.Key.parseable(m)) return m;

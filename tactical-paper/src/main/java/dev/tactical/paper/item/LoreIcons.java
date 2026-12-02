@@ -28,6 +28,7 @@ public final class LoreIcons {
             case "potion" -> d.material() == Material.SPLASH_POTION || d.material() == Material.LINGERING_POTION
                     ? new char[]{HudGlyphs.LORE_SPLASH, HudGlyphs.LORE_SPLASH_OVERLAY}
                     : new char[]{HudGlyphs.LORE_POTION, HudGlyphs.LORE_POTION_OVERLAY};
+            case "pulsing_potion", "stationary_potion" -> new char[]{HudGlyphs.LORE_THROWABLE, HudGlyphs.LORE_THROWABLE_OVERLAY};
             case "throwable_potion" -> d.name().contains("Splash") || d.id().contains("splash")
                     ? new char[]{HudGlyphs.LORE_SPLASH, HudGlyphs.LORE_SPLASH_OVERLAY}
                     : new char[]{HudGlyphs.LORE_THROWABLE, HudGlyphs.LORE_THROWABLE_OVERLAY};

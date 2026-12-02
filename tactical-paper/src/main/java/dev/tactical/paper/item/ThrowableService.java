@@ -85,6 +85,8 @@ public final class ThrowableService implements Listener {
         Item resting;
         long fuseStart = -1, fuseEnd = -1, thrownAt;
         boolean shortFuse;
+        /** Lingering: bounced, bursts as soon as it lies on the ground (tick it bounced). */
+        long landedCheckFrom = -1;
         /** Lit in the hand: the last 0.5 s piece of the 5 s fuse played (0 = not lit in the hand). */
         int lastPiece;
 
@@ -174,6 +176,8 @@ public final class ThrowableService implements Listener {
             primedPiece.put(p.getUniqueId(), 1);
             fuse(p, piece(1));
             setFrame(item, 1);
+        } else if (d.throwable().stationary() != null) { // placed, not thrown
+            if (a == Action.RIGHT_CLICK_BLOCK) place(p, d, item, e.getClickedBlock(), e.getBlockFace());
         } else if (a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK) {
             Long last = lastThrow.get(p.getUniqueId());
             if (last != null && now - last < THROW_COOLDOWN) return; // one throw per second
@@ -257,6 +261,10 @@ public final class ThrowableService implements Listener {
             i.setUnlimitedLifetime(true);
             i.setVelocity(bounce);
         });
+        if (l.def.throwable().burstsOnLanding()) { // lingering: no fuse, it bursts where it lands after this bounce
+            l.landedCheckFrom = now + 3;
+            return;
+        }
         if (l.lastPiece > 0) fuse(l.resting, piece(l.lastPiece)); // the piece playing on the snowball moves down too
         if (l.fuseEnd < 0) {
             l.fuseStart = now;
@@ -309,6 +317,8 @@ public final class ThrowableService implements Listener {
         }
         tickClouds();
         tickSmokes();
+        tickPulses();
+        tickPlaced();
         Iterator<Live> li = live.iterator();
         while (li.hasNext()) {
             Live l = li.next();
@@ -320,6 +330,14 @@ public final class ThrowableService implements Listener {
             }
             if (l.flying != null && (now - l.thrownAt) % TRAVEL_EVERY == 0 && now > l.thrownAt) {
                 at.getWorld().playSound(l.flying, TRAVEL, SoundCategory.PLAYERS, 1f, 1f);
+            }
+            if (l.landedCheckFrom >= 0) {
+                if (l.resting != null && now >= l.landedCheckFrom && (l.resting.isOnGround() || now - l.landedCheckFrom > 60)) {
+                    li.remove();
+                    l.remove();
+                    explode(at, l.def, l.thrower);
+                }
+                continue;
             }
             if (l.fuseEnd < 0) continue;
             if (now >= l.fuseEnd) {
@@ -409,6 +427,165 @@ public final class ThrowableService implements Listener {
     }
 
     private void explode(Location at, ItemDefinition d, UUID thrower) {
+        explode(at, d, thrower, d.throwable().intensity());
+        int pulses = d.throwable().pulses();
+        for (int i = 1; i < pulses; i++) this.pulses.add(new Pulse(at.clone(), d, thrower, now + (long) i * d.throwable().pulseEvery()));
+    }
+
+    // ------------------------------------------------------------------ pulsing potions
+
+    private record Pulse(Location at, ItemDefinition def, UUID thrower, long when) {
+    }
+
+    private final List<Pulse> pulses = new ArrayList<>();
+
+    private void tickPulses() {
+        Iterator<Pulse> it = pulses.iterator();
+        List<Pulse> due = new ArrayList<>();
+        while (it.hasNext()) {
+            Pulse p = it.next();
+            GameMatch m = matches.matchOf(p.thrower()).orElse(null);
+            if (m == null || !m.state().isRoundActive()) {
+                it.remove();
+                continue;
+            }
+            if (p.when() <= now) {
+                it.remove();
+                due.add(p);
+            }
+        }
+        for (Pulse p : due) explode(p.at(), p.def(), p.thrower(), p.def().throwable().intensity());
+    }
+
+    // ------------------------------------------------------------------ stationary potions
+
+    private static final class Placed {
+        final ItemDefinition def;
+        final UUID thrower;
+        final org.bukkit.entity.ItemDisplay display;
+        long goesOffAt = -1;
+
+        Placed(ItemDefinition def, UUID thrower, org.bukkit.entity.ItemDisplay display) {
+            this.def = def;
+            this.thrower = thrower;
+            this.display = display;
+        }
+
+        Location centre() {
+            return display.getLocation().add(0, 0.25, 0);
+        }
+    }
+
+    private final List<Placed> placed = new ArrayList<>();
+
+    /** Right-click on a block face: the potion stands there (on top of the block) until someone sets it off. */
+    private void place(Player p, ItemDefinition d, ItemStack item, org.bukkit.block.Block clicked, org.bukkit.block.BlockFace face) {
+        if (clicked == null || face == null) return;
+        org.bukkit.block.Block spot = clicked.getRelative(face);
+        if (!spot.isPassable()) return;
+        Location at = spot.getLocation().add(0.5, 0, 0.5);
+        org.bukkit.block.Block below = spot.getRelative(org.bukkit.block.BlockFace.DOWN);
+        if (below.isPassable()) return; // needs ground under it
+        ItemStack look = item.clone();
+        look.setAmount(1);
+        org.bukkit.entity.ItemDisplay display = at.getWorld().spawn(at.clone().add(0, 0.3, 0), org.bukkit.entity.ItemDisplay.class, e -> {
+            e.setItemStack(look);
+            e.setPersistent(false);
+            e.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(), new org.joml.Quaternionf(),
+                    new org.joml.Vector3f(0.6f, 0.6f, 0.6f), new org.joml.Quaternionf()));
+            e.setBillboard(org.bukkit.entity.Display.Billboard.VERTICAL);
+        });
+        placed.add(new Placed(d, p.getUniqueId(), display));
+        item.setAmount(item.getAmount() - 1);
+        p.getWorld().playSound(at, Sound.BLOCK_GLASS_PLACE, SoundCategory.PLAYERS, 0.8f, 1.4f);
+    }
+
+    private void tickPlaced() {
+        Iterator<Placed> it = placed.iterator();
+        List<Placed> burst = new ArrayList<>();
+        while (it.hasNext()) {
+            Placed pl = it.next();
+            GameMatch m = matches.matchOf(pl.thrower).orElse(null);
+            if (m == null || !m.state().isRoundActive() || !pl.display.isValid()) { // round over: gone
+                if (pl.display.isValid()) pl.display.remove();
+                it.remove();
+                continue;
+            }
+            if (pl.goesOffAt >= 0) {
+                if (now == pl.goesOffAt - pl.def.throwable().stationary().warningTicks() + 4) beep(pl); // the second bleep
+                if (now >= pl.goesOffAt) {
+                    it.remove();
+                    burst.add(pl);
+                }
+                continue;
+            }
+            if (triggered(m, pl)) {
+                pl.goesOffAt = now + pl.def.throwable().stationary().warningTicks();
+                beep(pl);
+            }
+        }
+        for (Placed pl : burst) {
+            Location c = pl.centre();
+            pl.display.remove();
+            explode(c, pl.def, pl.thrower);
+        }
+    }
+
+    private static void beep(Placed pl) {
+        pl.display.getWorld().playSound(pl.centre(), Sound.BLOCK_NOTE_BLOCK_BIT, SoundCategory.PLAYERS, 1.2f, 1.8f);
+    }
+
+    /** A player it affects (not the one who placed it), alive, not crouching, within the trigger radius and in sight. */
+    private boolean triggered(GameMatch m, Placed pl) {
+        MatchMember by = m.member(pl.thrower).orElse(null);
+        if (by == null) return false;
+        boolean positive = pl.def.polarity() == ItemEffect.Polarity.POSITIVE;
+        Location c = pl.centre();
+        double r = pl.def.throwable().stationary().triggerRadius();
+        for (MatchMember mm : m.members()) {
+            if (mm.uuid().equals(pl.thrower) || (mm.team() == by.team()) != positive) continue;
+            Player t = Bukkit.getPlayer(mm.uuid());
+            if (t == null || !t.getWorld().equals(c.getWorld()) || t.isSneaking()) continue;
+            if (!m.flow().participant(mm.uuid()).map(Participant::active).orElse(false)) continue;
+            Location body = t.getLocation().add(0, 0.9, 0);
+            double dist = body.distance(c);
+            if (dist > r) continue;
+            Vector dir = body.toVector().subtract(c.toVector());
+            if (dist < 0.3 || c.getWorld().rayTraceBlocks(c, dir.normalize(), dist, org.bukkit.FluidCollisionMode.NEVER, true) == null) {
+                return true; // walls in between: it does not go off
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ burst falloff
+
+    /** The centre 3x3 (1.5 blocks around the burst) gets 100%, the edge of the radius 75%, linear in between. */
+    static double falloff(double dist, double radius) {
+        if (dist <= 1.5 || radius <= 1.5) return 1.0;
+        return Math.max(0.75, 1.0 - 0.25 * Math.min(1.0, (dist - 1.5) / (radius - 1.5)));
+    }
+
+    /** Applies an effect at {@code factor} of its strength: shorter effects (healing also by self / team rules). */
+    private static void applyScaled(ItemEffect e, Player target, Player source, UUID thrower, double factor) {
+        if (factor >= 0.999) {
+            applyHealing(e, target, source, thrower);
+            return;
+        }
+        switch (e) {
+            case PotionItemEffect pe -> {
+                double heal = org.bukkit.potion.PotionEffectType.REGENERATION.equals(pe.effect())
+                        ? (target.getUniqueId().equals(thrower) ? HEAL_SELF : HEAL_TEAM) : 1.0;
+                pe.apply(target, source, heal * factor);
+            }
+            case FlashItemEffect f -> f.applyFor(target, Math.max(10, (int) Math.round(f.durationTicks() * factor)));
+            case TimedEffect te when te.durationTicks() > 0 && te.kind() != TimedEffect.Kind.REVEALING && TimedEffects.get() != null ->
+                    TimedEffects.get().apply(te.kind(), target, source, Math.max(1, (int) Math.round(te.durationTicks() * factor)));
+            default -> e.apply(target, source);
+        }
+    }
+
+    private void explode(Location at, ItemDefinition d, UUID thrower, double intensity) {
         if (d.throwable().cloud() != null) {
             if (d.throwable().cloud().smoke()) startSmoke(at, d, thrower);
             else startCloud(at, d, thrower);
@@ -461,10 +638,12 @@ public final class ThrowableService implements Listener {
                     && (t.getEyeLocation().distance(at) <= r || looksAtSphere(t, at, r, Math.max(16, r * 3)));
             if (!inRadius && !sees) continue;
             Player by2 = source != null ? source : t;
+            // falloff: 100% in the centre 3x3, down to 75% at the edge (a flash seen from outside the radius: 75%)
+            double factor = intensity * falloff(Math.min(body.distance(at), r), r);
             CustomEffects.withItemColor(c, () -> {
                 for (ItemEffect e : d.effects()) {
                     if (e instanceof TimedEffect te && te.kind() == TimedEffect.Kind.REVEALING) continue; // done above
-                    if (e instanceof FlashItemEffect ? sees : inRadius) applyHealing(e, t, by2, thrower);
+                    if (e instanceof FlashItemEffect ? sees : inRadius) applyScaled(e, t, by2, thrower, factor);
                 }
             });
             hit++;

@@ -538,3 +538,11 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Illusion hearts | A Wither effect is shown to that player only (no damage, no icon); the pack draws every withered heart sprite transparent, so their hearts are invisible (empty outlines). Health is still sent as full (no low-health shaking) | 🟡 needs a client test |
 | Freezing | No more fake blue ice: movement speed x0.5 instead (plus half jump height, frozen hearts, snow overlay, 0.5 hearts / 2 s) | 🟡 |
 | Suppression | Darkness (the dark pulsing vignette) instead of Nausea | 🟡 |
+
+### Lingering, pulsing, falloff, stationary
+| Change | Behaviour | Status |
+|---|---|---|
+| Lingering potions | No fuse, no priming: they bounce once off the first block / player and burst as soon as they land ("Timed Lingering" renamed "Lingering" by items schema 13). New textures still to come | 🟡 needs a playtest |
+| `pulsing_potion` | Bursts on impact like a throwable potion, then again at the same spot: `pulses` (4) bursts every `pulse-ticks` (20) at `intensity` 0.66 of the effect durations. Example in items/pulsing_potions.yml | 🟡 |
+| Falloff | Radius bursts (throwable, timed, pulsing, stationary; not lingering / smoke clouds): 100% within 1.5 blocks of the centre, down to 75% at the edge, applied to effect durations (flash time, custom effect time); a flash seen from outside the radius counts as the edge | 🟡 |
+| `stationary_potion` | Right-click a block to place it (needs ground). A player it affects (opponents for negative items) within `trigger-radius` 3.5 with nothing solid in between and not crouching sets it off: two bleeps, burst `warning-ticks` (30) later with `radius` 5 (falloff, hit "pling", affected count). Gone at the end of the round. Example in items/stationary_potions.yml | 🟡 needs a playtest |
