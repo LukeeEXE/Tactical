@@ -133,9 +133,19 @@ public final class QueueService implements Service, Listener {
         return out;
     }
 
+    /** The admin-only fast 'test' mode is never offered for matchmaking. */
+    public static final String TEST_MODE = "test";
+
+    /** Modes players can queue for (shown in the Play menu): every mode but the fast test mode. */
+    public List<String> playableModes() {
+        List<String> out = new ArrayList<>(config.modes().keySet());
+        out.remove(TEST_MODE);
+        return out;
+    }
+
     /** Why a mode cannot be queued for right now, or empty if it can. */
     public Optional<String> unavailable(String mode) {
-        if (config.mode(mode).isEmpty()) return Optional.of("Unknown mode '" + mode + "'.");
+        if (config.mode(mode).isEmpty() || mode.equals(TEST_MODE)) return Optional.of("Unknown mode '" + mode + "'.");
         if (selectableMaps(mode).isEmpty()) return Optional.of("No maps are available for this mode yet.");
         return Optional.empty();
     }
@@ -405,7 +415,7 @@ public final class QueueService implements Service, Listener {
                 }))
                 .then(Commands.argument("mode", StringArgumentType.word())
                         .suggests((ctx, b) -> {
-                            for (String m : config.modes().keySet()) if (m.startsWith(b.getRemainingLowerCase())) b.suggest(m);
+                            for (String m : playableModes()) if (m.startsWith(b.getRemainingLowerCase())) b.suggest(m);
                             return b.buildFuture();
                         })
                         .executes(ctx -> {
@@ -482,7 +492,7 @@ public final class QueueService implements Service, Listener {
 
         @Override
         public void render(Player viewer, MenuView view) {
-            List<String> modes = new ArrayList<>(config.modes().keySet());
+            List<String> modes = playableModes();
             if (modes.isEmpty()) return;
             Entry mine = byPlayer.get(viewer.getUniqueId());
             if (index < 0) index = mine != null && modes.contains(mine.mode()) ? modes.indexOf(mine.mode()) : 0;

@@ -195,6 +195,11 @@ public final class GameCommand {
             reply(ctx, "Unknown mode '" + mode + "'. Known: " + String.join(", ", config.modes().keySet()), NamedTextColor.RED);
             return 0;
         }
+        if (rules.roundTicks() < 30 * ModeRules.TICKS_PER_SECOND) { // e.g. the 'test' mode: everything over in seconds
+            reply(ctx, "Note: mode '" + mode + "' has fast timers (kit select " + rules.kitSelectTicks() / 20 + "s, buy phase "
+                    + rules.buyPhaseTicks() / 20 + "s, round " + rules.roundTicks() / 20 + "s). For normal timers use: /game match test quickplay "
+                    + mapArg + " ...", NamedTextColor.YELLOW);
+        }
         List<Player> teamA = new java.util.ArrayList<>();
         List<Player> teamB = new java.util.ArrayList<>();
         if (playerSpec == null) {
