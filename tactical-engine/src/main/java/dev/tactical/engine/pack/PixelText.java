@@ -58,6 +58,39 @@ final class PixelText {
         return Math.max(0, w - 1);
     }
 
+    /**
+     * A button in the style of the shop's CONFIRM / the PLAY button: the 52x17 confirm button (cut from its 64x64
+     * canvas at 6,24) with its text replaced by {@code text} (white, dark red shadow one pixel down-right).
+     */
+    static byte[] confirmStyle(byte[] confirm64, String text) throws IOException {
+        BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(confirm64));
+        int w = 52, h = 17;
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) img.setRGB(x, y, src.getRGB(6 + x, 24 + y));
+        // clear the old lettering and its shadow: every row of the text band takes its plain colour (inside the border)
+        for (int y = 3; y < h - 3; y++) {
+            int bg = img.getRGB(3, y);
+            for (int x = 4; x < w - 4; x++) img.setRGB(x, y, bg);
+        }
+        String t = text.toUpperCase(Locale.ROOT);
+        int x0 = Math.max(4, (w - width(t)) / 2), y0 = 5;
+        for (int pass = 0; pass < 2; pass++) {
+            int color = pass == 0 ? 0xFF5A0E12 : 0xFFFFFFFF, off = pass == 0 ? 1 : 0;
+            int x = x0;
+            for (char c : t.toCharArray()) {
+                String[] g = GLYPHS.getOrDefault(c, GLYPHS.get(' '));
+                for (int r = 0; r < 5; r++) {
+                    for (int i = 0; i < g[r].length(); i++) {
+                        int px = x + i + off, py = y0 + r + off;
+                        if (g[r].charAt(i) == '#' && px < w - 3 && py < h - 3) img.setRGB(px, py, color);
+                    }
+                }
+                x += g[0].length() + 1;
+            }
+        }
+        return HudGlyphs.png(img);
+    }
+
     /** One line of pixel capitals (scale 1, dark shadow) centred on a transparent w x h image. */
     static byte[] label(String text, int w, int h, int argb) throws IOException {
         String t = text.toUpperCase(Locale.ROOT);

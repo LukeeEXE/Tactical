@@ -656,11 +656,13 @@ public final class PackBuilder {
         flatIcon(files, "shop_confirm", bundled("pack/gui/shop_confirm.png"));
         generateFriendsItems(files);
         generatePlayItems(files, sourceRoot, modes);
-        // Party menu button labels (drawn in the 52x17 button boxes) and the lobby hotbar's friends item.
-        bigIcon(files, "party_label_disband", centred(PixelText.label("DISBAND", 52, 17, 0xFFFF6B6B)));
-        bigIcon(files, "party_label_leave", centred(PixelText.label("LEAVE", 52, 17, 0xFFFF6B6B)));
-        bigIcon(files, "party_label_teleport", centred(PixelText.label("TELEPORT", 52, 17, 0xFFFFFFFF)));
-        bigIcon(files, "party_label_teleport_off", centred(PixelText.label("TELEPORT", 52, 17, 0xFF6E7080)));
+        // Party menu buttons (CONFIRM-style, filling the 52x17 button boxes) and the lobby hotbar's friends item.
+        byte[] confirm = bundled("pack/gui/shop_confirm.png");
+        bigIcon(files, "party_label_disband", centred(PixelText.confirmStyle(confirm, "DISBAND")));
+        bigIcon(files, "party_label_leave", centred(PixelText.confirmStyle(confirm, "LEAVE")));
+        byte[] teleport = PixelText.confirmStyle(confirm, "TELEPORT");
+        bigIcon(files, "party_label_teleport", centred(teleport));
+        bigIcon(files, "party_label_teleport_off", centred(KitIconVariants.gray(teleport)));
         menuItem(files, "lobby_friends", bundled("pack/gui/kit_icon.png"), null);
         // Kit menu: category icons and the lock button (lock in / locked), drawn from hotbar slot 5 over the footer's recess.
         for (String c : List.of("defense", "damage", "support")) menuItem(files, "kit_" + c, bundled("pack/gui/kit_" + c + ".png"), null);
