@@ -690,3 +690,9 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | `/block <player>` / `/unblock` | No more friend requests from them (and they are removed from your friends); offers an IGNORE button (same style as ACCEPT) to also `/ignore` them | 🟡 |
 | AFK | Not moving / looking around (chat and commands count) for 30 minutes in the lobby, or being taken out of a queue for being AFK (no activity for 5 minutes while queued; the whole group leaves the queue). Cleared by any movement | 🟡 |
 | Player titles | `PlayerTitles.setProvider(...)`: a future titles feature plugs in here and the title appears before names in the friends menu and friend messages | ✅ hook only |
+
+### Friends menu full screen, footstep ranges
+| Change | Detail | Status |
+|---|---|---|
+| Friends menu | Covers the whole screen and is centred: header from y -17, the panel stretched down to the footer at y 222 (the 222 px screen from -17 to 239), the controls listed under the grid (left-click spectate, right-click invite, shift + right-click remove, `/friend add <name>`). Your own items are not shown under it (the client is sent empty inventory slots while it is open; the real inventory is untouched and re-sent on close). Hovering where the inventory slots would be may still show the game's slot highlight | 🟡 needs a client test |
+| Footsteps | Extra step sounds sent only to players in range: walking 12 blocks, sprinting 35, landing from a sprint jump 45, crouching silent (the walker does not get the extra sound; the game's own quiet steps stay) | 🟡 needs a playtest |

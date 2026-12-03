@@ -367,31 +367,71 @@ public final class MatchArena {
 
     /** Blocks walked per footstep (the game's own rhythm: 0.6 x distance per step unit). */
     private static final double STEP_DISTANCE = 1.0 / 0.6;
-    /** Volume of the extra footstep (the game's own is about 0.15): loud enough to hear players coming. */
-    private static final float STEP_VOLUME = 0.55f;
+    /** How far footsteps carry (blocks): walking, sprinting, landing from a sprint jump. Crouching is silent. */
+    static final double WALK_RANGE = 12, SPRINT_RANGE = 35, SPRINT_JUMP_RANGE = 45;
+    /** Loudness of a walking step close by (the game's own step is about 0.15). */
+    private static final float WALK_VOLUME = 0.55f;
     private final Map<UUID, double[]> steps = new java.util.HashMap<>(); // last x, last z, distance since the last step
+    /** Players in the air and whether they left the ground sprinting. */
+    private final Map<UUID, Boolean> airborne = new java.util.HashMap<>();
 
-    /** Louder footsteps for players walking or running on the ground; crouching players stay quiet. */
+    /**
+     * Extra footsteps that carry: walking up to {@link #WALK_RANGE} blocks, sprinting {@link #SPRINT_RANGE}, landing
+     * from a sprint jump {@link #SPRINT_JUMP_RANGE}; crouching players make none. Each step is sent only to players in
+     * range; a sound fades out linearly over max(16, 16 x volume) blocks, so sprint steps use volume = range / 16.
+     */
     private void tickFootsteps() {
         for (Player p : match.onlinePlayers()) {
-            if (!p.getWorld().equals(world) || !flow.participant(p.getUniqueId()).map(Participant::active).orElse(false)) {
-                steps.remove(p.getUniqueId());
+            UUID id = p.getUniqueId();
+            if (!p.getWorld().equals(world) || !flow.participant(id).map(Participant::active).orElse(false)) {
+                steps.remove(id);
+                airborne.remove(id);
                 continue;
             }
             Location l = p.getLocation();
-            double[] s = steps.computeIfAbsent(p.getUniqueId(), k -> new double[]{l.getX(), l.getZ(), 0});
+            double[] s = steps.computeIfAbsent(id, k -> new double[]{l.getX(), l.getZ(), 0});
             double d = Math.hypot(l.getX() - s[0], l.getZ() - s[1]);
             s[0] = l.getX();
             s[1] = l.getZ();
-            if (d > 2) continue; // teleported
-            if (p.isSneaking() || !p.isOnGround() || p.isSwimming() || p.isInsideVehicle()) continue;
+            if (d > 2) { // teleported
+                airborne.remove(id);
+                continue;
+            }
+            if (p.isSwimming() || p.isInsideVehicle() || p.isFlying()) {
+                airborne.remove(id);
+                continue;
+            }
+            if (!p.isOnGround()) {
+                airborne.putIfAbsent(id, p.isSprinting() && !p.isSneaking());
+                continue;
+            }
+            Boolean jumpedSprinting = airborne.remove(id);
+            if (p.isSneaking()) {
+                s[2] = 0;
+                continue;
+            }
+            if (Boolean.TRUE.equals(jumpedSprinting)) { // landing from a sprint jump
+                s[2] = 0;
+                step(p, l, SPRINT_JUMP_RANGE);
+                continue;
+            }
             s[2] += d;
             if (s[2] < STEP_DISTANCE) continue;
             s[2] = 0;
-            org.bukkit.block.Block under = l.clone().subtract(0, 0.2, 0).getBlock();
-            if (under.isPassable()) continue;
-            org.bukkit.SoundGroup g = under.getBlockSoundGroup();
-            world.playSound(l, g.getStepSound(), org.bukkit.SoundCategory.PLAYERS, STEP_VOLUME * g.getVolume(), g.getPitch());
+            step(p, l, p.isSprinting() ? SPRINT_RANGE : WALK_RANGE);
+        }
+    }
+
+    /** The block's step sound at {@code at}, for every other player within {@code range} blocks. */
+    private void step(Player walker, Location at, double range) {
+        org.bukkit.block.Block under = at.clone().subtract(0, 0.2, 0).getBlock();
+        if (under.isPassable()) return;
+        org.bukkit.SoundGroup g = under.getBlockSoundGroup();
+        float volume = range > 16 ? (float) (range / 16) : WALK_VOLUME * g.getVolume();
+        double r2 = range * range;
+        for (Player listener : world.getPlayers()) {
+            if (listener == walker || listener.getLocation().distanceSquared(at) > r2) continue;
+            listener.playSound(at, g.getStepSound(), org.bukkit.SoundCategory.PLAYERS, volume, g.getPitch());
         }
     }
 

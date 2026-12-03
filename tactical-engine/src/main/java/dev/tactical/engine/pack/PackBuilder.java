@@ -177,10 +177,10 @@ public final class PackBuilder {
     }
 
     /** Largest generated downward shift in pixels. */
-    public static final int MAX_DOWN_OFFSET = 128;
+    public static final int MAX_DOWN_OFFSET = 200;
 
     /**
-     * Vertical offsets: fonts {@code tactical:offset_down_<n>} (n = 1..128 px) and {@code tactical:offset_up_1} that
+     * Vertical offsets: fonts {@code tactical:offset_down_<n>} (n = 1..200 px) and {@code tactical:offset_up_1} that
      * redraw printable ASCII from the vanilla {@code font/ascii.png} with a shifted ascent. Applying one of these
      * fonts to a text component moves it down by n pixels. Bitmap glyphs cannot be raised more than 1 px
      * (the ascent may not exceed the glyph height); place elements higher by moving everything else down.
@@ -391,6 +391,11 @@ public final class PackBuilder {
     public static final char GUI_FRIENDS_HEADER = '\uED20', GUI_FRIENDS_BODY = '\uED21', GUI_FRIENDS_FOOTER = '\uED22';
     /** Friends menu slider: the thumb item model is tactical:friends_thumb_&lt;0..FRIENDS_THUMB_TRAVEL&gt; (px down the track). */
     public static final int FRIENDS_THUMB_TRAVEL = 53;
+    /**
+     * The friends panel runs from y 14 (grid on the chest rows) down to 222 where the footer starts, so header (-17)
+     * to footer end (239) is centred on the 222 px screen: 120 px of the original panel plus 88 px more frame.
+     */
+    public static final int FRIENDS_BODY_HEIGHT = 208;
     public static final char GUI_KIT_HEADER = '\uED10', GUI_KIT_BODY = '\uED11', GUI_KIT_FOOTER = '\uED12', GUI_KIT_ICON = '\uED13';
 
     /**
@@ -605,9 +610,10 @@ public final class PackBuilder {
                 new G("shop_footer", GUI_SHOP_FOOTER, -121, 88), new G("shop_icon", GUI_SHOP_ICON, 24, 24),
                 new G("kit_header", GUI_KIT_HEADER, 30, 31), new G("kit_body", GUI_KIT_BODY, -3, 162),
                 new G("kit_footer", GUI_KIT_FOOTER, -161, 65), new G("kit_icon", GUI_KIT_ICON, 24, 24),
-                new G("friends_header", GUI_FRIENDS_HEADER, 30, 31), new G("friends_body", GUI_FRIENDS_BODY, -1, 120),
-                new G("friends_footer", GUI_FRIENDS_FOOTER, -121, 17))) {
+                new G("friends_header", GUI_FRIENDS_HEADER, 30, 31), new G("friends_body", GUI_FRIENDS_BODY, -1, FRIENDS_BODY_HEIGHT),
+                new G("friends_footer", GUI_FRIENDS_FOOTER, 13 - 222, 17))) {
             byte[] png = bundled("pack/gui/" + g.name() + ".png");
+            if (g.name().equals("friends_body")) png = tallFriendsBody(png);
             if (g.name().equals("shop_icon") || g.name().equals("kit_icon")) { // icon on a 16x24 canvas (a glyph may not rise above its height)
                 java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
                 java.awt.image.BufferedImage tall = new java.awt.image.BufferedImage(16, 24, java.awt.image.BufferedImage.TYPE_INT_ARGB);
@@ -882,6 +888,19 @@ public final class PackBuilder {
         def.add("model", m);
         def.addProperty("oversized_in_gui", true); // otherwise the client clips it to the 16x16 slot
         files.put("assets/tactical/items/" + id + ".json", json(def));
+    }
+
+    /** The panel stretched to {@link #FRIENDS_BODY_HEIGHT}: plain frame rows inserted above its bottom 8 rows (screws). */
+    private static byte[] tallFriendsBody(byte[] png) throws IOException {
+        java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        int extra = FRIENDS_BODY_HEIGHT - src.getHeight(), keepTop = src.getHeight() - 8, plain = src.getHeight() - 4;
+        java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(src.getWidth(), FRIENDS_BODY_HEIGHT,
+                java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < FRIENDS_BODY_HEIGHT; y++) {
+            int from = y < keepTop ? y : y < keepTop + extra ? plain : y - extra;
+            for (int x = 0; x < src.getWidth(); x++) out.setRGB(x, y, src.getRGB(x, from));
+        }
+        return HudGlyphs.png(out);
     }
 
     /**

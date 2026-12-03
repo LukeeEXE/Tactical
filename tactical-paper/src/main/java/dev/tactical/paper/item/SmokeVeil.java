@@ -260,6 +260,8 @@ public final class SmokeVeil {
             }
             TimedEffects.Illusion illusion = TimedEffects.illusion(viewer);
             if (illusion != null) msg = illusionRewrite(msg, illusion); // illusion: full health, the bought utility
+            Integer covered = COVERED.get(viewer);
+            if (covered != null) msg = coverRewrite(msg, covered); // full-screen menu: no inventory under it
             Object out = msg;
             if (!broken && !modes.isEmpty()) {
                 try {
@@ -277,33 +279,81 @@ public final class SmokeVeil {
     private Method hFood, hSat, sContainer, sState, sSlot, cContainer, cState, cItems, cCarried, piSlot;
     private boolean illusionBroken;
 
+
+    private synchronized void initInventoryPackets() throws ReflectiveOperationException {
+        if (healthPacket != null) return;
+        ClassLoader cl = plugin.getServer().getClass().getClassLoader();
+        String g = "net.minecraft.network.protocol.game.";
+        Class<?> nmsItem = Class.forName("net.minecraft.world.item.ItemStack", true, cl);
+        healthPacket = Class.forName(g + "ClientboundSetHealthPacket", true, cl);
+        newHealth = healthPacket.getConstructor(float.class, int.class, float.class);
+        hFood = healthPacket.getMethod("getFood");
+        hSat = healthPacket.getMethod("getSaturation");
+        slotPacket = Class.forName(g + "ClientboundContainerSetSlotPacket", true, cl);
+        newSlot = slotPacket.getConstructor(int.class, int.class, int.class, nmsItem);
+        sContainer = slotPacket.getMethod("getContainerId");
+        sState = slotPacket.getMethod("getStateId");
+        sSlot = slotPacket.getMethod("getSlot");
+        contentPacket = Class.forName(g + "ClientboundContainerSetContentPacket", true, cl);
+        newContent = contentPacket.getConstructor(int.class, int.class, List.class, nmsItem);
+        cContainer = contentPacket.getMethod("containerId");
+        cState = contentPacket.getMethod("stateId");
+        cItems = contentPacket.getMethod("items");
+        cCarried = contentPacket.getMethod("carriedItem");
+        playerInvPacket = Class.forName(g + "ClientboundSetPlayerInventoryPacket", true, cl);
+        newPlayerInv = playerInvPacket.getConstructor(int.class, nmsItem);
+        piSlot = playerInvPacket.getMethod("slot");
+    }
+
+    // ------------------------------------------------------------------ full-screen menus
+
+    /** Viewer -> slots of their open menu: while set, the player-inventory part of that screen is sent empty. */
+    private static final Map<UUID, Integer> COVERED = new ConcurrentHashMap<>();
+
+    /**
+     * Full-screen menus: the player's own items are not shown under the menu (the client is sent empty slots for them;
+     * the real inventory is untouched and re-sent by {@link #uncover}).
+     */
+    public static void cover(Player p, int topSlots) {
+        COVERED.put(p.getUniqueId(), topSlots);
+        p.updateInventory();
+    }
+
+    public static void uncover(Player p) {
+        if (COVERED.remove(p.getUniqueId()) != null) p.updateInventory();
+    }
+
+    private boolean coverBroken;
+
+    private Object coverRewrite(Object msg, int top) {
+        if (coverBroken) return msg;
+        try {
+            initInventoryPackets();
+            Class<?> c = msg.getClass();
+            if (c == playerInvPacket) return newPlayerInv.newInstance(piSlot.invoke(msg), emptyItem);
+            if (c == slotPacket) {
+                int container = (int) sContainer.invoke(msg), slot = (int) sSlot.invoke(msg);
+                if (container == 0 || slot >= top) return newSlot.newInstance(container, sState.invoke(msg), slot, emptyItem);
+                return msg;
+            }
+            if (c == contentPacket) {
+                int container = (int) cContainer.invoke(msg);
+                List<Object> items = new ArrayList<>((List<?>) cItems.invoke(msg));
+                for (int i = container == 0 ? 0 : top; i < items.size(); i++) items.set(i, emptyItem);
+                return newContent.newInstance(container, cState.invoke(msg), items, cCarried.invoke(msg));
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            coverBroken = true;
+            plugin.getLogger().log(Level.WARNING, "[menus] cannot hide the inventory under full-screen menus", e);
+        }
+        return msg;
+    }
+
     /** Rewrites what an illusioned player is sent: health always full, utility slots as when the buy phase ended. */
     private Object illusionRewrite(Object msg, TimedEffects.Illusion il) {
         if (illusionBroken) return msg;
         try {
-            if (healthPacket == null) {
-                ClassLoader cl = plugin.getServer().getClass().getClassLoader();
-                String g = "net.minecraft.network.protocol.game.";
-                Class<?> nmsItem = Class.forName("net.minecraft.world.item.ItemStack", true, cl);
-                healthPacket = Class.forName(g + "ClientboundSetHealthPacket", true, cl);
-                newHealth = healthPacket.getConstructor(float.class, int.class, float.class);
-                hFood = healthPacket.getMethod("getFood");
-                hSat = healthPacket.getMethod("getSaturation");
-                slotPacket = Class.forName(g + "ClientboundContainerSetSlotPacket", true, cl);
-                newSlot = slotPacket.getConstructor(int.class, int.class, int.class, nmsItem);
-                sContainer = slotPacket.getMethod("getContainerId");
-                sState = slotPacket.getMethod("getStateId");
-                sSlot = slotPacket.getMethod("getSlot");
-                contentPacket = Class.forName(g + "ClientboundContainerSetContentPacket", true, cl);
-                newContent = contentPacket.getConstructor(int.class, int.class, List.class, nmsItem);
-                cContainer = contentPacket.getMethod("containerId");
-                cState = contentPacket.getMethod("stateId");
-                cItems = contentPacket.getMethod("items");
-                cCarried = contentPacket.getMethod("carriedItem");
-                playerInvPacket = Class.forName(g + "ClientboundSetPlayerInventoryPacket", true, cl);
-                newPlayerInv = playerInvPacket.getConstructor(int.class, nmsItem);
-                piSlot = playerInvPacket.getMethod("slot");
-            }
+            initInventoryPackets();
             Class<?> c = msg.getClass();
             if (c == healthPacket) return newHealth.newInstance(il.health(), hFood.invoke(msg), hSat.invoke(msg));
             if (c == playerInvPacket) {
