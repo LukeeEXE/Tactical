@@ -80,7 +80,7 @@ public final class HudGlyphs {
     /** Mouse icons on the second line of the spectator panel (action bar). */
     public static final char SPEC_MOUSE_LEFT = '\uE230', SPEC_MOUSE_RIGHT = '\uE231';
     /** Clickable 49x7 chat buttons (forfeit vote). */
-    public static final char CHAT_ACCEPT = '\uE226', CHAT_REJECT = '\uE227';
+    public static final char CHAT_ACCEPT = '\uE226', CHAT_REJECT = '\uE227', CHAT_IGNORE = '\uE228';
     public static final char MONEY_PANEL = '\uE240', MONEY_COIN = '\uE241';
     /** Plant/defuse progress segments (2x7): empty, half, full. */
     public static final char PLANT_EMPTY = '\uE720', PLANT_HALF = '\uE721', PLANT_FULL = '\uE722', PLANT_MARK = '\uE723';
@@ -157,6 +157,7 @@ public final class HudGlyphs {
                 image("chat_warning", CHAT_WARNING, Slot.CHAT, "pack/hud/warning.png"),
                 image("chat_accept", CHAT_ACCEPT, Slot.CHAT, "pack/hud/accept.png"),
                 image("chat_reject", CHAT_REJECT, Slot.CHAT, "pack/hud/reject.png"),
+                image("chat_ignore", CHAT_IGNORE, Slot.CHAT, "pack/hud/ignore.png"),
                 art("chat_coin", CHAT_COIN, Slot.CHAT,
                         "..kkkk..", ".kyyyyk.", "kyywyyok", "kywyyyok", "kyyyyyok", "kyyyyook", ".kooook.", "..kkkk.."),
                 art("chat_kit", CHAT_KIT, Slot.CHAT,

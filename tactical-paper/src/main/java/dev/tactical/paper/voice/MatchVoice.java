@@ -62,17 +62,51 @@ public final class MatchVoice implements VoicechatPlugin, MatchLifecycleHook {
         this.ignores = ignores;
     }
 
+    /** Microphone muted, as last reported by each player's mod (channel {@code voicechat:client_state}). */
+    private final Set<UUID> muted = ConcurrentHashMap.newKeySet();
+    private static final String CLIENT_STATE = "voicechat:client_state";
+
     /** Registers with Simple Voice Chat; false when its service is not there. */
     public boolean enable() {
         BukkitVoicechatService service = Bukkit.getServicesManager().load(BukkitVoicechatService.class);
         if (service == null) return false;
         service.registerPlugin(this);
+        // The mod reports "muted, disabled" (two booleans) on this channel; versions that only send "disabled" (one byte)
+        // never show the muted icon. The voice chat plugin keeps receiving it too.
+        try {
+            Bukkit.getMessenger().registerIncomingPluginChannel(plugin, CLIENT_STATE, (channel, player, data) -> {
+                if (data.length >= 2) {
+                    if (data[0] != 0) muted.add(player.getUniqueId());
+                    else muted.remove(player.getUniqueId());
+                }
+            });
+        } catch (RuntimeException ex) {
+            plugin.getLogger().log(Level.WARNING, "[voice] cannot read voice chat client states (no muted icons)", ex);
+        }
+        dev.tactical.paper.hud.TabListService.voiceIcon = this::stateIcon;
         matches.addHook(this);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::sync, 40L, 40L);
         return true;
     }
 
+    /** Tab-list icon for a player's voice state: no voice chat (or not connected), voice off, muted; null when fine. */
+    private Character stateIcon(UUID id) {
+        VoicechatServerApi a = api;
+        if (a == null) return null;
+        VoicechatConnection c = a.getConnectionOf(id);
+        if (c == null || !c.isInstalled() || !c.isConnected()) return dev.tactical.engine.pack.PackBuilder.VOICE_MISSING;
+        if (c.isDisabled()) return dev.tactical.engine.pack.PackBuilder.VOICE_OFF;
+        if (muted.contains(id)) return dev.tactical.engine.pack.PackBuilder.VOICE_MUTED;
+        return null;
+    }
+
     public void disable() {
+        dev.tactical.paper.hud.TabListService.voiceIcon = id -> null;
+        try {
+            Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, CLIENT_STATE);
+        } catch (RuntimeException ignored) {
+            // not registered
+        }
         if (task != null) task.cancel();
         for (GameMatch m : matches.matches()) teardown(m);
     }

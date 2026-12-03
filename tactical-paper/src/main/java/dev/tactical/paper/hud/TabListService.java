@@ -62,6 +62,10 @@ public final class TabListService implements Service {
      * Money as opponents see it: updated whenever it is NOT the buy phase, frozen during it, so nobody can watch what
      * the other team buys live (their own team's money is always live).
      */
+    /** A teammate's voice chat state icon (font {@link #VOICE_FONT}), or null for none; set when voice chat is installed. */
+    public static volatile java.util.function.Function<UUID, Character> voiceIcon = id -> null;
+    private static final net.kyori.adventure.key.Key VOICE_FONT = net.kyori.adventure.key.Key.key("tactical",
+            dev.tactical.engine.pack.PackBuilder.VOICE_FONT);
     private final Map<dev.tactical.engine.id.MatchId, Map<UUID, Integer>> publicMoney = new java.util.HashMap<>();
     private BukkitTask task;
     private final FakeTabEntries fake;
@@ -340,6 +344,14 @@ public final class TabListService implements Service {
             if (kit != null) r.component(kit, 8).to(r.x + 2);
             String name = x.name().length() > 16 ? x.name().substring(0, 16) : x.name();
             r.text(name, alive ? color : NamedTextColor.DARK_GRAY);
+            if (frozen == null && !x.virtual()) { // own team: their voice chat state (muted / voice off / no voice chat)
+                Character v = voiceIcon.apply(x.uuid());
+                if (v != null) {
+                    r.to(r.x + 2);
+                    r.component(Component.text(String.valueOf(v)).font(VOICE_FONT).color(NamedTextColor.WHITE)
+                            .shadowColor(net.kyori.adventure.text.format.ShadowColor.none()), 0).to(r.x + 9);
+                }
+            }
             TextColor num = alive ? NamedTextColor.WHITE : NamedTextColor.GRAY;
             int[] values = {s.kills, s.deaths, s.assists};
             for (int i = 0; i < 3; i++) {

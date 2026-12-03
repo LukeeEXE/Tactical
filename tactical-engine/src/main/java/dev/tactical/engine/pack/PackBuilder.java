@@ -106,10 +106,7 @@ public final class PackBuilder {
                 files.put("assets/minecraft/textures/gui/sprites/hud/heart/withered_" + kind + v + ".png", clear);
             }
         }
-        // Simple Voice Chat's own-status HUD icon (bottom left: microphone / muted / voice off / disconnected) is hidden:
-        // voice only works in match team groups, and there the group HUD already shows who is talking
-        byte[] clear16 = transparentPng(16, 16);
-        for (String icon : SVC_HUD_ICONS) files.put("assets/voicechat/textures/icons/" + icon + ".png", clear16);
+        addVoiceIcons(files);
         generateConstructionBlock(files);
         addNegativeSpaceFont(files, issues);
         generateVerticalOffsetFonts(files);
@@ -391,6 +388,9 @@ public final class PackBuilder {
     /** Characters of the {@code tactical:gui_shop} font (custom shop screen drawn through the container title). */
     public static final char GUI_SHOP_HEADER = '\uED00', GUI_SHOP_BODY = '\uED01', GUI_SHOP_FOOTER = '\uED02', GUI_SHOP_ICON = '\uED03';
     /** Kit menu: header 176x31 at y -17, body 164x162 at (6, 16), footer 176x65 at y 174 (same font as the shop). */
+    public static final char GUI_FRIENDS_HEADER = '\uED20', GUI_FRIENDS_BODY = '\uED21', GUI_FRIENDS_FOOTER = '\uED22';
+    /** Friends menu slider: the thumb item model is tactical:friends_thumb_&lt;0..FRIENDS_THUMB_TRAVEL&gt; (px down the track). */
+    public static final int FRIENDS_THUMB_TRAVEL = 53;
     public static final char GUI_KIT_HEADER = '\uED10', GUI_KIT_BODY = '\uED11', GUI_KIT_FOOTER = '\uED12', GUI_KIT_ICON = '\uED13';
 
     /**
@@ -428,6 +428,53 @@ public final class PackBuilder {
      * them straight to the listener without distance falloff). Names: vanilla effect ids (harming = instant_damage)
      * and the custom effects (cleansing, flashing, knockback).
      */
+    /** Teammates' voice state in the tab list: Simple Voice Chat's own icons (font tactical:voice). */
+    public static final char VOICE_MUTED = '\uE2A0', VOICE_OFF = '\uE2A1', VOICE_MISSING = '\uE2A2';
+    public static final String VOICE_FONT = "voice";
+
+    /**
+     * Simple Voice Chat's own-status HUD icon (bottom left: microphone / muted / voice off / disconnected) is hidden:
+     * the GUI atlas entries it is drawn from point at a transparent texture instead (later atlas sources replace earlier
+     * ones with the same sprite id). The icon files themselves stay untouched (they are the mod's, not ours: never
+     * copied into this pack), so the tab-list font below can still draw them by file. Players without the mod have no
+     * such files: the font's space fallback keeps those characters blank.
+     */
+    private static void addVoiceIcons(Map<String, byte[]> files) {
+        files.put("assets/tactical/textures/gui/clear16.png", transparentPng(16, 16));
+        com.google.gson.JsonArray sources = new com.google.gson.JsonArray();
+        for (String icon : SVC_HUD_ICONS) {
+            JsonObject src = new JsonObject();
+            src.addProperty("type", "minecraft:single");
+            src.addProperty("resource", "tactical:gui/clear16");
+            src.addProperty("sprite", "voicechat:icons/" + icon);
+            sources.add(src);
+        }
+        JsonObject atlas = new JsonObject();
+        atlas.add("sources", sources);
+        files.put("assets/minecraft/atlases/gui.json", json(atlas));
+        com.google.gson.JsonArray providers = new com.google.gson.JsonArray();
+        JsonObject advances = new JsonObject();
+        for (Object[] v : new Object[][]{{VOICE_MUTED, "microphone_off"}, {VOICE_OFF, "speaker_off"}, {VOICE_MISSING, "disconnected"}}) {
+            JsonObject p = new JsonObject();
+            p.addProperty("type", "bitmap");
+            p.addProperty("file", "voicechat:icons/" + v[1] + ".png");
+            p.addProperty("ascent", 7);
+            p.addProperty("height", 8);
+            com.google.gson.JsonArray chars = new com.google.gson.JsonArray();
+            chars.add(String.valueOf((char) v[0]));
+            p.add("chars", chars);
+            providers.add(p);
+            advances.addProperty(String.valueOf((char) v[0]), 0);
+        }
+        JsonObject space = new JsonObject();
+        space.addProperty("type", "space");
+        space.add("advances", advances);
+        providers.add(space);
+        JsonObject font = new JsonObject();
+        font.add("providers", providers);
+        files.put("assets/tactical/font/" + VOICE_FONT + ".json", json(font));
+    }
+
     /** Simple Voice Chat sprites drawn only as the player's own status icon on the HUD. */
     static final List<String> SVC_HUD_ICONS = List.of("microphone", "microphone_whisper", "microphone_off",
             "microphone_forced_off", "speaker_off", "speaker_forced_off", "disconnected");
@@ -557,7 +604,9 @@ public final class PackBuilder {
         for (G g : List.of(new G("shop_header", GUI_SHOP_HEADER, 30, 31), new G("shop_body", GUI_SHOP_BODY, -1, 120),
                 new G("shop_footer", GUI_SHOP_FOOTER, -121, 88), new G("shop_icon", GUI_SHOP_ICON, 24, 24),
                 new G("kit_header", GUI_KIT_HEADER, 30, 31), new G("kit_body", GUI_KIT_BODY, -3, 162),
-                new G("kit_footer", GUI_KIT_FOOTER, -161, 65), new G("kit_icon", GUI_KIT_ICON, 24, 24))) {
+                new G("kit_footer", GUI_KIT_FOOTER, -161, 65), new G("kit_icon", GUI_KIT_ICON, 24, 24),
+                new G("friends_header", GUI_FRIENDS_HEADER, 30, 31), new G("friends_body", GUI_FRIENDS_BODY, -1, 120),
+                new G("friends_footer", GUI_FRIENDS_FOOTER, -121, 17))) {
             byte[] png = bundled("pack/gui/" + g.name() + ".png");
             if (g.name().equals("shop_icon") || g.name().equals("kit_icon")) { // icon on a 16x24 canvas (a glyph may not rise above its height)
                 java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
@@ -591,6 +640,7 @@ public final class PackBuilder {
         // an invisible item that keeps purchases out of the slots under it.
         for (int i = 1; i <= 3; i++) menuItem(files, "absorption_" + i, bundled("pack/gui/absorption_" + i + ".png"), null);
         flatIcon(files, "shop_confirm", bundled("pack/gui/shop_confirm.png"));
+        generateFriendsItems(files);
         // Kit menu: category icons and the lock button (lock in / locked), drawn from hotbar slot 5 over the footer's recess.
         for (String c : List.of("defense", "damage", "support")) menuItem(files, "kit_" + c, bundled("pack/gui/kit_" + c + ".png"), null);
         for (String k : BUNDLED_KIT_ICONS) {
@@ -832,6 +882,45 @@ public final class PackBuilder {
         def.add("model", m);
         def.addProperty("oversized_in_gui", true); // otherwise the client clips it to the 16x16 slot
         files.put("assets/tactical/items/" + id + ".json", json(def));
+    }
+
+    /**
+     * Friends menu items. Slider thumb: the 10x16 thumb at x 3 of a 16x16 item, one model per pixel of travel (moved
+     * down by its display translation, 1 unit = 1 px), drawn from the first track slot. Friend heads: the menu head
+     * (smaller, raised by a pixel) with a status line under it (rows 14-15): gray offline, green online, orange AFK.
+     */
+    private static void generateFriendsItems(Map<String, byte[]> files) throws IOException {
+        java.awt.image.BufferedImage thumb = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bundled("pack/gui/friends_thumb.png")));
+        java.awt.image.BufferedImage canvas = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < Math.min(16, thumb.getHeight()); y++) {
+            for (int x = 0; x < Math.min(10, thumb.getWidth()); x++) canvas.setRGB(3 + x, y, thumb.getRGB(x, y));
+        }
+        files.put("assets/tactical/textures/item/friends_thumb.png", HudGlyphs.png(canvas));
+        for (int dy = 0; dy <= FRIENDS_THUMB_TRAVEL; dy++) {
+            String id = "friends_thumb_" + dy;
+            String model = "{\"parent\":\"minecraft:item/generated\",\"textures\":{\"layer0\":\"tactical:item/friends_thumb\"},"
+                    + "\"display\":{\"gui\":{\"rotation\":[0,0,0],\"translation\":[0," + (-dy) + ",0],\"scale\":[1,1,1]}}}";
+            files.put("assets/tactical/models/item/" + id + ".json", model.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            files.put("assets/tactical/items/" + id + ".json", ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"tactical:item/" + id
+                    + "\"},\"oversized_in_gui\":true}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        String head = new String(bundled("pack/gui/player_head_model.json"), java.nio.charset.StandardCharsets.UTF_8)
+                .replace("\"gui\":{\"translation\":[0.0,7.0,0.0],\"rotation\":[0.0,0.0,0.0],\"scale\":[1.7,1.7,1.7]}",
+                        "\"gui\":{\"translation\":[0.0,8.0,0.0],\"rotation\":[0.0,0.0,0.0],\"scale\":[1.6,1.6,1.6]}");
+        files.put("assets/tactical/models/item/friend_head.json", head.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (Object[] st : new Object[][]{{"offline", 0xFF8A8A8A}, {"online", 0xFF4CD137}, {"afk", 0xFFFF9F1A}}) {
+            java.awt.image.BufferedImage line = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int x = 1; x <= 14; x++) for (int y = 14; y <= 15; y++) line.setRGB(x, y, (int) st[1]);
+            String lineId = "friend_line_" + st[0];
+            files.put("assets/tactical/textures/item/" + lineId + ".png", HudGlyphs.png(line));
+            files.put("assets/tactical/models/item/" + lineId + ".json", ("{\"parent\":\"minecraft:item/generated\",\"textures\":{"
+                    + "\"layer0\":\"tactical:item/" + lineId + "\"}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            files.put("assets/tactical/items/friend_head_" + st[0] + ".json", ("{\"model\":{\"type\":\"minecraft:composite\",\"models\":["
+                    + "{\"type\":\"minecraft:special\",\"base\":\"tactical:item/friend_head\",\"model\":{\"type\":\"minecraft:player_head\"},"
+                    + "\"transformation\":{\"left_rotation\":[1,0,0,0],\"right_rotation\":[0,0,0,1],\"scale\":[1,1,1],\"translation\":[0.5,0,0.5]}},"
+                    + "{\"type\":\"minecraft:model\",\"model\":\"tactical:item/" + lineId + "\"}]}}")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
     }
 
     private static void menuItem(Map<String, byte[]> files, String id, byte[] texture, JsonObject display) {

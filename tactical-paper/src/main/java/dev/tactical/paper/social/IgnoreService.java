@@ -127,39 +127,44 @@ public final class IgnoreService implements Service, Listener {
                 p.sendMessage(Component.text("No player called '" + name + "' has played here.", NamedTextColor.RED));
                 return;
             }
-            UUID target = found.get();
-            if (target.equals(p.getUniqueId())) {
-                p.sendMessage(Component.text("You cannot ignore yourself.", NamedTextColor.RED));
-                return;
-            }
-            Map<UUID, String> mine = ignored.computeIfAbsent(p.getUniqueId(), k -> new ConcurrentHashMap<>());
-            if (mine.containsKey(target)) {
-                p.sendMessage(Component.text("You already ignore " + mine.get(target) + ". ", NamedTextColor.GRAY)
-                        .append(Component.text("/unignore " + mine.get(target), NamedTextColor.WHITE))
-                        .append(Component.text(" to stop.", NamedTextColor.GRAY)));
-                return;
-            }
-            if (mine.size() >= MAX_IGNORED) {
-                p.sendMessage(Component.text("You can ignore at most " + MAX_IGNORED + " players.", NamedTextColor.RED));
-                return;
-            }
-            Player t = Bukkit.getPlayer(target);
-            String shown = t != null ? t.getName() : name;
-            mine.put(target, shown);
-            db.async(c -> {
-                try (PreparedStatement ps = c.prepareStatement(
-                        "INSERT OR IGNORE INTO player_ignores (uuid, ignored_uuid, created_at) VALUES (?, ?, ?)")) {
-                    ps.setString(1, p.getUniqueId().toString());
-                    ps.setString(2, target.toString());
-                    ps.setLong(3, System.currentTimeMillis());
-                    return ps.executeUpdate();
-                }
-            });
-            p.sendMessage(Component.text("You now ignore " + shown + ": you will not see their messages, get their invites "
-                    + "or hear them in voice chat. ", NamedTextColor.GRAY)
-                    .append(Component.text("/unignore " + shown, NamedTextColor.WHITE))
-                    .append(Component.text(" to undo.", NamedTextColor.GRAY)));
+            ignore(p, found.get(), name);
         }, r -> Bukkit.getScheduler().runTask(plugin, r));
+    }
+
+
+    /** Ignores {@code target} for {@code p} (main thread), with feedback. */
+    public void ignore(Player p, UUID target, String name) {
+        if (target.equals(p.getUniqueId())) {
+            p.sendMessage(Component.text("You cannot ignore yourself.", NamedTextColor.RED));
+            return;
+        }
+        Map<UUID, String> mine = ignored.computeIfAbsent(p.getUniqueId(), k -> new ConcurrentHashMap<>());
+        if (mine.containsKey(target)) {
+            p.sendMessage(Component.text("You already ignore " + mine.get(target) + ". ", NamedTextColor.GRAY)
+                    .append(Component.text("/unignore " + mine.get(target), NamedTextColor.WHITE))
+                    .append(Component.text(" to stop.", NamedTextColor.GRAY)));
+            return;
+        }
+        if (mine.size() >= MAX_IGNORED) {
+            p.sendMessage(Component.text("You can ignore at most " + MAX_IGNORED + " players.", NamedTextColor.RED));
+            return;
+        }
+        Player t = Bukkit.getPlayer(target);
+        String shown = t != null ? t.getName() : name;
+        mine.put(target, shown);
+        db.async(c -> {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "INSERT OR IGNORE INTO player_ignores (uuid, ignored_uuid, created_at) VALUES (?, ?, ?)")) {
+                ps.setString(1, p.getUniqueId().toString());
+                ps.setString(2, target.toString());
+                ps.setLong(3, System.currentTimeMillis());
+                return ps.executeUpdate();
+            }
+        });
+        p.sendMessage(Component.text("You now ignore " + shown + ": you will not see their messages, get their invites "
+                + "or hear them in voice chat. ", NamedTextColor.GRAY)
+                .append(Component.text("/unignore " + shown, NamedTextColor.WHITE))
+                .append(Component.text(" to undo.", NamedTextColor.GRAY)));
     }
 
     private void unignore(Player p, String name) {

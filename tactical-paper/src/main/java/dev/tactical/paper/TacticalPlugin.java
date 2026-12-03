@@ -72,8 +72,15 @@ public final class TacticalPlugin extends JavaPlugin {
                 new dev.tactical.paper.social.IgnoreService(this, db, players));
         dev.tactical.paper.queue.MmrService mmr = services.register(dev.tactical.paper.queue.MmrService.class,
                 new dev.tactical.paper.queue.MmrService(this, db, matches, statsTracker, getLogger()));
+        dev.tactical.paper.social.AfkService afk = services.register(dev.tactical.paper.social.AfkService.class,
+                new dev.tactical.paper.social.AfkService(this, id -> matches.matchOf(id).isPresent()));
         dev.tactical.paper.queue.QueueService queue = services.register(dev.tactical.paper.queue.QueueService.class,
-                new dev.tactical.paper.queue.QueueService(this, config, maps, matches, mmr, menus, icons, getLogger()));
+                new dev.tactical.paper.queue.QueueService(this, config, maps, matches, mmr, menus, icons, afk, getLogger()));
+        dev.tactical.paper.social.SpectateService spectate = services.register(dev.tactical.paper.social.SpectateService.class,
+                new dev.tactical.paper.social.SpectateService(this, matches, arena, lobby, players));
+        dev.tactical.paper.social.FriendService friends = services.register(dev.tactical.paper.social.FriendService.class,
+                new dev.tactical.paper.social.FriendService(this, db, players, ignores, menus));
+        friends.setMenuContext(dev.tactical.paper.social.FriendService.menuContext(icons, matches, queue, afk, spectate, arena, config));
         dev.tactical.paper.hud.DamageMemory damageMemory = new dev.tactical.paper.hud.DamageMemory(matches);
         services.register(dev.tactical.paper.hud.NametagService.class, new dev.tactical.paper.hud.NametagService(this, matches, damageMemory));
         services.register(dev.tactical.paper.hud.PingService.class, new dev.tactical.paper.hud.PingService(this, matches));
@@ -123,6 +130,14 @@ public final class TacticalPlugin extends JavaPlugin {
             event.registrar().register(queue.command(), "Queue for a match", List.of("queue"));
             for (var node : ignores.commands()) event.registrar().register(node, node.getLiteral().equals("ignore")
                     ? "Ignore a player: no chat, invites or voice from them" : "Stop ignoring a player");
+            for (var node : friends.commands()) {
+                switch (node.getLiteral()) {
+                    case "friend" -> event.registrar().register(node, "Friends: menu, add, remove, accept, deny", List.of("friends"));
+                    case "block" -> event.registrar().register(node, "Block a player from sending you friend requests");
+                    default -> event.registrar().register(node, "Allow a blocked player to send you friend requests again");
+                }
+            }
+            event.registrar().register(spectate.command(friends::areFriends), "Spectate a friend's match, or leave");
         });
         getLogger().info("Tactical enabled in " + (System.currentTimeMillis() - start) + " ms");
     }

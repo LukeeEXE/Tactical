@@ -354,6 +354,8 @@ stats_resets(id, actor_uuid, actor_name, at, categories, backup_path, result)
 match_seq(day PK, seq)                                  -- MATCH-YYYYMMDD-NNNNNN
 player_mmr(uuid, mode, mmr, matches, wins, updated_at)  -- V2: hidden matchmaking rating, PK (uuid, mode)
 player_ignores(uuid, ignored_uuid, created_at)          -- V3: /ignore (chat, invites, voice)
+friends(uuid, friend_uuid, since)                       -- V4: one row per direction
+friend_blocks(uuid, blocked_uuid, created_at)           -- V4: /block (no friend requests)
 ```
 `rewards_granted` is set inside the same transaction that writes stats, so a match can never be rewarded twice. **Test matches** (`is_test=1`) skip stats, XP, leaderboards, challenges and the economy records, but **are still recorded** to JSONL for debugging.
 

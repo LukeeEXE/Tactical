@@ -47,7 +47,7 @@ import java.util.logging.Logger;
  * a match starts only when two FULL teams can be formed (the mode's team size, 5v5), groups that queued together
  * (parties) stay on one team, and among the possible teams the ones closest in hidden rating ({@link MmrService}) are
  * picked. The map is a random selectable map of the mode's pool (the map vote replaces this later). Leaving, logging
- * out or joining a match some other way takes the whole group out of the queue.
+ * out, joining a match some other way or not moving for 5 minutes (AFK) takes the whole group out of the queue.
  */
 public final class QueueService implements Service, Listener {
 
@@ -63,13 +63,15 @@ public final class QueueService implements Service, Listener {
     private final MenuService menus;
     private final Icons icons;
     private final Logger log;
+    private final dev.tactical.paper.social.AfkService afk;
     /** mode -> entries in queue order. */
     private final Map<String, LinkedHashMap<UUID, Entry>> queues = new LinkedHashMap<>();
     private final Map<UUID, Entry> byPlayer = new java.util.HashMap<>();
     private BukkitTask task;
 
     public QueueService(Plugin plugin, ConfigService config, MapService maps, MatchService matches, MmrService mmr,
-                        MenuService menus, Icons icons, Logger log) {
+                        MenuService menus, Icons icons, dev.tactical.paper.social.AfkService afk, Logger log) {
+        this.afk = afk;
         this.plugin = plugin;
         this.config = config;
         this.maps = maps;
@@ -152,6 +154,7 @@ public final class QueueService implements Service, Listener {
             }
         }
         for (Player p : group) remove(p.getUniqueId(), false);
+        afk.touch(feedback.getUniqueId());
         List<UUID> ids = group.stream().map(Player::getUniqueId).toList();
         Entry e = new Entry(UUID.randomUUID(), mode, ids, System.currentTimeMillis());
         add(e);
@@ -221,6 +224,22 @@ public final class QueueService implements Service, Listener {
                         remove(id, true);
                         break;
                     }
+                }
+            }
+            // nobody moved for a while: out of the queue (the whole group), marked AFK for their friends
+            for (Entry e : List.copyOf(q.getValue().values())) {
+                UUID away = e.players().stream().filter(id -> afk.idleMillis(id) >= dev.tactical.paper.social.AfkService.QUEUE_AFK_MILLIS)
+                        .findFirst().orElse(null);
+                if (away == null) continue;
+                remove(away, true);
+                afk.markAfk(away);
+                Player a = Bukkit.getPlayer(away);
+                for (UUID id : e.players()) {
+                    Player o = Bukkit.getPlayer(id);
+                    if (o == null) continue;
+                    o.sendActionBar(Component.empty());
+                    o.sendMessage(Component.text(id.equals(away) ? "You were taken out of the queue for being AFK."
+                            : (a == null ? "A group member" : a.getName()) + " is AFK, so your group left the queue.", NamedTextColor.RED));
                 }
             }
             if (q.getValue().isEmpty()) continue;
