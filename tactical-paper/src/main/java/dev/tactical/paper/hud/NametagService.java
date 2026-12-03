@@ -114,6 +114,10 @@ public final class NametagService implements Service, Listener {
         bombCarrier = f;
     }
 
+    public static java.util.Optional<UUID> carrierOf(GameMatch m) {
+        return bombCarrier.apply(m);
+    }
+
     private static final String TEAM_PREFIX = "tactical_";
 
     /**
@@ -178,7 +182,7 @@ public final class NametagService implements Service, Listener {
         TextDisplay name = display(p, 0.3f, Color.fromARGB(0x40000000));
         TextDisplay health = display(p, 0.58f, Color.fromARGB(0));
         TextDisplay bomb = display(p, 0.86f, Color.fromARGB(0));
-        bomb.text(dev.tactical.paper.hud.ChatStyle.icon(dev.tactical.engine.pack.HudGlyphs.CHAT_BOMB));
+        bomb.text(dev.tactical.paper.hud.ChatStyle.icon(dev.tactical.engine.pack.HudGlyphs.CHAT_BOMB_HUD)); // the boss bar's bomb icon
         return new Tag(name, health, bomb);
     }
 

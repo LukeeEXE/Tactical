@@ -443,6 +443,11 @@ public final class PackBuilder {
     /** Teammates' voice state in the tab list: Simple Voice Chat's own icons (font tactical:voice). */
     public static final char VOICE_MUTED = '\uE2A0', VOICE_OFF = '\uE2A1', VOICE_MISSING = '\uE2A2';
     public static final String VOICE_FONT = "voice";
+    /**
+     * Advance of a voice icon: the mod's 16x16 icons drawn 8 px high have ink up to column 15 (advance 8 + 1); the
+     * fallback space for players without the mod is as wide, so text after it lands in the same place either way.
+     */
+    public static final int VOICE_ICON_ADVANCE = 9;
 
     /**
      * Simple Voice Chat's own-status HUD icon (bottom left: microphone / muted / voice off / disconnected) is hidden:
@@ -476,7 +481,7 @@ public final class PackBuilder {
             chars.add(String.valueOf((char) v[0]));
             p.add("chars", chars);
             providers.add(p);
-            advances.addProperty(String.valueOf((char) v[0]), 0);
+            advances.addProperty(String.valueOf((char) v[0]), VOICE_ICON_ADVANCE); // as wide as the mod's icon
         }
         JsonObject space = new JsonObject();
         space.addProperty("type", "space");

@@ -695,7 +695,7 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Change | Detail | Status |
 |---|---|---|
 | Friends menu | Back to the original panel size (header, grid panel, footer directly under it): no blank area below. Your own items are still hidden under it (the client is sent empty inventory slots while it is open; the real inventory is untouched and re-sent on close). The panel sits above the screen's centre because the grid has to line up with the chest's slot rows, which Minecraft places in the top part of the screen | 🟡 needs a client test |
-| Footsteps | Extra step sounds sent only to players in range: walking 12 blocks, sprinting 35, landing from a sprint jump 45, crouching silent (the walker does not get the extra sound; the game's own quiet steps stay) | 🟡 needs a playtest |
+| Footsteps | (Reverted) back to the earlier louder footsteps: every 1.67 blocks on the ground, volume 0.55, crouching silent | ✅ |
 
 ### Play menu, friends header icon
 | Change | Detail | Status |
@@ -719,3 +719,5 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Placed potions view range | Stationary and detonatable potions are invisible to players more than 15 blocks away (the owner's team always sees them, glowing in the team colour) | 🟡 needs a playtest |
 | Burst action bar | After your potion bursts, the action bar line "<potion>: N players affected" also shows the heads of the players it affected (up to 10, then +N) | 🟡 needs a playtest |
 | Fast 'test' mode | `modes/test.yml` (kit select 3 s, buy 2 s, round 5 s) is for quick admin checks: `/game match test` now warns when it is used, and it is never offered in the Play menu / `/play`. Use `/game match test quickplay <map> ...` for real timers | ✅ |
+| Tab list icons | Voice icons no longer push the stats and money: the icon was counted 9 px narrower than players with the voice mod see it. Name + icons now always end before the first stat column (long names are shortened instead) | 🟡 needs a client test |
+| Bomb carrier icon | The boss bar's bomb art (not the small pixel bomb) over the carrier's head for their teammates, and next to their name in their team's tab list column | 🟡 needs a client test |

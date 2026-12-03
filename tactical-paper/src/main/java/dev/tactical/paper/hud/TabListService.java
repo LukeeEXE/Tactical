@@ -47,6 +47,8 @@ public final class TabListService implements Service {
     private static final int HEAD_STEP = 9;
     /** Centres of the kills / deaths / assists columns (icon in the header, number in the rows). */
     private static final int[] STAT_CENTER = {126, 150, 174};
+    /** Name and its icons end before this x, so the first stat column always starts in the same place. */
+    private static final int NAME_END = 116;
     private static final char[] STAT_ICON = {HudGlyphs.STAT_KILLS, HudGlyphs.STAT_DEATHS, HudGlyphs.STAT_ASSISTS};
     /** Right edge of the money column ("$" in the header, the amount in the rows). */
     private static final int MONEY_RIGHT = 216;
@@ -316,6 +318,7 @@ public final class TabListService implements Service {
     /** {@code frozen}: money to show instead of the live balance (opponents), or null for live money. */
     private List<Line> column(GameMatch m, TeamId team, Map<UUID, MatchStats> st, Map<UUID, Integer> frozen) {
         MatchFlow f = m.flow();
+        UUID carrier = NametagService.carrierOf(m).orElse(null);
         List<MatchMember> members = new ArrayList<>(m.members().stream().filter(x -> x.team() == team).toList());
         members.sort(Comparator.comparingInt((MatchMember x) -> st.getOrDefault(x.uuid(), new MatchStats()).kills).reversed()
                 .thenComparing(MatchMember::name));
@@ -343,14 +346,20 @@ public final class TabListService implements Service {
             Component kit = kitIcon(f.participant(x.uuid()).map(Participant::currentKit).orElse(null));
             if (kit != null) r.component(kit, 8).to(r.x + 2);
             String name = x.name().length() > 16 ? x.name().substring(0, 16) : x.name();
+            // own team only: the bomb carrier's bomb and voice chat state (muted / voice off / no voice chat)
+            Character voice = frozen == null && !x.virtual() ? voiceIcon.apply(x.uuid()) : null;
+            boolean bomb = frozen == null && alive && carrier != null && carrier.equals(x.uuid());
+            int icons = (bomb ? 2 + ChatStyle.advance(HudGlyphs.CHAT_BOMB_HUD) : 0)
+                    + (voice != null ? 2 + dev.tactical.engine.pack.PackBuilder.VOICE_ICON_ADVANCE : 0);
+            // the name is shortened if needed so the icons never push the stats out of their columns
+            int room = NAME_END - r.x - icons;
+            while (name.length() > 1 && HudText.vanillaWidth(name) > room) name = name.substring(0, name.length() - 1);
             r.text(name, alive ? color : NamedTextColor.DARK_GRAY);
-            if (frozen == null && !x.virtual()) { // own team: their voice chat state (muted / voice off / no voice chat)
-                Character v = voiceIcon.apply(x.uuid());
-                if (v != null) {
-                    r.to(r.x + 2);
-                    r.component(Component.text(String.valueOf(v)).font(VOICE_FONT).color(NamedTextColor.WHITE)
-                            .shadowColor(net.kyori.adventure.text.format.ShadowColor.none()), 0).to(r.x + 9);
-                }
+            if (bomb) r.to(r.x + 2).icon(HudGlyphs.CHAT_BOMB_HUD, null);
+            if (voice != null) {
+                r.to(r.x + 2);
+                r.component(Component.text(String.valueOf(voice)).font(VOICE_FONT).color(NamedTextColor.WHITE)
+                        .shadowColor(net.kyori.adventure.text.format.ShadowColor.none()), dev.tactical.engine.pack.PackBuilder.VOICE_ICON_ADVANCE);
             }
             TextColor num = alive ? NamedTextColor.WHITE : NamedTextColor.GRAY;
             int[] values = {s.kills, s.deaths, s.assists};
