@@ -69,39 +69,19 @@ final class FriendsMenu extends Menu {
         return 6;
     }
 
-    /** Controls listed in the lower part of the panel: (key, what it does), one line each. */
-    private static final String[][] LEGEND = {
-            {"Left-click", "spectate"}, {"Right-click", "invite to party"}, {"Shift + Right-click", "remove"},
-            {"/friend add <name>", "add a friend"}};
-    private static final int LEGEND_TOP = 150, LEGEND_STEP = 12, PANEL_CENTER = 88;
-
-    /**
-     * The whole screen, centred on the 222 px chest screen: header at y -17 (x -18), the panel at y 14 (x -12; grid on
-     * the chest rows, controls listed below it), footer at y 222 (x -18). The title starts at x 8, y 6.
-     */
+    /** Header at x -18 / y -17, panel at x -12 / y 14 (grid on the chest rows), footer under it; title starts at x 8. */
     @Override
     public Component title(Player viewer) {
         Key font = Key.key("tactical", "gui_shop");
         java.util.function.Function<Character, Component> glyph = c -> Component.text(String.valueOf(c)).font(font);
-        var b = Component.text()
+        return Component.text()
                 .append(TextOffsets.space(-8 - 18))                        // x -18
                 .append(glyph.apply(PackBuilder.GUI_FRIENDS_HEADER))       // 212 + 1 -> x 195
                 .append(TextOffsets.space(-195 - 12))                      // x -12
                 .append(glyph.apply(PackBuilder.GUI_FRIENDS_BODY))         // 200 + 1 -> x 189
                 .append(TextOffsets.space(-189 - 18))                      // x -18
-                .append(glyph.apply(PackBuilder.GUI_FRIENDS_FOOTER));      // 212 + 1 -> x 195
-        int x = 195;
-        for (int i = 0; i < LEGEND.length; i++) {
-            String key = LEGEND[i][0], text = "  " + LEGEND[i][1];
-            int w = dev.tactical.paper.hud.HudText.vanillaWidth(key) + dev.tactical.paper.hud.HudText.vanillaWidth(text);
-            int start = PANEL_CENTER - w / 2;
-            int y = LEGEND_TOP + i * LEGEND_STEP + (i == LEGEND.length - 1 ? 6 : 0) - 6;
-            b.append(TextOffsets.space(start - x))
-                    .append(TextOffsets.vertical(y, Component.text(key, NamedTextColor.WHITE)))
-                    .append(TextOffsets.vertical(y, Component.text(text, TextColor.color(0x9A9EB2))));
-            x = start + w;
-        }
-        return b.append(TextOffsets.space(19 - x))                        // x 19: 3 px into the header bar
+                .append(glyph.apply(PackBuilder.GUI_FRIENDS_FOOTER))       // 212 + 1 -> x 195
+                .append(TextOffsets.space(19 - 195))                       // x 19: 3 px into the header bar
                 .append(Component.text("FRIENDS", HEADER_TEXT).font(Key.key("tactical", "pinch_up_14")))
                 .build()
                 .color(NamedTextColor.WHITE)
