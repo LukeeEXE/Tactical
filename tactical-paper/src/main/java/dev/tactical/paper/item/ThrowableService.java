@@ -941,6 +941,7 @@ public final class ThrowableService implements Listener {
         boolean positive = d.polarity() == ItemEffect.Polarity.POSITIVE;
         Player source = Bukkit.getPlayer(thrower);
         int hit = 0;
+        List<Player> affected = new ArrayList<>();
         // revealing (the glowing throwable): opponents around the burst and not behind blocks glow for the thrower's team
         for (ItemEffect e : d.effects()) {
             if (e instanceof TimedEffect te && te.kind() == TimedEffect.Kind.REVEALING && source != null && TimedEffects.get() != null) {
@@ -972,6 +973,7 @@ public final class ThrowableService implements Listener {
                 }
             });
             hit++;
+            affected.add(t);
         }
         if (source != null) {
             // one "pling" for the thrower, however many players it hit, and how many it affected on the action bar
@@ -981,8 +983,24 @@ public final class ThrowableService implements Listener {
                             .serialize(net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().deserialize(d.name())) + ": ", net.kyori.adventure.text.format.NamedTextColor.GRAY))
                     .append(net.kyori.adventure.text.Component.text(hit + (hit == 1 ? " player" : " players") + " affected",
                             hit > 0 ? net.kyori.adventure.text.format.NamedTextColor.GREEN : net.kyori.adventure.text.format.NamedTextColor.RED))
+                    .append(affectedHeads(affected))
                     .build(), 50);
         }
+    }
+
+    /** The heads of the players a burst affected (up to 10), for the thrower's action bar. */
+    static net.kyori.adventure.text.Component affectedHeads(List<Player> affected) {
+        if (affected.isEmpty()) return net.kyori.adventure.text.Component.empty();
+        var b = net.kyori.adventure.text.Component.text().append(net.kyori.adventure.text.Component.text(" "));
+        int n = 0;
+        for (Player t : affected) {
+            if (n++ == 10) {
+                b.append(net.kyori.adventure.text.Component.text(" +" + (affected.size() - 10), net.kyori.adventure.text.format.NamedTextColor.GRAY));
+                break;
+            }
+            b.append(net.kyori.adventure.text.Component.text(" ")).append(dev.tactical.paper.hud.Heads.text(t.getUniqueId(), t.getName()));
+        }
+        return b.build();
     }
 
     private boolean isOpponent(UUID thrower, Player p) {
