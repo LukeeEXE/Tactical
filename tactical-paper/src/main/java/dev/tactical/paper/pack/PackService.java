@@ -145,10 +145,12 @@ public final class PackService implements Service, Listener {
         blocks = Map.copyOf(parsed);
         List<CustomBlock> list = new ArrayList<>(parsed.values());
         String old = current == null ? null : current.sha1();
+        Map<String, String> modeNames = new java.util.LinkedHashMap<>();
+        config.modes().forEach((id, r) -> modeNames.put(id, net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(r.displayName())));
         return CompletableFuture.supplyAsync(() -> {
             try {
                 return new PackBuilder(formatMajor, formatMinor, "Tactical server pack", config.hud().layout())
-                        .smoothGlow(config.general().packSmoothGlow()).build(sourceRoot(), list, knownBlocks);
+                        .smoothGlow(config.general().packSmoothGlow()).modes(modeNames).build(sourceRoot(), list, knownBlocks);
             } catch (IOException e) {
                 throw new RuntimeException("Pack build failed: " + e.getMessage(), e);
             }

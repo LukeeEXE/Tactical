@@ -696,3 +696,10 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 |---|---|---|
 | Friends menu | Back to the original panel size (header, grid panel, footer directly under it): no blank area below. Your own items are still hidden under it (the client is sent empty inventory slots while it is open; the real inventory is untouched and re-sent on close). The panel sits above the screen's centre because the grid has to line up with the chest's slot rows, which Minecraft places in the top part of the screen | 🟡 needs a client test |
 | Footsteps | Extra step sounds sent only to players in range: walking 12 blocks, sprinting 35, landing from a sprint jump 45, crouching silent (the walker does not get the extra sound; the game's own quiet steps stay) | 🟡 needs a playtest |
+
+### Play menu, friends header icon
+| Change | Detail | Status |
+|---|---|---|
+| `/play` (alias `/queue`) | Opens the Play screen from your textures: the right arrow in the header's icon box and "PLAY", the panel with the mode's logo in the big box, arrows either side cycle the modes (tooltips name the previous / next mode), the PLAY button under it (LEAVE while you are queued for that mode, grey when the mode cannot be queued; hovering shows why), plain footer. Your own items are hidden while it is open. `/play <mode>` and `/play leave` still work | 🟡 needs a client test |
+| Mode logos | Item `tactical:mode_logo_<mode>` per mode, drawn 1:1 in the big box (up to 88x50 px). Put `logos/<mode>.png` in `plugins/Tactical/resourcepack/` and run `/game pack rebuild` to use your pixel art; until then the mode's name is drawn in pixel capitals | ✅ placeholder |
+| Friends menu header | The player icon in the header's icon box. `/friend` and `/friends` open the menu | 🟡 |

@@ -25,6 +25,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -380,52 +381,131 @@ public final class QueueService implements Service, Listener {
                 .build();
     }
 
+    /**
+     * The Play screen: header (right arrow icon, "PLAY"), the panel with the mode's logo in the big box (arrows on
+     * either side cycle the modes) and the PLAY button in the box under it (LEAVE while queued for that mode, grey
+     * when the mode cannot be queued), plain footer. The player's own items are hidden while it is open.
+     */
     final class QueueMenu extends Menu {
+        private static final int LEFT = 19, RIGHT = 25, LOGO = 22, BUTTON = 40;
+        private static final int[] BUTTON_SLOTS = {38, 39, 40, 41, 42};
+        private int index = -1;
+
         @Override
         public Component title(Player viewer) {
-            return Component.text("Play");
+            net.kyori.adventure.key.Key font = net.kyori.adventure.key.Key.key("tactical", "gui_shop");
+            java.util.function.Function<Character, Component> glyph = c -> Component.text(String.valueOf(c)).font(font);
+            return Component.text()
+                    .append(dev.tactical.paper.hud.TextOffsets.space(-8))                          // x 0
+                    .append(glyph.apply(dev.tactical.engine.pack.PackBuilder.GUI_SHOP_HEADER))     // 176 + 1
+                    .append(dev.tactical.paper.hud.TextOffsets.space(-177 + 6))                    // x 6
+                    .append(glyph.apply(dev.tactical.engine.pack.PackBuilder.GUI_PLAY_BODY))       // 164 + 1
+                    .append(dev.tactical.paper.hud.TextOffsets.space(-165 - 6))                    // x 0
+                    .append(glyph.apply(dev.tactical.engine.pack.PackBuilder.GUI_PLAY_FOOTER))     // 176 + 1
+                    .append(dev.tactical.paper.hud.TextOffsets.space(-177 + 7))                    // x 7: icon box
+                    .append(glyph.apply(dev.tactical.engine.pack.PackBuilder.GUI_PLAY_ICON))       // 16 + 1
+                    .append(dev.tactical.paper.hud.TextOffsets.space(37 - 7 - 17))                 // x 37
+                    .append(Component.text("PLAY", net.kyori.adventure.text.format.TextColor.color(0xE4E8FA))
+                            .font(net.kyori.adventure.key.Key.key("tactical", "pinch_up_14")))
+                    .build()
+                    .color(NamedTextColor.WHITE)
+                    .shadowColor(net.kyori.adventure.text.format.ShadowColor.none());
         }
 
         @Override
         public int rows() {
-            return 3;
+            return 6;
+        }
+
+        @Override
+        public void onOpen(Player viewer) {
+            dev.tactical.paper.item.SmokeVeil.cover(viewer, 54);
+        }
+
+        @Override
+        public void onClose(Player viewer) {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (viewer.isOnline()) dev.tactical.paper.item.SmokeVeil.uncover(viewer);
+            });
+        }
+
+        private ItemStack model(String model, Component name, List<Component> lore) {
+            ItemStack i = icons.icon("queue.mode", name.decoration(TextDecoration.ITALIC, false), lore);
+            i.setData(io.papermc.paper.datacomponent.DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key("tactical", model));
+            return i;
+        }
+
+        private ItemStack hidden(String model) {
+            ItemStack i = model(model, Component.empty(), List.of());
+            i.setData(io.papermc.paper.datacomponent.DataComponentTypes.TOOLTIP_DISPLAY,
+                    io.papermc.paper.datacomponent.item.TooltipDisplay.tooltipDisplay().hideTooltip(true).build());
+            return i;
+        }
+
+        private static Component line(String s, net.kyori.adventure.text.format.TextColor c) {
+            return Component.text(s, c).decoration(TextDecoration.ITALIC, false);
         }
 
         @Override
         public void render(Player viewer, MenuView view) {
             List<String> modes = new ArrayList<>(config.modes().keySet());
-            int start = 13 - (modes.size() - 1); // centred in the middle row, one gap between
+            if (modes.isEmpty()) return;
             Entry mine = byPlayer.get(viewer.getUniqueId());
-            for (int i = 0; i < modes.size() && i < 5; i++) {
-                String mode = modes.get(i);
-                ModeRules rules = config.mode(mode).orElseThrow();
-                Optional<String> problem = unavailable(mode);
-                boolean queued = mine != null && mine.mode().equals(mode);
-                List<Component> lore = new ArrayList<>();
-                lore.add(Component.text(rules.teamSize() + "v" + rules.teamSize() + " · first to " + rules.roundsToWin() + " rounds",
-                        NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
-                lore.add(Component.text(queuedPlayers(mode) + " in queue", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false));
-                lore.add(Component.empty());
-                if (problem.isPresent()) {
-                    lore.add(Component.text(problem.get(), NamedTextColor.RED).decoration(TextDecoration.ITALIC, false));
-                } else if (queued) {
-                    long s = (System.currentTimeMillis() - mine.queuedAt()) / 1000;
-                    lore.add(Component.text("Queueing " + String.format("%d:%02d", s / 60, s % 60), NamedTextColor.GREEN)
-                            .decoration(TextDecoration.ITALIC, false));
-                    lore.add(Component.text("Click to leave the queue", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false));
-                } else {
-                    lore.add(Component.text("Click to queue", NamedTextColor.YELLOW).decoration(TextDecoration.ITALIC, false));
-                }
-                Component name = modeName(mode).colorIfAbsent(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false);
-                var icon = icons.icon(problem.isPresent() ? "queue.unavailable" : "queue.mode", name, lore);
-                if (queued) icon.setData(io.papermc.paper.datacomponent.DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
-                view.set(start + i * 2, icon, click -> {
-                    if (problem.isPresent()) return;
+            if (index < 0) index = mine != null && modes.contains(mine.mode()) ? modes.indexOf(mine.mode()) : 0;
+            index = Math.floorMod(index, modes.size());
+            String mode = modes.get(index);
+            ModeRules rules = config.mode(mode).orElseThrow();
+            Optional<String> problem = unavailable(mode);
+            boolean queued = mine != null && mine.mode().equals(mode);
+
+            List<Component> info = new ArrayList<>();
+            info.add(line(rules.teamSize() + "v" + rules.teamSize() + " · first to " + rules.roundsToWin() + " rounds", NamedTextColor.GRAY));
+            info.add(line(queuedPlayers(mode) + " in queue", NamedTextColor.GRAY));
+            if (problem.isPresent()) info.add(line(problem.get(), NamedTextColor.RED));
+            Component name = modeName(mode).colorIfAbsent(NamedTextColor.WHITE);
+            view.set(LOGO, model("mode_logo_" + mode, name, info), click -> { });
+
+            if (modes.size() > 1) {
+                String prev = modes.get(Math.floorMod(index - 1, modes.size())), next = modes.get(Math.floorMod(index + 1, modes.size()));
+                view.set(LEFT, model("play_arrow_left", line("Previous mode", NamedTextColor.WHITE),
+                        List.of(modeName(prev).colorIfAbsent(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false))), click -> cycle(viewer, -1));
+                view.set(RIGHT, model("play_arrow_right", line("Next mode", NamedTextColor.WHITE),
+                        List.of(modeName(next).colorIfAbsent(NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false))), click -> cycle(viewer, 1));
+            }
+
+            String button = problem.isPresent() ? "play_button_disabled" : queued ? "play_button_leave" : "play_button";
+            List<Component> lore = new ArrayList<>();
+            Component title;
+            if (problem.isPresent()) {
+                title = line("Unavailable", NamedTextColor.RED);
+                lore.add(line(problem.get(), NamedTextColor.GRAY));
+            } else if (queued) {
+                long secs = (System.currentTimeMillis() - mine.queuedAt()) / 1000;
+                title = line("Leave the queue", NamedTextColor.RED);
+                lore.add(line("Queueing for " + String.format("%d:%02d", secs / 60, secs % 60), NamedTextColor.GRAY));
+            } else {
+                title = Component.text().decoration(TextDecoration.ITALIC, false)
+                        .append(line("Queue for ", NamedTextColor.GREEN)).append(name).build();
+                if (mine != null) lore.add(line("Leaves your current queue", NamedTextColor.GRAY));
+            }
+            for (int slot : BUTTON_SLOTS) {
+                ItemStack icon = slot == BUTTON ? model(button, title, lore) : hidden("blank");
+                view.set(slot, icon, click -> {
+                    if (problem.isPresent()) {
+                        viewer.playSound(viewer, Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
+                        return;
+                    }
                     if (queued) leave(viewer);
                     else join(viewer, mode);
                     menus.refresh(viewer);
                 });
             }
+        }
+
+        private void cycle(Player viewer, int dir) {
+            index += dir;
+            viewer.playSound(viewer, Sound.UI_BUTTON_CLICK, 0.5f, 1.4f);
+            menus.refresh(viewer);
         }
     }
 }

@@ -81,7 +81,9 @@ final class FriendsMenu extends Menu {
                 .append(glyph.apply(PackBuilder.GUI_FRIENDS_BODY))         // 200 + 1 -> x 189
                 .append(TextOffsets.space(-189 - 18))                      // x -18
                 .append(glyph.apply(PackBuilder.GUI_FRIENDS_FOOTER))       // 212 + 1 -> x 195
-                .append(TextOffsets.space(19 - 195))                       // x 19: 3 px into the header bar
+                .append(TextOffsets.space(-11 - 195))                      // x -11: header icon box
+                .append(glyph.apply(PackBuilder.GUI_KIT_ICON))             // player icon, 16 + 1 -> x 6
+                .append(TextOffsets.space(19 - 6))                         // x 19: 3 px into the header bar
                 .append(Component.text("FRIENDS", HEADER_TEXT).font(Key.key("tactical", "pinch_up_14")))
                 .build()
                 .color(NamedTextColor.WHITE)

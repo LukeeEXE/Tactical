@@ -74,6 +74,14 @@ public final class PackBuilder {
     private boolean smoothGlow = true;
 
     /** Include the bundled "Smoother Glowing" post shader (default on). */
+    /** Mode id -> display name (plain): each gets a logo item for the Play menu (tactical:mode_logo_&lt;id&gt;). */
+    private Map<String, String> modes = Map.of();
+
+    public PackBuilder modes(Map<String, String> modes) {
+        this.modes = Map.copyOf(modes);
+        return this;
+    }
+
     public PackBuilder smoothGlow(boolean on) {
         this.smoothGlow = on;
         return this;
@@ -115,7 +123,7 @@ public final class PackBuilder {
         addBundledShaders(files, smoothGlow);
         addEffectSounds(files);
         addHealthFont(files);
-        generateGui(files);
+        generateGui(files, sourceRoot, modes);
         Map<String, byte[]> user = new TreeMap<>();
         readTree(sourceRoot.resolve("assets"), "assets/", user);
         generateBlocks(blocks, knownBlocks, user, files, issues);
@@ -388,6 +396,8 @@ public final class PackBuilder {
     /** Characters of the {@code tactical:gui_shop} font (custom shop screen drawn through the container title). */
     public static final char GUI_SHOP_HEADER = '\uED00', GUI_SHOP_BODY = '\uED01', GUI_SHOP_FOOTER = '\uED02', GUI_SHOP_ICON = '\uED03';
     /** Kit menu: header 176x31 at y -17, body 164x162 at (6, 16), footer 176x65 at y 174 (same font as the shop). */
+    /** Play menu: panel (logo box + button box), plain footer, the right arrow in the header's icon box. */
+    public static final char GUI_PLAY_BODY = '\uED30', GUI_PLAY_FOOTER = '\uED31', GUI_PLAY_ICON = '\uED32';
     public static final char GUI_FRIENDS_HEADER = '\uED20', GUI_FRIENDS_BODY = '\uED21', GUI_FRIENDS_FOOTER = '\uED22';
     /** Friends menu slider: the thumb item model is tactical:friends_thumb_&lt;0..FRIENDS_THUMB_TRAVEL&gt; (px down the track). */
     public static final int FRIENDS_THUMB_TRAVEL = 53;
@@ -598,7 +608,7 @@ public final class PackBuilder {
                 + "\"ascent\":19,\"height\":26,\"chars\":[\"" + PING_MARKER + "\"]}]}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    private static void generateGui(Map<String, byte[]> files) throws IOException {
+    private static void generateGui(Map<String, byte[]> files, Path sourceRoot, Map<String, String> modes) throws IOException {
         record G(String name, char ch, int ascent, int height) { }
         com.google.gson.JsonArray providers = new com.google.gson.JsonArray();
         for (G g : List.of(new G("shop_header", GUI_SHOP_HEADER, 30, 31), new G("shop_body", GUI_SHOP_BODY, -1, 120),
@@ -606,12 +616,14 @@ public final class PackBuilder {
                 new G("kit_header", GUI_KIT_HEADER, 30, 31), new G("kit_body", GUI_KIT_BODY, -3, 162),
                 new G("kit_footer", GUI_KIT_FOOTER, -161, 65), new G("kit_icon", GUI_KIT_ICON, 24, 24),
                 new G("friends_header", GUI_FRIENDS_HEADER, 30, 31), new G("friends_body", GUI_FRIENDS_BODY, -1, 120),
-                new G("friends_footer", GUI_FRIENDS_FOOTER, -121, 17))) {
-            byte[] png = bundled("pack/gui/" + g.name() + ".png");
-            if (g.name().equals("shop_icon") || g.name().equals("kit_icon")) { // icon on a 16x24 canvas (a glyph may not rise above its height)
+                new G("friends_footer", GUI_FRIENDS_FOOTER, -121, 17),
+                new G("play_body", GUI_PLAY_BODY, -1, 120), new G("play_footer", GUI_PLAY_FOOTER, -121, 17),
+                new G("play_icon", GUI_PLAY_ICON, 24, 24))) {
+            byte[] png = bundled("pack/gui/" + (g.name().equals("play_icon") ? "arrow_right" : g.name()) + ".png");
+            if (g.name().equals("shop_icon") || g.name().equals("kit_icon") || g.name().equals("play_icon")) { // icon on a 16x24 canvas (a glyph may not rise above its height)
                 java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
                 java.awt.image.BufferedImage tall = new java.awt.image.BufferedImage(16, 24, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-                int top = g.name().equals("kit_icon") ? 0 : src.getHeight(); // shop: placed by its ink, not its empty margin
+                int top = g.name().equals("shop_icon") ? src.getHeight() : 0; // shop: placed by its ink, not its empty margin
                 for (int y = 0; y < src.getHeight() && top == src.getHeight(); y++) {
                     for (int x = 0; x < src.getWidth(); x++) if ((src.getRGB(x, y) >>> 24) != 0) { top = y; break; }
                 }
@@ -641,6 +653,7 @@ public final class PackBuilder {
         for (int i = 1; i <= 3; i++) menuItem(files, "absorption_" + i, bundled("pack/gui/absorption_" + i + ".png"), null);
         flatIcon(files, "shop_confirm", bundled("pack/gui/shop_confirm.png"));
         generateFriendsItems(files);
+        generatePlayItems(files, sourceRoot, modes);
         // Kit menu: category icons and the lock button (lock in / locked), drawn from hotbar slot 5 over the footer's recess.
         for (String c : List.of("defense", "damage", "support")) menuItem(files, "kit_" + c, bundled("pack/gui/kit_" + c + ".png"), null);
         for (String k : BUNDLED_KIT_ICONS) {
@@ -921,6 +934,53 @@ public final class PackBuilder {
                     + "{\"type\":\"minecraft:model\",\"model\":\"tactical:item/" + lineId + "\"}]}}")
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
+    }
+
+    /**
+     * Play menu items. Arrows: plain 16x16 items. The PLAY / LEAVE / disabled buttons and the mode logos are drawn on a
+     * 96x96 canvas by a 48-unit plane at display scale 2 (1 texel = 1 GUI px), centred on their slot: the button on
+     * the middle slot of the button box, the logo on the middle slot of the logo box (up to 88x50 px). A mode's logo is
+     * {@code logos/<mode>.png} in the pack source folder when present, otherwise its name in pixel letters.
+     */
+    private static void generatePlayItems(Map<String, byte[]> files, Path sourceRoot, Map<String, String> modes) throws IOException {
+        menuItem(files, "play_arrow_left", bundled("pack/gui/arrow_left.png"), null);
+        menuItem(files, "play_arrow_right", bundled("pack/gui/arrow_right.png"), null);
+        byte[] play = bundled("pack/gui/play_button.png");
+        bigIcon(files, "play_button", centred(play));
+        bigIcon(files, "play_button_leave", centred(bundled("pack/gui/play_button_leave.png")));
+        bigIcon(files, "play_button_disabled", centred(KitIconVariants.gray(play)));
+        for (Map.Entry<String, String> m : modes.entrySet()) {
+            Path custom = sourceRoot == null ? null : sourceRoot.resolve("logos").resolve(m.getKey() + ".png");
+            byte[] logo = custom != null && Files.isRegularFile(custom) ? Files.readAllBytes(custom) : PixelText.logo(m.getValue());
+            bigIcon(files, "mode_logo_" + m.getKey(), centred(logo));
+        }
+    }
+
+    /** The image centred on a transparent 96x96 canvas (cropped if larger). */
+    private static byte[] centred(byte[] png) throws IOException {
+        java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
+        java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(96, 96, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        int ox = (96 - src.getWidth()) / 2, oy = (96 - src.getHeight()) / 2;
+        for (int y = 0; y < src.getHeight(); y++) {
+            for (int x = 0; x < src.getWidth(); x++) {
+                int tx = x + ox, ty = y + oy;
+                if (tx >= 0 && ty >= 0 && tx < 96 && ty < 96) out.setRGB(tx, ty, src.getRGB(x, y));
+            }
+        }
+        return HudGlyphs.png(out);
+    }
+
+    /** A 96x96 texture drawn 1:1 in the GUI, centred on its slot (overflowing it). */
+    private static void bigIcon(Map<String, byte[]> files, String id, byte[] texture96) {
+        files.put("assets/tactical/textures/item/" + id + ".png", texture96);
+        String json = "{\"textures\":{\"texture\":\"tactical:item/" + id + "\",\"particle\":\"tactical:item/" + id + "\"},"
+                + "\"elements\":[{\"from\":[-16,-16,15.9375],\"to\":[32,32,16],\"faces\":{"
+                + "\"north\":{\"uv\":[0,0,16,16],\"texture\":\"#texture\"},\"south\":{\"uv\":[0,0,16,16],\"texture\":\"#texture\"}}}],"
+                + "\"display\":{\"firstperson_lefthand\":{\"scale\":[0.0001,0.0001,0.0001]},"
+                + "\"gui\":{\"translation\":[0,0,0],\"scale\":[2,2,1]}},\"gui_light\":\"front\"}";
+        files.put("assets/tactical/models/item/" + id + ".json", json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        files.put("assets/tactical/items/" + id + ".json", ("{\"model\":{\"type\":\"minecraft:model\",\"model\":\"tactical:item/" + id
+                + "\"},\"oversized_in_gui\":true}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private static void menuItem(Map<String, byte[]> files, String id, byte[] texture, JsonObject display) {
