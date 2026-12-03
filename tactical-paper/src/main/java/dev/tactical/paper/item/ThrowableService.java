@@ -545,7 +545,7 @@ public final class ThrowableService implements Listener {
                     new org.joml.Vector3f(0.7f, 0.7f, 0.7f), new org.joml.Quaternionf()));
             e.setInvisible(true); // no F3+B hitbox (displays still render)
             e.setVisibleByDefault(false); // only drawn for players near it (see updateVisibility)
-            if (team.color() != null) e.setGlowColorOverride(team.color()); // the glow (only its owner sees it) in their team colour
+            if (team.color() != null) e.setGlowColorOverride(team.color()); // the glow (only the owner's team sees it) in their team colour
         });
         org.bukkit.entity.Interaction hitbox = at.getWorld().spawn(at, org.bukkit.entity.Interaction.class, h -> {
             h.setInteractionWidth(0.6f);
@@ -683,16 +683,27 @@ public final class ThrowableService implements Listener {
         }
     }
 
-    /** Placed potions are only drawn for players within this many blocks (their owner always sees theirs). */
+    /** The owner and their teammates (by original team), who always see a placed potion, glowing. */
+    private java.util.Set<UUID> allies(Placed pl) {
+        java.util.Set<UUID> out = new java.util.HashSet<>();
+        out.add(pl.thrower);
+        GameMatch m = matches.matchOf(pl.thrower).orElse(null);
+        MatchMember by = m == null ? null : m.member(pl.thrower).orElse(null);
+        if (by != null) for (MatchMember mm : m.members()) if (mm.team() == by.team()) out.add(mm.uuid());
+        return out;
+    }
+
+    /** Placed potions are only drawn for players within this many blocks (the owner's team always sees them). */
     static final double PLACED_VIEW_RANGE = 15;
 
-    /** Shows the placed potion to its owner and to players within {@link #PLACED_VIEW_RANGE}; hides it from the rest. */
+    /** Shows the placed potion to the owner's team and to players within {@link #PLACED_VIEW_RANGE}; hides it from the rest. */
     private void updateVisibility(Placed pl) {
         if (!pl.display.isValid()) return;
         Location c = pl.centre();
         double r2 = PLACED_VIEW_RANGE * PLACED_VIEW_RANGE;
+        java.util.Set<UUID> allies = allies(pl);
         for (Player v : c.getWorld().getPlayers()) {
-            boolean see = v.getUniqueId().equals(pl.thrower) || v.getLocation().distanceSquared(c) <= r2;
+            boolean see = allies.contains(v.getUniqueId()) || v.getLocation().distanceSquared(c) <= r2;
             if (see && pl.shownTo.add(v.getUniqueId())) {
                 v.showEntity(plugin, pl.display);
                 v.showEntity(plugin, pl.hitbox);
@@ -1350,11 +1361,16 @@ public final class ThrowableService implements Listener {
                 seen.add(i.getEntityId());
             }
         }
-        // placed stationary potions glow for the player who placed them (in their team colour)
+        // placed stationary / detonatable potions glow for the owner's whole team (in their team colour)
         for (Placed pl : placed) {
-            Player owner = Bukkit.getPlayer(pl.thrower);
-            if (owner == null || !pl.display.isValid() || !owner.getWorld().equals(pl.display.getWorld())) continue;
-            veil.set(pl.display, Map.of(owner, SmokeVeil.GLOW), resend);
+            if (!pl.display.isValid()) continue;
+            Map<Player, Integer> glow = new java.util.HashMap<>();
+            for (UUID id : allies(pl)) {
+                Player a = Bukkit.getPlayer(id);
+                if (a != null && a.getWorld().equals(pl.display.getWorld())) glow.put(a, SmokeVeil.GLOW);
+            }
+            if (glow.isEmpty()) continue;
+            veil.set(pl.display, glow, resend);
             seen.add(pl.display.getEntityId());
         }
         for (Integer id : new java.util.ArrayList<>(veil.targets())) if (!seen.contains(id)) veil.forget(id); // gone
