@@ -623,7 +623,7 @@ public final class PackBuilder {
             if (g.name().equals("shop_icon") || g.name().equals("kit_icon") || g.name().equals("play_icon")) { // icon on a 16x24 canvas (a glyph may not rise above its height)
                 java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
                 java.awt.image.BufferedImage tall = new java.awt.image.BufferedImage(16, 24, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-                int top = g.name().equals("shop_icon") ? src.getHeight() : 0; // shop: placed by its ink, not its empty margin
+                int top = g.name().equals("kit_icon") ? 0 : src.getHeight(); // shop / play: placed by their ink // shop: placed by its ink, not its empty margin
                 for (int y = 0; y < src.getHeight() && top == src.getHeight(); y++) {
                     for (int x = 0; x < src.getWidth(); x++) if ((src.getRGB(x, y) >>> 24) != 0) { top = y; break; }
                 }
