@@ -716,3 +716,4 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Change | Detail | Status |
 |---|---|---|
 | Detonatable potion | New utility type: placed like the stationary potion, set off by its owner (right-click the item again), 2 charges, 30 s item cooldown after the first, the last use uses the item up; recalling variant teleports the owner to it; XP bar shows the charges (level number) and the cooldown (bar). Your model, blinker animation, inventory and tooltip icons. See ITEMS.md | 🟡 needs a playtest |
+| Placed potions view range | Stationary and detonatable potions are invisible to players more than 10 blocks away (owner always sees theirs) | 🟡 needs a playtest |

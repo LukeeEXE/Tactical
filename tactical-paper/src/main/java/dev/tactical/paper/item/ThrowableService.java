@@ -484,6 +484,8 @@ public final class ThrowableService implements Listener {
         final ItemStack original; // given back when picked up before the round
         long goesOffAt = -1;
         int critHits; // two critical hits break it
+        /** Players it is drawn for right now. */
+        final java.util.Set<UUID> shownTo = new java.util.HashSet<>();
         /** Detonatable: detonations left (0 for a stationary potion); its owner's item was used up already. */
         int charges;
         boolean consumed;
@@ -542,15 +544,18 @@ public final class ThrowableService implements Listener {
             e.setTransformation(new org.bukkit.util.Transformation(start, new org.joml.Quaternionf().rotateY(yaw),
                     new org.joml.Vector3f(0.7f, 0.7f, 0.7f), new org.joml.Quaternionf()));
             e.setInvisible(true); // no F3+B hitbox (displays still render)
+            e.setVisibleByDefault(false); // only drawn for players near it (see updateVisibility)
             if (team.color() != null) e.setGlowColorOverride(team.color()); // the glow (only its owner sees it) in their team colour
         });
         org.bukkit.entity.Interaction hitbox = at.getWorld().spawn(at, org.bukkit.entity.Interaction.class, h -> {
             h.setInteractionWidth(0.6f);
             h.setInteractionHeight(0.6f);
             h.setPersistent(false);
+            h.setVisibleByDefault(false);
         });
         Placed pl = new Placed(d, p.getUniqueId(), display, hitbox, original);
         placed.add(pl);
+        updateVisibility(pl);
         if (detonatable) {
             pl.charges = d.throwable().stationary().charges();
             deployed.put(p.getUniqueId(), pl);
@@ -678,7 +683,32 @@ public final class ThrowableService implements Listener {
         }
     }
 
+    /** Placed potions are only drawn for players within this many blocks (their owner always sees theirs). */
+    static final double PLACED_VIEW_RANGE = 10;
+
+    /** Shows the placed potion to its owner and to players within {@link #PLACED_VIEW_RANGE}; hides it from the rest. */
+    private void updateVisibility(Placed pl) {
+        if (!pl.display.isValid()) return;
+        Location c = pl.centre();
+        double r2 = PLACED_VIEW_RANGE * PLACED_VIEW_RANGE;
+        for (Player v : c.getWorld().getPlayers()) {
+            boolean see = v.getUniqueId().equals(pl.thrower) || v.getLocation().distanceSquared(c) <= r2;
+            if (see && pl.shownTo.add(v.getUniqueId())) {
+                v.showEntity(plugin, pl.display);
+                v.showEntity(plugin, pl.hitbox);
+            } else if (!see && pl.shownTo.remove(v.getUniqueId())) {
+                v.hideEntity(plugin, pl.display);
+                v.hideEntity(plugin, pl.hitbox);
+            }
+        }
+        pl.shownTo.removeIf(id -> { // left the world / logged out
+            Player v = Bukkit.getPlayer(id);
+            return v == null || !v.getWorld().equals(c.getWorld());
+        });
+    }
+
     private void tickPlaced() {
+        if (now % 4 == 0) for (Placed pl : placed) updateVisibility(pl);
         Iterator<Placed> it = placed.iterator();
         List<Placed> burst = new ArrayList<>();
         while (it.hasNext()) {

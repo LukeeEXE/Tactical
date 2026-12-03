@@ -140,6 +140,10 @@ the radius). The flash screen is a bright cream (#fff8e6).
 Lingering clouds vary their particle colour a little (like vanilla dust); their particles use unmarked copies of the
 dust textures, so the particle shader does not even them out.
 
+## Placed potions: view range
+Stationary and detonatable potions are only drawn for players within 10 blocks of them (checked every 4 ticks); their
+owner always sees their own.
+
 ## Detonatable potions (`type: detonatable_potion`, `items/detonatable_potions.yml`)
 Placed like a stationary potion (right-click a block; same throw animation, glows for its owner, picked back up with a
 left-click before the round, broken by one fully drawn arrow or two critical hits), but it never goes off on its own.
