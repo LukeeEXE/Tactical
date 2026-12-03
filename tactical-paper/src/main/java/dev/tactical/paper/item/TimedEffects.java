@@ -138,6 +138,12 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
         return t != null && t.has(p.getUniqueId(), TimedEffect.Kind.CONSTRAINING);
     }
 
+    /** Whether the player is recalling (its countdown owns the XP bar). */
+    public static boolean recalling(UUID p) {
+        TimedEffects t = instance;
+        return t != null && t.has(p, TimedEffect.Kind.RECALLING);
+    }
+
     /** Tells a constrained player why nothing happened. */
     public static boolean denyConstrained(Player p) {
         if (!constrained(p)) return false;

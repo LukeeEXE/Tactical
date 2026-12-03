@@ -75,7 +75,19 @@ public record ItemDefinition(String id, String type, Material material, String n
      * {@code type: stationary_potion}: right-click to place it; it goes off {@code warning-ticks} (30) after a player it
      * affects (not crouching, in sight) comes within {@code trigger-radius} (3.5), bursting with {@code radius} (5).
      */
-    public record Stationary(double triggerRadius, int warningTicks) {
+    public record Stationary(double triggerRadius, int warningTicks, int charges, int detonateCooldownTicks) {
+        public Stationary(double triggerRadius, int warningTicks) {
+            this(triggerRadius, warningTicks, 0, 0);
+        }
+
+        /**
+         * {@code type: detonatable_potion}: placed like a stationary potion, but it never goes off on its own: its owner
+         * sets it off with a right-click of the item, {@code charges} times (2); after each detonation but the last the
+         * item waits {@code detonate-cooldown-ticks} (600 = 30 s). With a recalling effect it teleports its owner to it.
+         */
+        public boolean detonatable() {
+            return charges > 0;
+        }
     }
 
     public static final String DEFAULT_LINGERING_MODEL = "tactical:timed_lingering";
@@ -608,7 +620,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_SHOT_MODEL = "tactical:shot";
 
     public static final List<String> TYPES = List.of("shot", "timed_potion", "throwable_potion", "timed_lingering_potion",
-            "timed_smoke_potion", "weapon", "potion", "pulsing_potion", "stationary_potion");
+            "timed_smoke_potion", "weapon", "potion", "pulsing_potion", "stationary_potion", "detonatable_potion");
 
     public ItemCategory category() {
         return weapon != null ? ItemCategory.WEAPON : ItemCategory.UTILITY;
@@ -634,7 +646,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     static Optional<ItemDefinition> parse(String id, ConfigNode n) {
         n.warnUnknownKeys(List.of("type", "material", "name", "description", "color", "ring-radius", "trail",
                 "cooldown-ticks", "effects", "model", "fuse-ticks", "prime-ticks", "radius", "cloud-radius", "cloud-ticks",
-                "pulses", "pulse-ticks", "intensity", "trigger-radius", "warning-ticks", "critical", "full-charge-ticks", "enchantments",
+                "pulses", "pulse-ticks", "intensity", "trigger-radius", "warning-ticks", "charges", "detonate-cooldown-ticks", "critical", "full-charge-ticks", "enchantments",
                 "full-charge-damage", "full-charge-speed",
                 "attack-damage", "attack-speed", "arrow-damage-bonus", "offhand", "block"));
         if (!id.matches("[a-z0-9_]{1,64}")) {
@@ -705,6 +717,8 @@ public record ItemDefinition(String id, String type, Material material, String n
                                 n.integer("pulses", 4, 1, 40), n.integer("pulse-ticks", 20, 1, 200), n.number("intensity", 0.66, 0.05, 1), null)
                         : type.equals("stationary_potion") ? new Throw(0, 0, n.number("radius", 5.0, 0.5, 32), true, null, 1, 0, 1.0,
                                 new Stationary(n.number("trigger-radius", 3.5, 0.5, 16), n.integer("warning-ticks", 30, 0, 200)))
+                        : type.equals("detonatable_potion") ? new Throw(0, 0, n.number("radius", 5.0, 0.5, 32), true, null, 1, 0, 1.0,
+                                new Stationary(0, 0, n.integer("charges", 2, 1, 10), n.integer("detonate-cooldown-ticks", 600, 0, 20 * 300)))
                         : null,
                 null));
     }
@@ -737,6 +751,7 @@ public record ItemDefinition(String id, String type, Material material, String n
                 : type.equals("timed_smoke_potion") ? DEFAULT_SMOKE_MODEL
                 : type.equals("pulsing_potion") ? "tactical:pulsing_potion"
                 : type.equals("stationary_potion") ? "tactical:stationary_potion"
+                : type.equals("detonatable_potion") ? "tactical:detonatable_potion"
                 : type.equals("throwable_potion") ? DEFAULT_IMPACT_MODEL : DEFAULT_SHOT_MODEL;
         String m = n.string("model", def).trim().toLowerCase(Locale.ROOT);
         if (m.equals("none") || m.isEmpty()) return null;

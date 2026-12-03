@@ -1,0 +1,47 @@
+# Detonatable potions (type: detonatable_potion). Right-click a block to place it (like a stationary potion); it never
+# goes off on its own. The item stays in your hand as its detonator: right-click again to set it off, 'charges' times
+# (default 2). After a detonation the item waits 'detonate-cooldown-ticks' (default 600 = 30 s) before the next one;
+# the last one uses the item up. Your XP bar shows it while it is placed: the level number is the charges left, the
+# bar fills while the item cools down. It bursts with 'radius' (default 5, same falloff as the other potions).
+# A detonatable with a recalling effect teleports you to it instead of bursting.
+# Like stationary potions it can be picked back up before the round, and is broken by one fully drawn arrow or two
+# critical hits (the item is used up). Sell it in a kit's shop: give: { item: <id> }.
+schema-version: 17
+items:
+  harming_detonatable_potion:
+    type: detonatable_potion
+    material: potion
+    name: "<white>Detonatable Potion of Harming"
+    description:
+      - "Place it, then set it off whenever you want:"
+      - "harms opponents in <white>5 blocks</white>. <white>2</white> detonations,"
+      - "<white>30s</white> apart."
+    radius: 5
+    charges: 2
+    detonate-cooldown-ticks: 600
+    effects:
+      - { type: potion, effect: instant_damage, level: 1, duration-ticks: 1 }
+  slowness_detonatable_potion:
+    type: detonatable_potion
+    material: potion
+    name: "<white>Detonatable Potion of Slowness"
+    description:
+      - "Place it, then set it off whenever you want:"
+      - "slows opponents in <white>5 blocks</white> for <white><duration></white>."
+      - "<white>2</white> detonations, <white>30s</white> apart."
+    radius: 5
+    charges: 2
+    detonate-cooldown-ticks: 600
+    effects:
+      - { type: potion, effect: slowness, level: 2, duration-ticks: 100 }
+  recalling_detonatable_potion:
+    type: detonatable_potion
+    material: potion
+    name: "<white>Detonatable Potion of Recalling"
+    description:
+      - "Place it, then right-click again to teleport"
+      - "straight to it. <white>2</white> teleports, <white>30s</white> apart."
+    charges: 2
+    detonate-cooldown-ticks: 600
+    effects:
+      - { type: recalling, duration-ticks: 200 }

@@ -119,6 +119,7 @@ public final class ThrowableService implements Listener {
         this.veil = new SmokeVeil(plugin);
         this.matches = matches;
         this.items = items;
+        beforeRoundEndReconcile = this::consumeDeployed;
     }
 
     void start() {
@@ -170,6 +171,15 @@ public final class ThrowableService implements Listener {
         e.setCancelled(true);
         if (TimedEffects.denyConstrained(p)) return; // constraining: no utility
         if (d.throwable().stationary() != null) { // placed: also before the round (buy phase and countdown)
+            boolean right = a == Action.RIGHT_CLICK_AIR || a == Action.RIGHT_CLICK_BLOCK;
+            Placed mine = deployed.get(p.getUniqueId());
+            if (mine != null && d.throwable().stationary().detonatable()) { // the item is now its detonator
+                if (!right) return;
+                if (mine.def.id().equals(d.id())) detonate(p, mine);
+                else dev.tactical.paper.hud.ActionBars.status(p, net.kyori.adventure.text.Component.text(
+                        "You already have a detonatable potion placed", net.kyori.adventure.text.format.NamedTextColor.RED), 30);
+                return;
+            }
             if (a == Action.RIGHT_CLICK_BLOCK && placeMatchOf(p) != null) place(p, d, item, e.getClickedBlock(), e.getBlockFace());
             return;
         }
@@ -325,6 +335,7 @@ public final class ThrowableService implements Listener {
         tickSmokes();
         tickPulses();
         tickPlaced();
+        tickDeployed();
         Iterator<Live> li = live.iterator();
         while (li.hasNext()) {
             Live l = li.next();
@@ -473,6 +484,13 @@ public final class ThrowableService implements Listener {
         final ItemStack original; // given back when picked up before the round
         long goesOffAt = -1;
         int critHits; // two critical hits break it
+        /** Detonatable: detonations left (0 for a stationary potion); its owner's item was used up already. */
+        int charges;
+        boolean consumed;
+
+        boolean detonatable() {
+            return def.throwable().stationary().detonatable();
+        }
 
         Placed(ItemDefinition def, UUID thrower, org.bukkit.entity.ItemDisplay display, org.bukkit.entity.Interaction hitbox, ItemStack original) {
             this.def = def;
@@ -505,7 +523,9 @@ public final class ThrowableService implements Listener {
         ItemStack look = item.clone();
         look.setAmount(1);
         ItemStack original = look.clone();
-        look.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key("tactical", "stationary_placed")); // the placed 3D model, tinted
+        boolean detonatable = d.throwable().stationary().detonatable();
+        look.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key("tactical",
+                detonatable ? "detonatable_placed" : "stationary_placed")); // the placed 3D model, tinted
         Location spawnAt = at.clone().add(0, 0.5, 0); // the model's floor (y 0) sits on the block below
         spawnAt.setYaw(0); // turned by the transformation instead, so the throw offsets below are in world axes
         float yaw = (float) Math.toRadians(ThreadLocalRandom.current().nextFloat() * 360f);
@@ -529,7 +549,12 @@ public final class ThrowableService implements Listener {
             h.setInteractionHeight(0.6f);
             h.setPersistent(false);
         });
-        placed.add(new Placed(d, p.getUniqueId(), display, hitbox, original));
+        Placed pl = new Placed(d, p.getUniqueId(), display, hitbox, original);
+        placed.add(pl);
+        if (detonatable) {
+            pl.charges = d.throwable().stationary().charges();
+            deployed.put(p.getUniqueId(), pl);
+        }
         Bukkit.getScheduler().runTaskLater(plugin, () -> { // up the arc, tumbling
             if (!display.isValid()) return;
             display.setInterpolationDelay(0);
@@ -547,8 +572,110 @@ public final class ThrowableService implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (display.isValid()) display.getWorld().playSound(display.getLocation(), Sound.BLOCK_GLASS_HIT, SoundCategory.PLAYERS, 0.9f, 1.3f);
         }, 10L);
-        item.setAmount(item.getAmount() - 1);
+        if (!detonatable) item.setAmount(item.getAmount() - 1); // a detonatable stays in the hand as its detonator
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 0.7f, 0.8f);
+    }
+
+    // ------------------------------------------------------------------ detonatable potions
+
+    /** Owner -> their placed detonatable potion (one at a time). */
+    private final Map<UUID, Placed> deployed = new HashMap<>();
+
+    /** Called for each survivor just before the shop reconciles at round end: a placed detonatable's item is used up. */
+    public static volatile java.util.function.Consumer<Player> beforeRoundEndReconcile = p -> { };
+
+    private void consumeDeployed(Player p) {
+        Placed pl = deployed.get(p.getUniqueId());
+        if (pl != null) endDeployment(pl);
+    }
+
+    /** The detonatable is gone (used, broken, round over): its owner's item is used up, the XP bar is theirs again. */
+    private void endDeployment(Placed pl) {
+        if (!pl.detonatable()) return;
+        deployed.remove(pl.thrower, pl);
+        Player p = Bukkit.getPlayer(pl.thrower);
+        if (p == null) return;
+        restoreXp(p);
+        if (pl.consumed) return;
+        pl.consumed = true;
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        for (int s = 0; s <= 40; s++) {
+            ItemStack it = inv.getItem(s);
+            if (it == null || !items.definitionOf(it).map(x -> x.id().equals(pl.def.id())).orElse(false)) continue;
+            it.setAmount(it.getAmount() - 1);
+            inv.setItem(s, it.getAmount() > 0 ? it : null);
+            break;
+        }
+        p.setCooldown(ItemService.detonateGroup(pl.def), 0);
+    }
+
+    private static void restoreXp(Player p) {
+        if (!TimedEffects.recalling(p.getUniqueId())) p.sendExperienceChange(p.getExp(), p.getLevel());
+    }
+
+    private static boolean recalls(ItemDefinition d) {
+        for (ItemEffect e : d.effects()) if (e instanceof TimedEffect te && te.kind() == TimedEffect.Kind.RECALLING) return true;
+        return false;
+    }
+
+    /**
+     * The owner sets their detonatable off: it bursts where it stands (a recalling one teleports them to it instead).
+     * After the first detonation the item waits its cooldown; the last one uses it up.
+     */
+    private void detonate(Player p, Placed pl) {
+        GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+        if (m == null || !m.state().isRoundActive() || m.flow().isPaused()) {
+            dev.tactical.paper.hud.ActionBars.status(p, net.kyori.adventure.text.Component.text(
+                    "It can be set off once the round has started", net.kyori.adventure.text.format.NamedTextColor.RED), 30);
+            return;
+        }
+        if (!m.flow().participant(p.getUniqueId()).map(Participant::active).orElse(false)) return;
+        net.kyori.adventure.key.Key group = ItemService.detonateGroup(pl.def);
+        if (p.getCooldown(group) > 0) return; // still waiting (the item shows its cooldown)
+        if (!pl.display.isValid()) return;
+        pl.charges--;
+        Location c = pl.centre();
+        if (recalls(pl.def)) { // straight to it
+            Location to = pl.hitbox.getLocation().clone();
+            to.setYaw(p.getLocation().getYaw());
+            to.setPitch(p.getLocation().getPitch());
+            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1f, 0.8f);
+            p.setFallDistance(0);
+            p.teleport(to);
+            p.getWorld().playSound(to, Sound.ENTITY_ENDERMAN_TELEPORT, SoundCategory.PLAYERS, 1f, 1.2f);
+            c.getWorld().spawnParticle(org.bukkit.Particle.PORTAL, c, 30, 0.3, 0.4, 0.3, 0.4);
+        } else {
+            explode(c, pl.def, pl.thrower);
+        }
+        if (pl.charges <= 0) {
+            placed.remove(pl);
+            pl.remove();
+            endDeployment(pl);
+        } else {
+            p.setCooldown(group, Math.max(1, pl.def.throwable().stationary().detonateCooldownTicks()));
+            pl.display.getWorld().playSound(c, "tactical:effect.proximity_double_bleep", SoundCategory.PLAYERS, 0.8f, 0.8f);
+        }
+    }
+
+    /**
+     * The owner's XP bar shows their placed detonatable: the level number is the charges left, the bar fills up while
+     * the item cools down (full = ready). A recall countdown keeps the bar while it runs.
+     */
+    private void tickDeployed() {
+        if (now % 2 != 0) return;
+        for (Map.Entry<UUID, Placed> en : List.copyOf(deployed.entrySet())) {
+            Player p = Bukkit.getPlayer(en.getKey());
+            if (p == null) {
+                deployed.remove(en.getKey());
+                continue;
+            }
+            if (TimedEffects.recalling(p.getUniqueId())) continue;
+            Placed pl = en.getValue();
+            int total = Math.max(1, pl.def.throwable().stationary().detonateCooldownTicks());
+            int left = p.getCooldown(ItemService.detonateGroup(pl.def));
+            float bar = left > 0 ? Math.max(0f, Math.min(1f, 1f - left / (float) total)) : 1f;
+            p.sendExperienceChange(bar, pl.charges);
+        }
     }
 
     private void tickPlaced() {
@@ -560,14 +687,17 @@ public final class ThrowableService implements Listener {
             if (m == null || !placeable(m.state()) || !pl.display.isValid()) { // round over: gone
                 pl.remove();
                 it.remove();
+                endDeployment(pl);
                 continue;
             }
             if (!m.state().isRoundActive() || m.flow().isPaused()) continue; // before the round: it waits
             if (hitByFullArrow(pl)) { // one fully drawn arrow breaks it
                 it.remove();
                 shatter(pl);
+                endDeployment(pl);
                 continue;
             }
+            if (pl.detonatable()) continue; // only its owner sets it off
             if (pl.goesOffAt >= 0) {
                 if (now == pl.goesOffAt - pl.def.throwable().stationary().warningTicks() + 4) beep(pl); // the second bleep
                 if (now >= pl.goesOffAt) {
@@ -663,6 +793,7 @@ public final class ThrowableService implements Listener {
             if (++pl.critHits >= 2) {
                 placed.remove(pl);
                 shatter(pl);
+                endDeployment(pl);
             } else {
                 p.getWorld().playSound(pl.centre(), Sound.BLOCK_GLASS_HIT, SoundCategory.PLAYERS, 1f, 0.9f);
                 p.getWorld().spawnParticle(org.bukkit.Particle.CRIT, pl.centre(), 6, 0.15, 0.15, 0.15, 0.1);
@@ -677,7 +808,12 @@ public final class ThrowableService implements Listener {
         }
         placed.remove(pl);
         pl.remove();
-        p.getInventory().addItem(pl.original.clone()).values().forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
+        if (pl.detonatable()) { // never used up: it is simply not placed any more
+            deployed.remove(pl.thrower, pl);
+            restoreXp(p);
+        } else {
+            p.getInventory().addItem(pl.original.clone()).values().forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
+        }
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 1.2f);
     }
 

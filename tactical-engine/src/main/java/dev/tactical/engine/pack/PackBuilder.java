@@ -733,7 +733,7 @@ public final class PackBuilder {
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         // Pulsing potion (tactical:pulsing_potion) and stationary potion (tactical:stationary_potion, in the inventory):
         // tinted liquid + bottle; the placed stationary potion is its own 3D model (tactical:stationary_placed).
-        for (String id : new String[]{"pulsing_potion", "stationary_potion"}) {
+        for (String id : new String[]{"pulsing_potion", "stationary_potion", "detonatable_potion"}) {
             files.put("assets/tactical/textures/item/" + id + "_overlay.png", bundled("pack/gui/" + id + "_overlay.png"));
             files.put("assets/tactical/textures/item/" + id + ".png", bundled("pack/gui/" + id + ".png"));
             files.put("assets/tactical/models/item/" + id + ".json", ("{\"parent\":\"minecraft:item/generated\",\"textures\":{"
@@ -745,6 +745,14 @@ public final class PackBuilder {
         }
         files.put("assets/tactical/textures/item/stationary_texture.png", bundled("pack/stationary/stationary_texture.png"));
         files.put("assets/tactical/models/item/stationary_placed.json", bundled("pack/stationary/stationary_placed.json"));
+        // Placed detonatable potion (tactical:detonatable_placed): its own model, liquid tinted, animated blinker light.
+        files.put("assets/tactical/textures/item/triggerable_texture.png", bundled("pack/detonatable/triggerable_texture.png"));
+        files.put("assets/tactical/textures/item/detonatable_blinker.png", bundled("pack/detonatable/blinker.png"));
+        files.put("assets/tactical/textures/item/detonatable_blinker.png.mcmeta", bundled("pack/detonatable/blinker.png.mcmeta"));
+        files.put("assets/tactical/models/item/detonatable_placed.json", bundled("pack/detonatable/detonatable_placed.json"));
+        files.put("assets/tactical/items/detonatable_placed.json", ("{\"model\":{\"type\":\"minecraft:model\","
+                + "\"model\":\"tactical:item/detonatable_placed\",\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]}}")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         files.put("assets/tactical/items/stationary_placed.json", ("{\"model\":{\"type\":\"minecraft:model\","
                 + "\"model\":\"tactical:item/stationary_placed\",\"tints\":[{\"type\":\"minecraft:potion\",\"default\":-13083194}]}}")
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));

@@ -367,6 +367,7 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                 shop.recordChanges(changes);
                 for (Player p : match.onlinePlayers()) {
                     if (survivors.contains(p.getUniqueId())) {
+                        dev.tactical.paper.item.ThrowableService.beforeRoundEndReconcile.accept(p); // placed detonatable: used up
                         shop.reconcile(p);
                         shop.rememberLayout(p); // includes changes made during the round
                     }

@@ -139,3 +139,21 @@ the radius). The flash screen is a bright cream (#fff8e6).
 
 Lingering clouds vary their particle colour a little (like vanilla dust); their particles use unmarked copies of the
 dust textures, so the particle shader does not even them out.
+
+## Detonatable potions (`type: detonatable_potion`, `items/detonatable_potions.yml`)
+Placed like a stationary potion (right-click a block; same throw animation, glows for its owner, picked back up with a
+left-click before the round, broken by one fully drawn arrow or two critical hits), but it never goes off on its own.
+
+- **Detonating:** the item stays in your hand as the detonator: right-click it again (round live, alive) to set it off.
+  It bursts with `radius` (default 5) like the other potions.
+- **Charges:** `charges` (default 2). After a detonation the item waits `detonate-cooldown-ticks` (default 600 = 30 s,
+  shown as the item's cooldown) before the next one; the last detonation uses the item up. Only one placed at a time.
+- **XP bar:** while it is placed, the XP level number shows the charges left and the bar fills up while the item cools
+  down (full = ready). A recall countdown takes the bar over while it runs.
+- **Recalling:** a detonatable with a `recalling` effect teleports its owner straight to it instead of bursting.
+- **Used up:** when the last charge is used, when it is broken, or at the end of the round (a placed detonatable never
+  comes back next round).
+- Defaults: `harming_detonatable_potion`, `slowness_detonatable_potion`, `recalling_detonatable_potion` (not in any kit
+  shop yet: add them with the kit editor or `give: { item: <id> }`).
+- Art: inventory icon `detonatable_potion` (+ tinted overlay), tooltip icons, placed model `detonatable_placed` with the
+  animated blinker light (liquid tinted with the effect colour).

@@ -56,6 +56,15 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class ItemService implements Service, Listener {
 
     public static final Key SHOT_COOLDOWN_GROUP = Key.key("tactical", "shot");
+
+    /** Detonatable potions have their own cooldown group (their 30 s wait between detonations blocks only them). */
+    public static Key detonateGroup(ItemDefinition d) {
+        return Key.key("tactical", "detonate_" + d.id());
+    }
+
+    static boolean detonatable(ItemDefinition d) {
+        return d.throwable() != null && d.throwable().stationary() != null && d.throwable().stationary().detonatable();
+    }
     private static final MiniMessage MM = MiniMessage.miniMessage();
 
     private final Plugin plugin;
@@ -279,7 +288,7 @@ public final class ItemService implements Service, Listener {
         if (!d.type().equals("potion")) item.unsetData(DataComponentTypes.CONSUMABLE); // a potion-looking shot must not be drunk
         item.setData(DataComponentTypes.MAX_STACK_SIZE, 16);
         item.setData(DataComponentTypes.USE_COOLDOWN, UseCooldown.useCooldown(Math.max(0.05f, d.cooldownTicks() / 20f))
-                .cooldownGroup(SHOT_COOLDOWN_GROUP).build());
+                .cooldownGroup(detonatable(d) ? detonateGroup(d) : SHOT_COOLDOWN_GROUP).build());
         if (d.material() == org.bukkit.Material.POTION || d.material() == org.bukkit.Material.SPLASH_POTION
                 || d.material() == org.bukkit.Material.LINGERING_POTION) {
             PotionContents.Builder pc = PotionContents.potionContents().customColor(Color.fromRGB(d.color().value()));
@@ -294,7 +303,9 @@ public final class ItemService implements Service, Listener {
         }
         if (d.model() != null) item.setData(DataComponentTypes.ITEM_MODEL, net.kyori.adventure.key.Key.key(d.model()));
         item.lore(ItemLore.lines(d.category(), description(d), d.throwable() != null
-                ? (d.throwable().stationary() != null ? List.of(ItemLore.Usage.RIGHT_CLICK_PLACE)
+                ? (d.throwable().stationary() != null && d.throwable().stationary().detonatable()
+                        ? List.of(ItemLore.Usage.RIGHT_CLICK_PLACE, ItemLore.Usage.RIGHT_CLICK_DETONATE)
+                : d.throwable().stationary() != null ? List.of(ItemLore.Usage.RIGHT_CLICK_PLACE)
                 : !d.throwable().primable() ? List.of(ItemLore.Usage.RIGHT_CLICK_THROW)
                         : List.of(ItemLore.Usage.RIGHT_CLICK_THROW, ItemLore.Usage.LEFT_CLICK_PRIME))
                 : vanillaThrown(d) ? List.of(ItemLore.Usage.RIGHT_CLICK_THROW)

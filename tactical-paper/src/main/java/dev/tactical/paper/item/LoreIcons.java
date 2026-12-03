@@ -30,6 +30,7 @@ public final class LoreIcons {
                     : new char[]{HudGlyphs.LORE_POTION, HudGlyphs.LORE_POTION_OVERLAY};
             case "pulsing_potion" -> new char[]{HudGlyphs.LORE_PULSING, HudGlyphs.LORE_PULSING_OVERLAY};
             case "stationary_potion" -> new char[]{HudGlyphs.LORE_STATIONARY, HudGlyphs.LORE_STATIONARY_OVERLAY};
+            case "detonatable_potion" -> new char[]{HudGlyphs.LORE_DETONATABLE, HudGlyphs.LORE_DETONATABLE_OVERLAY};
             case "throwable_potion" -> d.name().contains("Splash") || d.id().contains("splash")
                     ? new char[]{HudGlyphs.LORE_SPLASH, HudGlyphs.LORE_SPLASH_OVERLAY}
                     : new char[]{HudGlyphs.LORE_THROWABLE, HudGlyphs.LORE_THROWABLE_OVERLAY};

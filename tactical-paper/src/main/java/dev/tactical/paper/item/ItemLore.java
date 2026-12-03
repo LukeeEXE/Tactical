@@ -46,6 +46,7 @@ public final class ItemLore {
         LEFT_CLICK_PRIME(HudGlyphs.MOUSE_LEFT, "Left-Click to Light the Fuse"),
         RIGHT_CLICK_DRINK(HudGlyphs.MOUSE_RIGHT, "Right-Click to Drink"),
         RIGHT_CLICK_PLACE(HudGlyphs.MOUSE_RIGHT, "Right-Click to Place"),
+        RIGHT_CLICK_DETONATE(HudGlyphs.MOUSE_RIGHT, "Right-Click again to Detonate"),
         RIGHT_CLICK_EAT(HudGlyphs.MOUSE_RIGHT, "Right-Click to Eat"),
         LEFT_CLICK_BREAK(HudGlyphs.MOUSE_LEFT, "Left-Click to Break Blocks"),
         HOLD_RIGHT_CLICK_PLANT(HudGlyphs.MOUSE_RIGHT, "Hold Right-Click on a Bomb Site to Plant");
