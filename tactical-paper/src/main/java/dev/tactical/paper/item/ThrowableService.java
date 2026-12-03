@@ -684,7 +684,7 @@ public final class ThrowableService implements Listener {
     }
 
     /** Placed potions are only drawn for players within this many blocks (their owner always sees theirs). */
-    static final double PLACED_VIEW_RANGE = 10;
+    static final double PLACED_VIEW_RANGE = 15;
 
     /** Shows the placed potion to its owner and to players within {@link #PLACED_VIEW_RANGE}; hides it from the rest. */
     private void updateVisibility(Placed pl) {

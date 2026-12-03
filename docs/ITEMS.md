@@ -141,7 +141,7 @@ Lingering clouds vary their particle colour a little (like vanilla dust); their 
 dust textures, so the particle shader does not even them out.
 
 ## Placed potions: view range
-Stationary and detonatable potions are only drawn for players within 10 blocks of them (checked every 4 ticks); their
+Stationary and detonatable potions are only drawn for players within 15 blocks of them (checked every 4 ticks); their
 owner always sees their own.
 
 ## Detonatable potions (`type: detonatable_potion`, `items/detonatable_potions.yml`)
