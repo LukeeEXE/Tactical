@@ -68,6 +68,8 @@ public final class TacticalPlugin extends JavaPlugin {
         HotbarItems hotbar = new HotbarItems(this, icons);
         // Order matters: these hooks run after ArenaService's, so they act on the freshly placed players.
         StatsTracker statsTracker = services.register(StatsTracker.class, new StatsTracker(this, matches));
+        dev.tactical.paper.social.IgnoreService ignores = services.register(dev.tactical.paper.social.IgnoreService.class,
+                new dev.tactical.paper.social.IgnoreService(this, db, players));
         dev.tactical.paper.queue.MmrService mmr = services.register(dev.tactical.paper.queue.MmrService.class,
                 new dev.tactical.paper.queue.MmrService(this, db, matches, statsTracker, getLogger()));
         dev.tactical.paper.queue.QueueService queue = services.register(dev.tactical.paper.queue.QueueService.class,
@@ -109,9 +111,9 @@ public final class TacticalPlugin extends JavaPlugin {
         GameCommand command = new GameCommand(config, matches, recorders, audit, messages, tasks, getPluginMeta().getVersion(),
                 maps, List.of(mapCommands::attach, new PackCommands(pack, audit, tasks)::attach, items::attach, kitEditor::attach));
         dev.tactical.paper.match.ForfeitService forfeit = new dev.tactical.paper.match.ForfeitService(this, matches);
-        dev.tactical.paper.chat.MatchChat chat = new dev.tactical.paper.chat.MatchChat(matches);
+        dev.tactical.paper.chat.MatchChat chat = new dev.tactical.paper.chat.MatchChat(matches, ignores::ignores);
         getServer().getPluginManager().registerEvents(chat, this);
-        enableVoice(matches);
+        enableVoice(matches, ignores);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             event.registrar().register(command.build(), "Tactical shooter commands", List.of("tactical"));
             event.registrar().register(forfeit.build(), "Vote with your team to forfeit the match");
@@ -119,6 +121,8 @@ public final class TacticalPlugin extends JavaPlugin {
             event.registrar().register(dev.tactical.paper.hud.KillFeed.command(), "Show eliminations in chat, on screen or both");
             event.registrar().register(chat.allCommand(), "Send a message to everyone in your match");
             event.registrar().register(queue.command(), "Queue for a match", List.of("queue"));
+            for (var node : ignores.commands()) event.registrar().register(node, node.getLiteral().equals("ignore")
+                    ? "Ignore a player: no chat, invites or voice from them" : "Stop ignoring a player");
         });
         getLogger().info("Tactical enabled in " + (System.currentTimeMillis() - start) + " ms");
     }
@@ -126,13 +130,13 @@ public final class TacticalPlugin extends JavaPlugin {
     private Object voice;
 
     /** Team voice groups when Simple Voice Chat is installed (its classes are only touched then). */
-    private void enableVoice(MatchService matches) {
+    private void enableVoice(MatchService matches, dev.tactical.paper.social.IgnoreService ignores) {
         if (getServer().getPluginManager().getPlugin("voicechat") == null) {
             getLogger().info("Simple Voice Chat is not installed: no team voice");
             return;
         }
         try {
-            dev.tactical.paper.voice.MatchVoice v = new dev.tactical.paper.voice.MatchVoice(this, matches);
+            dev.tactical.paper.voice.MatchVoice v = new dev.tactical.paper.voice.MatchVoice(this, matches, ignores::ignores);
             if (v.enable()) {
                 voice = v;
                 getLogger().info("Simple Voice Chat found: team voice groups enabled");

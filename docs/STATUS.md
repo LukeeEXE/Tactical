@@ -673,3 +673,9 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Solver | Groups (parties) stay on one team; among the possible teams the closest average hidden rating is picked; the longest-waiting group is always in; a rating window widens with waiting time (open after 90 s). See ARCHITECTURE §5.4 | ✅ unit + fuzz tests |
 | Hidden MMR | Per player per mode (`player_mmr`, DB migration V2), Elo-style with a ±25% performance factor and faster placement (first 10 matches). Updated after real matches that ended normally or by forfeit | ✅ unit tests; 🟡 live update needs a real match |
 | Map | Random published, enabled map from the mode's pool (map vote comes in 4.4) | ✅ |
+
+### Voice icon and /ignore
+| Change | Detail | Status |
+|---|---|---|
+| Voice status icon | The resource pack makes Simple Voice Chat's own-status HUD icon (bottom left: microphone, whisper, muted, voice off, disconnected) transparent, plus the muted / voice-off icons over name tags. The icon is drawn by the client mod, so the server cannot switch it per area: it is hidden everywhere, also in matches. There the group HUD (teammates' heads, outlined while talking) still shows who is talking | 🟡 needs a client test with the mod |
+| `/ignore <player>` | Works for online players and anyone who has played here. Hides their messages from you (lobby chat, team and all chat, `/msg` `/tell` `/w`; they are told they cannot message you), mutes them in voice chat for you, and blocks their party invites (used by parties, 4.2). They are not told they are ignored. `/ignore` or `/ignore list` shows the list, `/unignore <player>` undoes it. Up to 200; stored in `player_ignores` (DB migration V3) | 🟡 needs two players |

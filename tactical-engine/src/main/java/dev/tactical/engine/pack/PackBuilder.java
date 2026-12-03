@@ -106,6 +106,10 @@ public final class PackBuilder {
                 files.put("assets/minecraft/textures/gui/sprites/hud/heart/withered_" + kind + v + ".png", clear);
             }
         }
+        // Simple Voice Chat's own-status HUD icon (bottom left: microphone / muted / voice off / disconnected) is hidden:
+        // voice only works in match team groups, and there the group HUD already shows who is talking
+        byte[] clear16 = transparentPng(16, 16);
+        for (String icon : SVC_HUD_ICONS) files.put("assets/voicechat/textures/icons/" + icon + ".png", clear16);
         generateConstructionBlock(files);
         addNegativeSpaceFont(files, issues);
         generateVerticalOffsetFonts(files);
@@ -424,6 +428,10 @@ public final class PackBuilder {
      * them straight to the listener without distance falloff). Names: vanilla effect ids (harming = instant_damage)
      * and the custom effects (cleansing, flashing, knockback).
      */
+    /** Simple Voice Chat sprites drawn only as the player's own status icon on the HUD. */
+    static final List<String> SVC_HUD_ICONS = List.of("microphone", "microphone_whisper", "microphone_off",
+            "microphone_forced_off", "speaker_off", "speaker_forced_off", "disconnected");
+
     public static final List<String> EFFECT_SOUNDS = List.of("blindness", "cleansing", "flashing", "glowing", "harming",
             "jump_boost", "knockback", "mining_fatigue", "poison", "regeneration", "speed", "weakness", "suppression",
             "suppression_end", "suppression_ring_loop", "constraining", "freezing", "illusion", "vulnerability", "weaving",

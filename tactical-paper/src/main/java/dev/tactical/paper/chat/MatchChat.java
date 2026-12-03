@@ -21,15 +21,18 @@ import org.bukkit.event.Listener;
 
 /**
  * Chat inside a match: what a player types goes to their own team ("[Team]"); starting the message with {@code !}
- * (or using {@code /all <message>}) sends it to everyone in the match ("[All]"). Players outside matches chat as
+ * (or using {@code /all <message>}) sends it to everyone in the match ("[All]"). Nobody sees messages from a player they ignore. Players outside matches chat as
  * usual and never see match chat. The console always sees everything.
  */
 public final class MatchChat implements Listener {
 
     private final MatchService matches;
+    /** (viewer, sender): the viewer ignores the sender, so never sees their messages. */
+    private final java.util.function.BiPredicate<java.util.UUID, java.util.UUID> ignores;
 
-    public MatchChat(MatchService matches) {
+    public MatchChat(MatchService matches, java.util.function.BiPredicate<java.util.UUID, java.util.UUID> ignores) {
         this.matches = matches;
+        this.ignores = ignores;
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -39,7 +42,8 @@ public final class MatchChat implements Listener {
         MatchMember me = m == null ? null : m.member(sender.getUniqueId()).orElse(null);
         if (me == null) {
             // lobby chat: players in a match do not get it
-            e.viewers().removeIf(a -> a instanceof Player p && matches.matchOf(p.getUniqueId()).isPresent());
+            e.viewers().removeIf(a -> a instanceof Player p && (matches.matchOf(p.getUniqueId()).isPresent()
+                    || ignores.test(p.getUniqueId(), sender.getUniqueId())));
             return;
         }
         String plain = PlainTextComponentSerializer.plainText().serialize(e.message());
@@ -49,6 +53,7 @@ public final class MatchChat implements Listener {
         e.viewers().add(Bukkit.getConsoleSender());
         for (Player p : m.onlinePlayers()) {
             MatchMember other = m.member(p.getUniqueId()).orElse(null);
+            if (ignores.test(p.getUniqueId(), sender.getUniqueId())) continue;
             if (all || (other != null && other.team() == me.team())) e.viewers().add(p);
         }
         Component line = format(me, sender.getName(), message, all);
@@ -68,7 +73,7 @@ public final class MatchChat implements Listener {
                         return 0;
                     }
                     Component line = format(me, p.getName(), Component.text(StringArgumentType.getString(ctx, "message")), true);
-                    for (Player t : m.onlinePlayers()) t.sendMessage(line);
+                    for (Player t : m.onlinePlayers()) if (!ignores.test(t.getUniqueId(), p.getUniqueId())) t.sendMessage(line);
                     Bukkit.getConsoleSender().sendMessage(line);
                     return 1;
                 }))

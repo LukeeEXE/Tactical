@@ -53,9 +53,13 @@ public final class MatchVoice implements VoicechatPlugin, MatchLifecycleHook {
     private static final SecureRandom RANDOM = new SecureRandom();
     private BukkitTask task;
 
-    public MatchVoice(Plugin plugin, MatchService matches) {
+    /** (listener, speaker): the listener ignores the speaker, so never hears them. */
+    private final java.util.function.BiPredicate<UUID, UUID> ignores;
+
+    public MatchVoice(Plugin plugin, MatchService matches, java.util.function.BiPredicate<UUID, UUID> ignores) {
         this.plugin = plugin;
         this.matches = matches;
+        this.ignores = ignores;
     }
 
     /** Registers with Simple Voice Chat; false when its service is not there. */
@@ -89,6 +93,17 @@ public final class MatchVoice implements VoicechatPlugin, MatchLifecycleHook {
             VoicechatConnection sender = e.getSenderConnection();
             if (sender == null || sender.getGroup() == null) e.cancel();
         });
+        // ignored players are muted for whoever ignores them (each receiver gets its own sound packet)
+        events.registerEvent(de.maxhenkel.voicechat.api.events.StaticSoundPacketEvent.class, this::muteIgnored);
+        events.registerEvent(de.maxhenkel.voicechat.api.events.EntitySoundPacketEvent.class, this::muteIgnored);
+        events.registerEvent(de.maxhenkel.voicechat.api.events.LocationalSoundPacketEvent.class, this::muteIgnored);
+    }
+
+    private void muteIgnored(de.maxhenkel.voicechat.api.events.SoundPacketEvent<?> e) {
+        VoicechatConnection from = e.getSenderConnection();
+        VoicechatConnection to = e.getReceiverConnection();
+        if (from == null || to == null) return;
+        if (ignores.test(to.getPlayer().getUuid(), from.getPlayer().getUuid())) e.cancel();
     }
 
     // ------------------------------------------------------------------ players cannot pick their own group
