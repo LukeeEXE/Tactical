@@ -81,6 +81,18 @@ public final class TacticalPlugin extends JavaPlugin {
         dev.tactical.paper.social.FriendService friends = services.register(dev.tactical.paper.social.FriendService.class,
                 new dev.tactical.paper.social.FriendService(this, db, players, ignores, menus));
         friends.setMenuContext(dev.tactical.paper.social.FriendService.menuContext(icons, matches, queue, afk, spectate, arena, config));
+        dev.tactical.paper.social.PartyService parties = services.register(dev.tactical.paper.social.PartyService.class,
+                new dev.tactical.paper.social.PartyService(this, matches, queue, ignores, menus));
+        parties.wire(friends, spectate);
+        services.register(dev.tactical.paper.lobby.LobbyHotbar.class, new dev.tactical.paper.lobby.LobbyHotbar(this)).setActions(
+                new dev.tactical.paper.lobby.LobbyHotbar.Actions(
+                        id -> matches.matchOf(id).isEmpty() && !spectate.isSpectating(id),
+                        id -> queue.entryOf(id).isPresent(),
+                        queue::openMenu, friends::openMenu,
+                        p -> {
+                            if (!queue.leave(p)) p.sendMessage(net.kyori.adventure.text.Component.text("You are not in a queue.",
+                                    net.kyori.adventure.text.format.NamedTextColor.RED));
+                        }));
         dev.tactical.paper.hud.DamageMemory damageMemory = new dev.tactical.paper.hud.DamageMemory(matches);
         services.register(dev.tactical.paper.hud.NametagService.class, new dev.tactical.paper.hud.NametagService(this, matches, damageMemory));
         services.register(dev.tactical.paper.hud.PingService.class, new dev.tactical.paper.hud.PingService(this, matches));
@@ -138,6 +150,7 @@ public final class TacticalPlugin extends JavaPlugin {
                 }
             }
             event.registrar().register(spectate.command(friends::areFriends), "Spectate a friend's match, or leave");
+            event.registrar().register(parties.command(), "Parties: menu, invite, accept, deny, leave, kick, disband, teleport", List.of("p"));
         });
         getLogger().info("Tactical enabled in " + (System.currentTimeMillis() - start) + " ms");
     }

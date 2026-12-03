@@ -52,6 +52,17 @@ import java.util.logging.Logger;
  */
 public final class QueueService implements Service, Listener {
 
+    /** Who queues when a player presses PLAY: the players, or a reason why they cannot. */
+    public record Group(List<Player> players, String refusal) {
+    }
+
+    private java.util.function.Function<Player, Group> groups = p -> new Group(List.of(p), null);
+
+    /** Parties: decides who queues with a player (set by the party service). */
+    public void setGroups(java.util.function.Function<Player, Group> groups) {
+        this.groups = groups;
+    }
+
     /** A queued group (solo player or party). */
     public record Entry(UUID id, String mode, List<UUID> players, long queuedAt) {
     }
@@ -131,9 +142,32 @@ public final class QueueService implements Service, Listener {
 
     // ------------------------------------------------------------------ joining and leaving
 
-    /** Queues the player (alone). */
+    /** Queues the player, with their party when they lead one. */
     public boolean join(Player p, String mode) {
-        return joinGroup(List.of(p), mode, p);
+        Group g = groups.apply(p);
+        if (g.refusal() != null) {
+            p.sendMessage(Component.text(g.refusal(), NamedTextColor.RED));
+            return false;
+        }
+        return joinGroup(g.players(), mode, p);
+    }
+
+    /** Takes the player's whole group out of the queue, telling everyone in it why. */
+    public void cancel(UUID player, String reason) {
+        Entry e = byPlayer.get(player);
+        if (e == null) return;
+        remove(player, true);
+        for (UUID id : e.players()) {
+            Player o = Bukkit.getPlayer(id);
+            if (o == null) continue;
+            o.sendActionBar(Component.empty());
+            o.sendMessage(Component.text(reason, NamedTextColor.GRAY));
+        }
+        menus.refreshWhere(m -> m instanceof QueueMenu);
+    }
+
+    public void openMenu(Player p) {
+        menus.open(p, new QueueMenu());
     }
 
     /** Queues players together: they will always be on the same team. Moves them if already queued. */
@@ -361,7 +395,7 @@ public final class QueueService implements Service, Listener {
         return Commands.literal("play")
                 .requires(src -> src.getExecutor() instanceof Player)
                 .executes(ctx -> {
-                    menus.open((Player) ctx.getSource().getExecutor(), new QueueMenu());
+                    openMenu((Player) ctx.getSource().getExecutor());
                     return 1;
                 })
                 .then(Commands.literal("leave").executes(ctx -> {

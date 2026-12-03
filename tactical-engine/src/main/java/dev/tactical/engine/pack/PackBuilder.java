@@ -399,6 +399,8 @@ public final class PackBuilder {
     /** Play menu: panel (logo box + button box), plain footer, the right arrow in the header's icon box. */
     public static final char GUI_PLAY_BODY = '\uED30', GUI_PLAY_FOOTER = '\uED31', GUI_PLAY_ICON = '\uED32';
     public static final char GUI_FRIENDS_HEADER = '\uED20', GUI_FRIENDS_BODY = '\uED21', GUI_FRIENDS_FOOTER = '\uED22';
+    /** Party menu panel (5 player boxes, the leader's red, and 2 button boxes); header and footer are the friends ones. */
+    public static final char GUI_PARTY_BODY = '\uED23';
     /** Friends menu slider: the thumb item model is tactical:friends_thumb_&lt;0..FRIENDS_THUMB_TRAVEL&gt; (px down the track). */
     public static final int FRIENDS_THUMB_TRAVEL = 53;
     public static final char GUI_KIT_HEADER = '\uED10', GUI_KIT_BODY = '\uED11', GUI_KIT_FOOTER = '\uED12', GUI_KIT_ICON = '\uED13';
@@ -618,7 +620,7 @@ public final class PackBuilder {
                 new G("friends_header", GUI_FRIENDS_HEADER, 30, 31), new G("friends_body", GUI_FRIENDS_BODY, -1, 120),
                 new G("friends_footer", GUI_FRIENDS_FOOTER, -121, 17),
                 new G("play_body", GUI_PLAY_BODY, -1, 120), new G("play_footer", GUI_PLAY_FOOTER, -121, 17),
-                new G("play_icon", GUI_PLAY_ICON, 24, 24))) {
+                new G("play_icon", GUI_PLAY_ICON, 24, 24), new G("party_body", GUI_PARTY_BODY, -1, 120))) {
             byte[] png = bundled("pack/gui/" + (g.name().equals("play_icon") ? "arrow_right" : g.name()) + ".png");
             if (g.name().equals("shop_icon") || g.name().equals("kit_icon") || g.name().equals("play_icon")) { // icon on a 16x24 canvas (a glyph may not rise above its height)
                 java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
@@ -654,6 +656,12 @@ public final class PackBuilder {
         flatIcon(files, "shop_confirm", bundled("pack/gui/shop_confirm.png"));
         generateFriendsItems(files);
         generatePlayItems(files, sourceRoot, modes);
+        // Party menu button labels (drawn in the 52x17 button boxes) and the lobby hotbar's friends item.
+        bigIcon(files, "party_label_disband", centred(PixelText.label("DISBAND", 52, 17, 0xFFFF6B6B)));
+        bigIcon(files, "party_label_leave", centred(PixelText.label("LEAVE", 52, 17, 0xFFFF6B6B)));
+        bigIcon(files, "party_label_teleport", centred(PixelText.label("TELEPORT", 52, 17, 0xFFFFFFFF)));
+        bigIcon(files, "party_label_teleport_off", centred(PixelText.label("TELEPORT", 52, 17, 0xFF6E7080)));
+        menuItem(files, "lobby_friends", bundled("pack/gui/kit_icon.png"), null);
         // Kit menu: category icons and the lock button (lock in / locked), drawn from hotbar slot 5 over the footer's recess.
         for (String c : List.of("defense", "damage", "support")) menuItem(files, "kit_" + c, bundled("pack/gui/kit_" + c + ".png"), null);
         for (String k : BUNDLED_KIT_ICONS) {

@@ -89,14 +89,15 @@ public final class FriendService implements Service, Listener {
 
     /** What the friends menu needs from other services (set before enable). */
     public void setMenuContext(FriendsMenu.Context ctx) {
-        this.menuContext = ctx;
+        this.menuContext = ctx.menus() != null ? ctx : new FriendsMenu.Context(ctx.icons(), ctx.matches(), ctx.queue(),
+                ctx.afk(), ctx.spectate(), ctx.arenas(), ctx.config(), menus);
     }
 
     /** The menu's view of the other services (FriendsMenu.Context is package-private). */
     public static FriendsMenu.Context menuContext(dev.tactical.paper.gui.Icons icons, dev.tactical.paper.match.MatchService matches,
                                                   dev.tactical.paper.queue.QueueService queue, AfkService afk, SpectateService spectate,
                                                   dev.tactical.paper.arena.ArenaService arenas, dev.tactical.paper.config.ConfigService config) {
-        return new FriendsMenu.Context(icons, matches, queue, afk, spectate, arenas, config);
+        return new FriendsMenu.Context(icons, matches, queue, afk, spectate, arenas, config, null);
     }
 
     public void setPartyInvite(java.util.function.BiConsumer<Player, UUID> invite) {
@@ -488,9 +489,28 @@ public final class FriendService implements Service, Listener {
 
     // ------------------------------------------------------------------ menu actions
 
-    void openMenu(Player p) {
+    public void openMenu(Player p) {
+        openMenu(p, false);
+    }
+
+    /** {@code invite}: opened from the party menu, clicking a friend invites them to the party. */
+    public void openMenu(Player p, boolean invite) {
         if (menuContext == null) return;
-        menus.open(p, new FriendsMenu(this, menuContext, p.getUniqueId()));
+        menus.open(p, new FriendsMenu(this, menuContext, p.getUniqueId(), invite));
+    }
+
+    FriendsMenu.Context menuContext() {
+        return menuContext;
+    }
+
+    /** Sends a friend request (as {@code /friend add}). */
+    void sendRequest(Player p, String targetName) {
+        add(p, targetName);
+    }
+
+    /** Whether {@code from} has a pending friend request to {@code to}. */
+    boolean requested(UUID from, UUID to) {
+        return requests.getOrDefault(to, Map.of()).containsKey(from);
     }
 
     void refresh(Player p) {

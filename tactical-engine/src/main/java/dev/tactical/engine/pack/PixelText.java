@@ -58,6 +58,28 @@ final class PixelText {
         return Math.max(0, w - 1);
     }
 
+    /** One line of pixel capitals (scale 1, dark shadow) centred on a transparent w x h image. */
+    static byte[] label(String text, int w, int h, int argb) throws IOException {
+        String t = text.toUpperCase(Locale.ROOT);
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        int x0 = Math.max(0, (w - width(t)) / 2), y0 = Math.max(0, (h - 5) / 2);
+        for (int pass = 0; pass < 2; pass++) {
+            int color = pass == 0 ? 0xFF101012 : argb, off = pass == 0 ? 1 : 0;
+            int x = x0;
+            for (char c : t.toCharArray()) {
+                String[] g = GLYPHS.getOrDefault(c, GLYPHS.get(' '));
+                for (int r = 0; r < 5; r++) {
+                    for (int i = 0; i < g[r].length(); i++) {
+                        int px = x + i + off, py = y0 + r + off;
+                        if (g[r].charAt(i) == '#' && px < w && py < h) img.setRGB(px, py, color);
+                    }
+                }
+                x += g[0].length() + 1;
+            }
+        }
+        return HudGlyphs.png(img);
+    }
+
     /** Placeholder logo: the name in white pixel capitals with a dark shadow, two lines if needed, at most 88x50. */
     static byte[] logo(String name) throws IOException {
         String text = name.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9 ]", "").trim();

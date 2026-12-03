@@ -44,24 +44,26 @@ final class FriendsMenu extends Menu {
 
     /** What the menu reads from other services. */
     record Context(Icons icons, MatchService matches, QueueService queue, AfkService afk, SpectateService spectate,
-                   ArenaService arenas, ConfigService config) {
+                   ArenaService arenas, ConfigService config, dev.tactical.paper.gui.MenuService menus) {
     }
 
     private static final int COLS = 8, ROWS = 6;
     private static final int UP = 8, DOWN = 53;
     private static final int[] TRACK = {17, 26, 35, 44};
     private static final TextColor HEADER_TEXT = TextColor.color(0xE4E8FA);
-    private static final TextColor ORANGE = TextColor.color(0xFF9F1A);
 
     private final FriendService friends;
     private final Context ctx;
     private final UUID viewerId;
+    /** Opened from the party menu's empty slot: clicking a friend invites them. */
+    private final boolean inviteMode;
     private int scroll;
 
-    FriendsMenu(FriendService friends, Context ctx, UUID viewer) {
+    FriendsMenu(FriendService friends, Context ctx, UUID viewer, boolean inviteMode) {
         this.friends = friends;
         this.ctx = ctx;
         this.viewerId = viewer;
+        this.inviteMode = inviteMode;
     }
 
     @Override
@@ -105,15 +107,8 @@ final class FriendsMenu extends Menu {
 
     // ------------------------------------------------------------------ status
 
-    private enum State { PLAYING, SPECTATING, QUEUEING, ONLINE, AFK, OFFLINE }
-
-    private State state(FriendService.Friend f) {
-        if (Bukkit.getPlayer(f.id()) == null) return State.OFFLINE;
-        if (ctx.matches().matchOf(f.id()).isPresent()) return State.PLAYING;
-        if (ctx.spectate().isSpectating(f.id())) return State.SPECTATING;
-        if (ctx.afk().isAfk(f.id())) return State.AFK;
-        if (ctx.queue().entryOf(f.id()).isPresent()) return State.QUEUEING;
-        return State.ONLINE;
+    private PlayerCard.State state(FriendService.Friend f) {
+        return PlayerCard.state(ctx, f.id());
     }
 
     private List<FriendService.Friend> sorted() {
@@ -125,78 +120,21 @@ final class FriendsMenu extends Menu {
     }
 
     private static Component plain(String s, TextColor c) {
-        return Component.text(s, c).decoration(TextDecoration.ITALIC, false);
+        return PlayerCard.plain(s, c);
     }
 
-    private Component modeName(String mode) {
-        return ctx.config().mode(mode).map(r -> MiniMessage.miniMessage().deserialize(r.displayName()))
-                .orElse(Component.text(mode)).colorIfAbsent(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false);
-    }
-
-    private static String clock(long millis) {
-        long s = Math.max(0, millis / 1000);
-        return s >= 3600 ? String.format("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String.format("%d:%02d", s / 60, s % 60);
-    }
-
-    private static String ago(long at) {
-        if (at <= 0) return "a while ago";
-        long m = (System.currentTimeMillis() - at) / 60_000;
-        if (m < 1) return "just now";
-        if (m < 60) return m + (m == 1 ? " minute ago" : " minutes ago");
-        long h = m / 60;
-        if (h < 24) return h + (h == 1 ? " hour ago" : " hours ago");
-        long d = h / 24;
-        return d + (d == 1 ? " day ago" : " days ago");
-    }
-
-    /** The tooltip lines under the name. */
-    private List<Component> lore(FriendService.Friend f, State st) {
-        List<Component> lore = new ArrayList<>();
-        lore.add(plain("Level " + f.level(), NamedTextColor.GRAY));
+    /** The tooltip lines under the name, with this menu's click hints. */
+    private List<Component> lore(FriendService.Friend f, PlayerCard.State st) {
+        List<Component> lore = PlayerCard.lore(ctx, f.id(), f.level(), f.lastSeen(), st);
         lore.add(Component.empty());
-        switch (st) {
-            case OFFLINE -> lore.add(plain("● Offline", NamedTextColor.GRAY).append(plain(" - last seen " + ago(f.lastSeen()), NamedTextColor.DARK_GRAY)));
-            case AFK -> lore.add(plain("● AFK", ORANGE).append(plain(" - in the lobby", NamedTextColor.GRAY)));
-            case ONLINE -> lore.add(plain("● Online", NamedTextColor.GREEN).append(plain(" - in the lobby", NamedTextColor.GRAY)));
-            case QUEUEING -> ctx.queue().entryOf(f.id()).ifPresent(e -> {
-                lore.add(plain("● Online", NamedTextColor.GREEN).append(plain(" - queueing for ", NamedTextColor.GRAY)).append(modeName(e.mode())));
-                lore.add(plain("In queue for " + clock(System.currentTimeMillis() - e.queuedAt()), NamedTextColor.GRAY));
-            });
-            case SPECTATING -> {
-                String who = ctx.spectate().watching(f.id()).map(Bukkit::getPlayer).map(Player::getName).orElse("a match");
-                lore.add(plain("● Online", NamedTextColor.GREEN).append(plain(" - spectating " + who, NamedTextColor.GRAY)));
-            }
-            case PLAYING -> ctx.matches().matchOf(f.id()).ifPresent(m -> {
-                MatchMember me = m.member(f.id()).orElse(null);
-                var team = me == null ? dev.tactical.engine.team.TeamId.A : me.team();
-                int a = m.flow().scoreOf(team), b = m.flow().scoreOf(team.other());
-                lore.add(plain("● Playing ", NamedTextColor.GREEN).append(modeName(m.rules().id())));
-                String map = ctx.arenas().arena(m.id()).map(x -> x.map().name()).orElse(null);
-                if (map != null) lore.add(plain("Map: ", NamedTextColor.GRAY).append(plain(map, NamedTextColor.WHITE)));
-                TextColor sc = a > b ? NamedTextColor.GREEN : a < b ? NamedTextColor.RED : NamedTextColor.WHITE;
-                String standing = a > b ? "Winning" : a < b ? "Losing" : "Tied";
-                String phase = switch (m.state()) {
-                    case KIT_SELECT, SUDDEN_DEATH_KIT_SELECT -> "picking kits";
-                    case HALFTIME -> "halftime";
-                    case MATCH_END, POSTGAME -> "match over";
-                    default -> m.flow().isSuddenDeathRound() ? "sudden death" : "round " + Math.max(1, m.flow().round());
-                };
-                lore.add(plain(standing + " ", sc).append(plain(a + " - " + b, sc)).append(plain(" · " + phase, NamedTextColor.GRAY)));
-                lore.add(plain("Time: " + clock(System.currentTimeMillis() - m.createdAt()), NamedTextColor.GRAY));
-            });
+        if (inviteMode) {
+            if (st != PlayerCard.State.OFFLINE) lore.add(PlayerCard.left("to invite to your party"));
+        } else {
+            if (st == PlayerCard.State.PLAYING) lore.add(PlayerCard.left("to spectate"));
+            if (st != PlayerCard.State.OFFLINE) lore.add(PlayerCard.right("to invite to your party"));
         }
-        lore.add(Component.empty());
-        if (st == State.PLAYING) lore.add(hint(HudGlyphs.MOUSE_LEFT, "", "to spectate"));
-        if (st != State.OFFLINE) lore.add(hint(HudGlyphs.MOUSE_RIGHT, "", "to invite to your party"));
-        lore.add(hint(HudGlyphs.MOUSE_RIGHT, "Shift + ", "to remove from friends"));
+        lore.add(PlayerCard.shiftRight("to remove from friends"));
         return lore;
-    }
-
-    private static Component hint(char mouse, String prefix, String text) {
-        return Component.text().decoration(TextDecoration.ITALIC, false)
-                .append(plain(prefix, NamedTextColor.YELLOW))
-                .append(ChatStyle.icon(mouse))
-                .append(plain(" " + text, NamedTextColor.YELLOW)).build();
     }
 
     // ------------------------------------------------------------------ rendering
@@ -240,19 +178,9 @@ final class FriendsMenu extends Menu {
     }
 
     private ItemStack head(FriendService.Friend f) {
-        State st = state(f);
+        PlayerCard.State st = state(f);
         Player online = Bukkit.getPlayer(f.id());
-        String name = online != null ? online.getName() : f.name();
-        TextColor nameColor = st == State.OFFLINE ? NamedTextColor.GRAY : NamedTextColor.WHITE;
-        Component display = PlayerTitles.decorate(f.id(), Component.text(name, nameColor)).decoration(TextDecoration.ITALIC, false);
-        ItemStack item = ctx.icons().head(f.id(), name, true, display, lore(f, st));
-        String line = switch (st) {
-            case OFFLINE -> "offline";
-            case AFK -> "afk";
-            default -> "online";
-        };
-        item.setData(DataComponentTypes.ITEM_MODEL, Key.key("tactical", "friend_head_" + line));
-        return item;
+        return PlayerCard.head(ctx, f.id(), online != null ? online.getName() : f.name(), st, lore(f, st));
     }
 
     private ItemStack blank() {
@@ -272,6 +200,8 @@ final class FriendsMenu extends Menu {
         if (click == ClickType.SHIFT_RIGHT) {
             friends.remove(viewer, f.id());
             friends.refresh(viewer);
+        } else if (inviteMode && (click == ClickType.LEFT || click == ClickType.RIGHT)) {
+            friends.inviteToParty(viewer, f);
         } else if (click == ClickType.LEFT || click == ClickType.SHIFT_LEFT) {
             if (ctx.matches().matchOf(f.id()).isEmpty()) {
                 viewer.playSound(viewer, Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.8f);
