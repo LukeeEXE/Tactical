@@ -26,10 +26,12 @@ final class WeaponService implements Listener {
 
     private static final int OFFHAND_SLOT = 40;
 
+    private final Plugin plugin;
     private final ItemService items;
     private final NamespacedKey arrowBonus, fullCharge;
 
     WeaponService(Plugin plugin, ItemService items) {
+        this.plugin = plugin;
         this.items = items;
         this.arrowBonus = new NamespacedKey(plugin, "arrow_bonus");
         this.fullCharge = new NamespacedKey(plugin, "full_charge_damage");
@@ -56,7 +58,36 @@ final class WeaponService implements Listener {
         }
     }
 
-    /** Weapons with {@code critical: false} (daggers): a critical hit deals normal damage. */
+    /** Fall distance taken away for a no-crit weapon's hit, given back right after it (player -> fall distance). */
+    private final java.util.Map<java.util.UUID, Float> heldFall = new java.util.HashMap<>();
+
+    /**
+     * Weapons with {@code critical: false} (daggers) never crit: the game only crits while the attacker is falling, so
+     * their fall distance is cleared just before the hit is worked out (no crit sound, no crit particles, no bonus)
+     * and given back right after it, so landing still hurts as much as it would have.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBeforeAttack(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
+        Player p = e.getPlayer();
+        if (!(e.getAttacked() instanceof org.bukkit.entity.LivingEntity) || p.getFallDistance() <= 0) return;
+        ItemDefinition.Weapon w = weapon(p.getInventory().getItemInMainHand());
+        if (w == null || w.critical()) return;
+        heldFall.put(p.getUniqueId(), p.getFallDistance());
+        p.setFallDistance(0);
+        org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> giveFallBack(p)); // in case the hit never lands
+    }
+
+    private void giveFallBack(Player p) {
+        Float fall = heldFall.remove(p.getUniqueId());
+        if (fall != null && !p.isOnGround()) p.setFallDistance(Math.max(p.getFallDistance(), fall));
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onAttackLanded(EntityDamageByEntityEvent e) {
+        if (e.getDamager() instanceof Player p) giveFallBack(p);
+    }
+
+    /** Fallback: should a no-crit weapon still crit, the hit deals normal damage. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onCrit(EntityDamageByEntityEvent e) {
         if (!e.isCritical() || !(e.getDamager() instanceof Player p)) return;
