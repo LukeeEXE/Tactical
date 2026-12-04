@@ -88,6 +88,8 @@ public final class ItemService implements Service, Listener {
         Bukkit.getPluginManager().registerEvents(timedEffects, plugin);
         throwables = new ThrowableService(plugin, matches, this);
         Bukkit.getPluginManager().registerEvents(throwables, plugin);
+        doubles = new Doubles(plugin, matches);
+        Bukkit.getPluginManager().registerEvents(doubles, plugin);
         weapons = new WeaponService(plugin, this);
         Bukkit.getPluginManager().registerEvents(weapons, plugin);
         for (ItemDefinition d : config.items().values()) { // self-check: every item can be made on this server
@@ -105,6 +107,7 @@ public final class ItemService implements Service, Listener {
         HandlerList.unregisterAll(this);
         if (weapons != null) HandlerList.unregisterAll(weapons);
         if (throwables != null) {
+            if (doubles != null) doubles.shutdown();
             HandlerList.unregisterAll(throwables);
             throwables.stop();
         }
@@ -124,6 +127,7 @@ public final class ItemService implements Service, Listener {
     /** Timed throwable potions (see {@link ThrowableService}). */
     private ThrowableService throwables;
     private WeaponService weapons;
+    private Doubles doubles;
 
     /** {@code /game item list} and {@code /game item give <id> [amount]} (permission tactical.admin.items). */
     public void attach(com.mojang.brigadier.builder.LiteralArgumentBuilder<io.papermc.paper.command.brigadier.CommandSourceStack> root) {

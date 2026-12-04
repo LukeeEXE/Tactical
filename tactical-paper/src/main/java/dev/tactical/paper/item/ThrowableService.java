@@ -591,6 +591,14 @@ public final class ThrowableService implements Listener {
     /** Owner -> their placed detonatable potion (one at a time). */
     private final Map<UUID, Placed> deployed = new HashMap<>();
 
+    /** Revive bursts: brings back the nearest dead teammate of the thrower whose death spot is in the radius. */
+    @FunctionalInterface
+    public interface Reviver {
+        List<Player> revive(Location at, double radius, UUID thrower);
+    }
+
+    public static volatile Reviver reviver = (at, r, t) -> List.of();
+
     /** Called for each survivor just before the shop reconciles at round end: a placed detonatable's item is used up. */
     public static volatile java.util.function.Consumer<Player> beforeRoundEndReconcile = p -> { };
 
@@ -947,13 +955,19 @@ public final class ThrowableService implements Listener {
         Player source = Bukkit.getPlayer(thrower);
         int hit = 0;
         List<Player> affected = new ArrayList<>();
+        if (d.effects().stream().anyMatch(e -> e instanceof ReviveItemEffect)) { // a dead teammate's spot in the burst
+            List<Player> back = reviver.revive(at, r, thrower);
+            affected.addAll(back);
+            hit += back.size();
+        }
         // revealing (the glowing throwable): opponents around the burst and not behind blocks glow for the thrower's team
         for (ItemEffect e : d.effects()) {
             if (e instanceof TimedEffect te && te.kind() == TimedEffect.Kind.REVEALING && source != null && TimedEffects.get() != null) {
                 hit += TimedEffects.get().reveal(at, source, te.radius());
             }
         }
-        boolean onlyReveal = d.effects().stream().allMatch(e -> e instanceof TimedEffect te && te.kind() == TimedEffect.Kind.REVEALING);
+        boolean onlyReveal = d.effects().stream().allMatch(e -> e instanceof TimedEffect te && te.kind() == TimedEffect.Kind.REVEALING
+                || e instanceof ReviveItemEffect); // (a revive burst does nothing to living players)
         for (MatchMember mm : onlyReveal ? List.<MatchMember>of() : m.members()) {
             Player t = Bukkit.getPlayer(mm.uuid());
             if (t == null || !t.getWorld().equals(w)) continue;

@@ -162,6 +162,22 @@ class MatchFlowTest {
     }
 
     @Test
+    void reviveBringsAnEliminatedPlayerBackOnlyDuringALiveRound() {
+        TestMatches m = new TestMatches(TestMatches.fast(5, 4, 4, SuddenDeathSides.KEEP), 3);
+        m.start();
+        UUID a = m.teamA.getFirst().id();
+        assertFalse(m.flow.revive(a), "nobody to revive before the round");
+        m.runUntilState(MatchState.ROUND_LIVE);
+        assertFalse(m.flow.revive(a), "already alive");
+        assertTrue(m.flow.eliminate(a, null, EliminationCause.KILLED));
+        assertFalse(m.flow.participant(a).orElseThrow().active());
+        assertTrue(m.flow.revive(a));
+        assertTrue(m.flow.participant(a).orElseThrow().active());
+        assertTrue(m.flow.eliminate(a, null, EliminationCause.KILLED), "can be eliminated again");
+        assertFalse(m.flow.revive(UUID.randomUUID()), "outsiders cannot be revived");
+    }
+
+    @Test
     void pauseFreezesEverythingAndResumeCountsDown() {
         TestMatches m = new TestMatches(TestMatches.fast(5, 4, 4, SuddenDeathSides.KEEP), 1);
         m.start();

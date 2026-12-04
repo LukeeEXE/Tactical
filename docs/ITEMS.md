@@ -161,3 +161,19 @@ left-click before the round, broken by one fully drawn arrow or two critical hit
   shop yet: add them with the kit editor or `give: { item: <id> }`).
 - Art: inventory icon `detonatable_potion` (+ tinted overlay), tooltip icons, placed model `detonatable_placed` with the
   animated blinker light (liquid tinted with the effect colour).
+
+## Tether, siphon, trail, revive, mimic, mirage (`items/tactical_effects.yml`)
+Effect types usable on any shot / potion (`effects: [ { type: ... } ]`):
+
+| Type | Default | What it does |
+|---|---|---|
+| `tethering` (alias `tether`) | negative, 60 ticks, `radius: 4` | Leashed to where it hit them; past the leash they are pulled back (put back on the edge if they get more than a block past it). The leash is drawn as a dotted line. |
+| `siphoning` (alias `siphon`) | negative, 100 ticks | 1 heart lost every second (kill credit to whoever applied it); they heal what was taken (never above max health). |
+| `trailing` | negative, 160 ticks | A particle trail behind them (a point every half block) that stays, visible to everyone, until the effect ends. |
+| `revive` | positive, instant, thrown | The burst brings back the nearest dead teammate whose death spot is within the radius: alive where they died, full health, with the utility they died with; their melee / ranged weapon only if it still lies where they died (it is taken back from the ground). Teammates get a chat message. |
+| `mimic` | positive, 200 ticks | To opponents they look like one of the opponents' alive players: skin, name tag, glowing in that team's colour, leather armour dyed in it. Only visual (opponents see a mannequin that follows every move; hits on it go to the real player). Teammates see nothing different. |
+| `mirage` | positive, instant, `duration-ticks: 80` | A clone (mannequin with their skin, armour, held items and name tag) sprint-jumps the way they look for up to 4 s; the first hit of anything bursts it into a flash that blinds opponents within 4 blocks or looking at it. |
+
+Defaults: `tethering_throwable_potion`, `siphoning_throwable_potion`, `trailing_throwable_potion`,
+`revive_throwable_potion`, `mimic_shot`, `mirage_shot` (not in any kit shop yet).
+A revived player's items are not in the shop ledger any more (they were lost on death), so they do not carry over.

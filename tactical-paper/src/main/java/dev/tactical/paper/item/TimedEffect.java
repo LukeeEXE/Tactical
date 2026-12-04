@@ -25,6 +25,12 @@ import java.util.Optional;
  *       utility they had when the buy phase ended;</li>
  *   <li>{@code freezing} (negative, 70): slides like on blue ice, half jump height, 0.5 hearts every 2 s, frozen
  *       hearts and the powdered snow overlay.</li>
+ *   <li>{@code tethering} (negative, 60, {@code radius} 4): leashed to where it hit them; going further than the leash
+ *       pulls them back.</li>
+ *   <li>{@code siphoning} (negative, 100): loses 1 heart a second, and whoever applied it heals that much.</li>
+ *   <li>{@code trailing} (negative, 160): leaves a particle trail behind them that stays until it ends.</li>
+ *   <li>{@code mimic} (positive, 200): to opponents they look like one of the opponents (skin, name, glow, armour
+ *       colour); only visual.</li>
  * </ul>
  * {@code polarity} can be set on each ({@code { type: recalling, polarity: negative }} sends an opponent back).
  */
@@ -34,7 +40,8 @@ public record TimedEffect(Kind kind, int durationTicks, Polarity polarity, doubl
         RECALLING(200, Polarity.POSITIVE), SUPPRESSION(200, Polarity.NEGATIVE), CONSTRAINING(150, Polarity.NEGATIVE),
         VULNERABILITY(160, Polarity.NEGATIVE), WEAKNESS(160, Polarity.NEGATIVE), REVEALING(120, Polarity.NEGATIVE),
         WEAVING(0, Polarity.NEGATIVE), LEVITATION(50, Polarity.NEGATIVE), ILLUSION(150, Polarity.NEGATIVE),
-        FREEZING(70, Polarity.NEGATIVE);
+        FREEZING(70, Polarity.NEGATIVE), TETHERING(60, Polarity.NEGATIVE), SIPHONING(100, Polarity.NEGATIVE),
+        TRAILING(160, Polarity.NEGATIVE), MIMIC(200, Polarity.POSITIVE);
 
         final int defaultTicks;
         final Polarity defaultPolarity;
@@ -54,10 +61,13 @@ public record TimedEffect(Kind kind, int durationTicks, Polarity polarity, doubl
     }
 
     private static Optional<ItemEffect> parse(ConfigNode n, Kind kind) {
-        n.warnUnknownKeys(kind == Kind.REVEALING ? List.of("type", "radius", "polarity") : List.of("type", "duration-ticks", "polarity"));
+        n.warnUnknownKeys(kind == Kind.REVEALING ? List.of("type", "radius", "polarity")
+                : kind == Kind.TETHERING ? List.of("type", "duration-ticks", "radius", "polarity")
+                : List.of("type", "duration-ticks", "polarity"));
         int ticks = kind == Kind.WEAVING || kind == Kind.REVEALING ? kind.defaultTicks
                 : n.integer("duration-ticks", kind.defaultTicks, 1, 20 * 60 * 5);
-        double radius = kind == Kind.REVEALING ? n.number("radius", 15, 1, 64) : 0;
+        double radius = kind == Kind.REVEALING ? n.number("radius", 15, 1, 64)
+                : kind == Kind.TETHERING ? n.number("radius", 4, 1, 16) : 0; // tethering: the leash length
         return Optional.of(new TimedEffect(kind, ticks, n.enumValue("polarity", Polarity.class, kind.defaultPolarity), radius));
     }
 
@@ -76,6 +86,6 @@ public record TimedEffect(Kind kind, int durationTicks, Polarity polarity, doubl
         TimedEffects t = TimedEffects.get();
         if (t == null) return;
         if (kind == Kind.REVEALING) t.reveal(source.getLocation().add(0, 1.0, 0), source, radius); // a shot: around the user
-        else t.apply(kind, target, source, durationTicks);
+        else t.apply(kind, target, source, durationTicks, radius);
     }
 }

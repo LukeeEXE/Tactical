@@ -37,7 +37,8 @@ public final class WeaponDrops {
     /** Marks the drop's entities (item, interaction, tag) with the drop id. */
     public static final NamespacedKey DROP = new NamespacedKey("tactical", "weapon_drop");
 
-    private record Drop(Item item, Interaction hitbox, TextDisplay tag) {
+    /** {@code owner}/{@code kind}: whose weapon it was when they died (null for a weapon swapped down later). */
+    private record Drop(Item item, Interaction hitbox, TextDisplay tag, UUID owner, Kind kind) {
         void remove() {
             if (tag.isValid()) tag.remove();
             if (hitbox.isValid()) hitbox.remove();
@@ -77,10 +78,30 @@ public final class WeaponDrops {
             if (k != null && !found.containsKey(k)) found.put(k, it.clone());
         }
         int i = 0;
-        for (ItemStack it : found.values()) spawn(at.clone().add(i++ * 0.5, 0, 0), it);
+        for (Map.Entry<Kind, ItemStack> en : found.entrySet()) spawn(at.clone().add(i++ * 0.5, 0, 0), en.getValue(), victim.getUniqueId());
+    }
+
+    /**
+     * Revive: if the weapon of {@code kind} that {@code owner} dropped when they died is still lying there, it is
+     * removed (they get it back) and true is returned; false when someone took it.
+     */
+    public boolean reclaim(UUID owner, Kind kind) {
+        for (Map.Entry<UUID, Drop> en : new ArrayList<>(drops.entrySet())) {
+            Drop d = en.getValue();
+            if (!owner.equals(d.owner()) || d.kind() != kind) continue;
+            drops.remove(en.getKey());
+            shownTo.remove(en.getKey());
+            d.remove();
+            return true;
+        }
+        return false;
     }
 
     private void spawn(Location at, ItemStack stack) {
+        spawn(at, stack, null);
+    }
+
+    private void spawn(Location at, ItemStack stack, UUID owner) {
         ItemStack one = stack.clone();
         one.setAmount(1);
         UUID id = UUID.randomUUID();
@@ -111,7 +132,7 @@ public final class WeaponDrops {
         });
         item.addPassenger(hitbox); // they follow the item while it falls / slides
         item.addPassenger(tag);
-        drops.put(hitbox.getUniqueId(), new Drop(item, hitbox, tag));
+        drops.put(hitbox.getUniqueId(), new Drop(item, hitbox, tag, owner, kindOf(one)));
     }
 
     /** Whether this entity is part of a weapon drop (items never merge, nothing else may use them). */

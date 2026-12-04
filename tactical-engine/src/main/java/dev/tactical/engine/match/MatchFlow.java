@@ -628,6 +628,18 @@ public final class MatchFlow {
     }
 
     /** Un-paused ticks elapsed since the match started (the match clock). */
+    /**
+     * Brings an eliminated participant back during a live round (revive potion). False when not possible: not a live
+     * round, paused, unknown, already alive or not connected.
+     */
+    public boolean revive(UUID id) {
+        if (!state().isRoundActive() || isPaused()) return false;
+        Participant p = participants.get(id);
+        if (p == null || p.alive() || !p.connected()) return false;
+        p.setAlive(true);
+        return true;
+    }
+
     public long currentTick() {
         return tick;
     }

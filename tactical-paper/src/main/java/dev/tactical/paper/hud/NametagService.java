@@ -139,6 +139,21 @@ public final class NametagService implements Service, Listener {
         return t;
     }
 
+    /** Entities besides players kept in a match team (look-alike mannequins: team glow colour, no vanilla tag). */
+    private static final Map<String, dev.tactical.engine.team.TeamId> EXTRA_ENTRIES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void addExtraEntry(dev.tactical.engine.team.TeamId team, String entry) {
+        EXTRA_ENTRIES.put(entry, team);
+        Team t = scoreboardTeam(team);
+        if (!t.hasEntry(entry)) t.addEntry(entry);
+    }
+
+    public static void removeExtraEntry(dev.tactical.engine.team.TeamId team, String entry) {
+        EXTRA_ENTRIES.remove(entry);
+        Team t = scoreboardTeam(team);
+        if (t.hasEntry(entry)) t.removeEntry(entry);
+    }
+
     private void tick() {
         Team legacy = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(TEAM);
         if (legacy != null) legacy.unregister(); // replaced by one team per match team
@@ -174,7 +189,9 @@ public final class NametagService implements Service, Listener {
         // players no longer in a match get their vanilla name tag (and team-less look) back
         for (dev.tactical.engine.team.TeamId id : dev.tactical.engine.team.TeamId.values()) {
             Team st = scoreboardTeam(id);
-            for (String entry : new HashSet<>(st.getEntries())) if (!inTeams.contains(entry)) st.removeEntry(entry);
+            for (String entry : new HashSet<>(st.getEntries())) {
+                if (!inTeams.contains(entry) && EXTRA_ENTRIES.get(entry) != id) st.removeEntry(entry);
+            }
         }
     }
 
@@ -232,6 +249,11 @@ public final class NametagService implements Service, Listener {
                             || match.member(viewer.getUniqueId()).map(MatchMember::team).orElse(null) == m.team()); // teammates show through smoke
             // an invisible player (invisibility shot) has no name tag for opponents
             if (seen && invisible && viewer.getGameMode() != org.bukkit.GameMode.SPECTATOR
+                    && match.member(viewer.getUniqueId()).map(MatchMember::team).orElse(null) != m.team()) {
+                seen = false;
+            }
+            // mimic: opponents see the disguise's own name tag, never the real one
+            if (dev.tactical.paper.item.Doubles.disguised(owner.getUniqueId())
                     && match.member(viewer.getUniqueId()).map(MatchMember::team).orElse(null) != m.team()) {
                 seen = false;
             }

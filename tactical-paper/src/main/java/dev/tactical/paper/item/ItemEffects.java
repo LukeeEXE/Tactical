@@ -27,6 +27,10 @@ public final class ItemEffects {
         register("flash", FlashItemEffect::parse);
         for (TimedEffect.Kind k : TimedEffect.Kind.values()) register(k.id(), TimedEffect.parser(k));
         register("seeking", TimedEffect.parser(TimedEffect.Kind.REVEALING)); // the older name of revealing
+        register("tether", TimedEffect.parser(TimedEffect.Kind.TETHERING));
+        register("siphon", TimedEffect.parser(TimedEffect.Kind.SIPHONING));
+        register("mirage", MirageItemEffect::parse);
+        register("revive", ReviveItemEffect::parse);
     }
 
     private ItemEffects() {

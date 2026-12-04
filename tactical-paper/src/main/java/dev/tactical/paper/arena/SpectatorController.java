@@ -54,6 +54,17 @@ public final class SpectatorController {
         anchors.clear();
     }
 
+    /** Revived: no longer a spectator; whoever watched them keeps watching (they are alive again). */
+    void revived(UUID id) {
+        anchors.remove(id);
+        watching.remove(id);
+    }
+
+    /** Players who are dead and spectating, with where they died. */
+    Map<UUID, Location> deathSpots() {
+        return Map.copyOf(anchors);
+    }
+
     public boolean isSpectating(UUID id) {
         return anchors.containsKey(id);
     }

@@ -53,7 +53,13 @@ public final class EffectPalette {
             Map.entry("weaving", 0xDADADA),
             Map.entry("levitation", 0xCEFFFF),
             Map.entry("illusion", 0x6E3FB5),
-            Map.entry("freezing", 0x9CDDF5));
+            Map.entry("freezing", 0x9CDDF5),
+            Map.entry("tethering", 0xB08D57),
+            Map.entry("siphoning", 0x9E1B32),
+            Map.entry("trailing", 0xF2B233),
+            Map.entry("mimic", 0x4FBF8A),
+            Map.entry("mirage", 0xA7C7E7),
+            Map.entry("revive", 0xFFE680));
 
     /** Every distinct colour, for the shader. */
     public static List<Integer> all() {

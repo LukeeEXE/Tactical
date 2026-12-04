@@ -97,6 +97,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
                 .ifPresentOrElse(a -> a.clearBlock(b), () -> b.setType(org.bukkit.Material.AIR)));
         dev.tactical.paper.item.SmokeVeil.clicks = this::onSpectatorClick;
         dev.tactical.paper.hud.NametagService.setBombCarrier(m -> arena(m.id()).flatMap(a -> a.bomb().carrier()));
+        dev.tactical.paper.item.ThrowableService.reviver = this::revive;
         Defusing.defusing = id -> {
             Player p = Bukkit.getPlayer(id);
             return p != null && arenaOf(p).map(a -> a.bomb().isDefusing(id)).orElse(false);
@@ -549,6 +550,42 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
     public void onTeleport(PlayerTeleportEvent e) {
         if (e.getCause() != PlayerTeleportEvent.TeleportCause.SPECTATE) return;
         if (matches.matchOf(e.getPlayer().getUniqueId()).isPresent()) e.setCancelled(true);
+    }
+
+    // ------------------------------------------------------------------ revive
+
+    /** A revive burst: the nearest dead teammate of the thrower whose death spot it reaches comes back. */
+    private List<Player> revive(Location at, double radius, UUID thrower) {
+        GameMatch m = matches.matchOf(thrower).orElse(null);
+        MatchArena a = m == null ? null : arenas.get(m.id());
+        MatchMember by = m == null ? null : m.member(thrower).orElse(null);
+        if (a == null || by == null || !at.getWorld().equals(a.world())) return List.of();
+        Player best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (Map.Entry<UUID, Location> e : a.deadSpots().entrySet()) {
+            if (m.member(e.getKey()).map(MatchMember::team).orElse(null) != by.team()) continue;
+            Player p = Bukkit.getPlayer(e.getKey());
+            Location spot = e.getValue();
+            if (p == null || !spot.getWorld().equals(at.getWorld())) continue;
+            double dist = spot.clone().add(0, 0.9, 0).distance(at);
+            if (dist <= radius + 0.5 && dist < bestDist) {
+                best = p;
+                bestDist = dist;
+            }
+        }
+        Player thrower0 = Bukkit.getPlayer(thrower);
+        if (best == null || !a.revive(best, thrower0)) return List.of();
+        net.kyori.adventure.text.Component line = dev.tactical.paper.hud.ChatStyle.line(dev.tactical.engine.pack.HudGlyphs.CHAT_CHECK,
+                net.kyori.adventure.text.format.NamedTextColor.GREEN, net.kyori.adventure.text.Component.text()
+                        .append(net.kyori.adventure.text.Component.text(best.getName(), dev.tactical.paper.hud.TeamStyle.color(by.team())))
+                        .append(net.kyori.adventure.text.Component.text(" was revived by ", net.kyori.adventure.text.format.NamedTextColor.GRAY))
+                        .append(net.kyori.adventure.text.Component.text(thrower0 == null ? "a teammate" : thrower0.getName(),
+                                dev.tactical.paper.hud.TeamStyle.color(by.team()))).build());
+        for (MatchMember mm : m.members()) {
+            Player o = Bukkit.getPlayer(mm.uuid());
+            if (o != null && mm.team() == by.team()) o.sendMessage(line);
+        }
+        return List.of(best);
     }
 
     // ------------------------------------------------------------------ defusing: hands busy, feet planted

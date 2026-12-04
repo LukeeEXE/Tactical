@@ -62,6 +62,16 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
     private final NamespacedKey miningKey, jumpKey, speedKey;
     private final Map<UUID, EnumMap<TimedEffect.Kind, Long>> until = new HashMap<>();
     private final Map<UUID, UUID> sources = new HashMap<>(); // freezing: who froze them (kill credit)
+    /** Tethering: where each tethered player is leashed and how long the leash is. */
+    private final Map<UUID, Location> tetherAnchor = new HashMap<>();
+    private final Map<UUID, Double> tetherLength = new HashMap<>();
+    /** Siphoning: who drains them (heals from it, gets the kill). */
+    private final Map<UUID, UUID> siphoners = new HashMap<>();
+    /** Trailing: the points of each trail (kept until it ends) and its colour. */
+    private final Map<UUID, List<Location>> trails = new HashMap<>();
+    static final int SIPHON_EVERY = 20;
+    static final double SIPHON_DAMAGE = 2.0;
+    static final int TRAIL_MAX_POINTS = 400;
     private final Map<UUID, Location> recallAnchor = new HashMap<>();
     private final Map<UUID, Integer> recallTotal = new HashMap<>();
     /** Revealing bursts still to pulse. */
@@ -177,6 +187,10 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
     // ------------------------------------------------------------------ applying
 
     void apply(TimedEffect.Kind kind, Player target, Player source, int ticks) {
+        apply(kind, target, source, ticks, 0);
+    }
+
+    void apply(TimedEffect.Kind kind, Player target, Player source, int ticks, double radius) {
         UUID id = target.getUniqueId();
         // weakness re-uses the old mining fatigue sound; suppression plays its sound before the mute starts
         if (kind == TimedEffect.Kind.SUPPRESSION) { // on the Voice channel: the mute must not swallow its own sound
@@ -227,6 +241,19 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                 target.setFreezeTicks(target.getMaxFreezeTicks()); // frozen hearts and the powdered snow overlay
             }
             case ILLUSION -> startIllusion(target);
+            case TETHERING -> {
+                if (!has(id, kind)) tetherAnchor.put(id, target.getLocation().clone()); // leashed where it hit them
+                tetherLength.put(id, radius > 0 ? radius : 4.0);
+                target.getWorld().playSound(target.getLocation(), org.bukkit.Sound.ITEM_LEAD_TIED, org.bukkit.SoundCategory.PLAYERS, 1f, 0.8f);
+            }
+            case SIPHONING -> {
+                if (source != null && !source.equals(target)) siphoners.put(id, source.getUniqueId());
+            }
+            case TRAILING -> trails.computeIfAbsent(id, k -> new ArrayList<>());
+            case MIMIC -> {
+                Doubles d = Doubles.get();
+                if (d != null) d.startMimic(target);
+            }
             default -> { }
         }
         EnumMap<TimedEffect.Kind, Long> m = until.computeIfAbsent(id, k -> new EnumMap<>(TimedEffect.Kind.class));
@@ -405,6 +432,16 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                 p.lockFreezeTicks(false);
                 p.setFreezeTicks(0);
             }
+            case TETHERING -> {
+                tetherAnchor.remove(id);
+                tetherLength.remove(id);
+            }
+            case SIPHONING -> siphoners.remove(id);
+            case TRAILING -> trails.remove(id);
+            case MIMIC -> {
+                Doubles d = Doubles.get();
+                if (d != null) d.stopMimic(p);
+            }
             case ILLUSION -> {
                 ILLUSIONS.remove(id);
                 p.sendPotionEffectChangeRemove(p, PotionEffectType.WITHER);
@@ -454,6 +491,11 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                         p.sendExperienceChange(Math.max(0f, Math.min(1f, left)), (int) Math.ceil((u - now) / 20.0)); // countdown
                     }
                     case FREEZING -> tickFreezing(p, u, now);
+                    case TETHERING -> tickTether(p);
+                    case SIPHONING -> {
+                        if ((u - now) % SIPHON_EVERY == 0) siphon(p);
+                    }
+                    case TRAILING -> tickTrail(p, now);
                     case SUPPRESSION -> {
                         if ((u - now) % RING_EVERY == 0 && u - now >= RING_EVERY / 2) ring(p);
                     }
@@ -472,6 +514,73 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
             mm.values().removeIf(end -> end <= now);
             return mm.isEmpty();
         });
+    }
+
+    /** Past the leash: pulled back towards the anchor (hard stop a block further out); the leash is drawn. */
+    private void tickTether(Player p) {
+        Location anchor = tetherAnchor.get(p.getUniqueId());
+        if (anchor == null || !anchor.getWorld().equals(p.getWorld())) return;
+        double len = tetherLength.getOrDefault(p.getUniqueId(), 4.0);
+        Location at = p.getLocation();
+        org.bukkit.util.Vector off = at.toVector().subtract(anchor.toVector());
+        double flat = Math.hypot(off.getX(), off.getZ());
+        if (flat > len) {
+            org.bukkit.util.Vector back = new org.bukkit.util.Vector(-off.getX(), 0, -off.getZ()).normalize();
+            if (flat > len + 1.0) { // got away: put them back on the edge of the leash
+                Location edge = anchor.clone().add(off.getX() / flat * len, 0, off.getZ() / flat * len);
+                edge.setY(at.getY());
+                edge.setYaw(at.getYaw());
+                edge.setPitch(at.getPitch());
+                p.teleport(edge);
+            } else {
+                org.bukkit.util.Vector v = p.getVelocity();
+                p.setVelocity(new org.bukkit.util.Vector(back.getX() * 0.35, v.getY(), back.getZ() * 0.35));
+            }
+        }
+        if (now() % 2 == 0) { // the leash: a dotted line from the anchor to their waist
+            Location from = anchor.clone().add(0, 0.6, 0), to = at.clone().add(0, 0.9, 0);
+            org.bukkit.util.Vector step = to.toVector().subtract(from.toVector());
+            int n = (int) Math.max(2, Math.ceil(step.length() * 3));
+            step.multiply(1.0 / n);
+            org.bukkit.Particle.DustOptions rope = new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(
+                    dev.tactical.engine.pack.EffectPalette.CUSTOM.get("tethering")), 0.7f);
+            Location c = from.clone();
+            for (int i = 0; i <= n; i++) {
+                p.getWorld().spawnParticle(org.bukkit.Particle.DUST, c, 1, 0, 0, 0, 0, rope, true);
+                c.add(step);
+            }
+        }
+    }
+
+    /** Siphoning: 1 heart drained (kill credit to the siphoner), the siphoner heals what was taken. */
+    private void siphon(Player p) {
+        UUID src = siphoners.get(p.getUniqueId());
+        Player by = src == null ? null : Bukkit.getPlayer(src);
+        double before = p.getHealth();
+        dev.tactical.paper.arena.KillMethods.pending(p, "siphoning", by);
+        p.damage(SIPHON_DAMAGE, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.MAGIC).build());
+        double taken = Math.max(0, before - p.getHealth());
+        org.bukkit.Color red = org.bukkit.Color.fromRGB(dev.tactical.engine.pack.EffectPalette.CUSTOM.get("siphoning"));
+        p.getWorld().spawnParticle(org.bukkit.Particle.DUST, p.getLocation().add(0, 1, 0), 8, 0.25, 0.4, 0.25, 0,
+                new org.bukkit.Particle.DustOptions(red, 1.0f), true);
+        if (by == null || taken <= 0 || !alive(by)) return;
+        var max = by.getAttribute(Attribute.MAX_HEALTH);
+        by.setHealth(Math.min(max != null ? max.getValue() : 20.0, by.getHealth() + taken));
+        by.getWorld().spawnParticle(org.bukkit.Particle.HEART, by.getLocation().add(0, 2.1, 0), 1, 0.1, 0.1, 0.1, 0);
+    }
+
+    /** Trailing: a point every half block they move; every point is redrawn until the effect ends. */
+    private void tickTrail(Player p, long now) {
+        List<Location> pts = trails.computeIfAbsent(p.getUniqueId(), k -> new ArrayList<>());
+        Location feet = p.getLocation().add(0, 0.1, 0);
+        if (pts.isEmpty() || !pts.getLast().getWorld().equals(feet.getWorld()) || pts.getLast().distanceSquared(feet) > 0.25) {
+            pts.add(feet);
+            if (pts.size() > TRAIL_MAX_POINTS) pts.removeFirst();
+        }
+        if (now % 5 != 0) return;
+        org.bukkit.Particle.DustOptions dust = new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(
+                dev.tactical.engine.pack.EffectPalette.CUSTOM.get("trailing")), 0.9f);
+        for (Location l : pts) if (l.getWorld().equals(p.getWorld())) p.getWorld().spawnParticle(org.bukkit.Particle.DUST, l, 1, 0, 0, 0, 0, dust, true);
     }
 
     private void tickFreezing(Player p, long until, long now) {

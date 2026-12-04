@@ -23,6 +23,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.Sound;
+import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -337,6 +338,45 @@ public final class MatchArena {
             match.recorder().record(EventTypes.BLOCK_CHANGE, List.of(), null, Map.of("action", "barriers_removed", "barriers", changed));
         }
         return n;
+    }
+
+    /** Dead players of {@code team} who are spectating, with where they died. */
+    public Map<UUID, Location> deadSpots() {
+        return spectators.deathSpots();
+    }
+
+    /**
+     * Brings a dead player back where they died (revive potion): alive again, full health, their utility as they
+     * died with it, and their melee / ranged weapon only if it is still lying where they died (taken back from the
+     * ground); a weapon someone picked up is gone.
+     */
+    public boolean revive(Player p, Player by) {
+        UUID id = p.getUniqueId();
+        Location at = spectators.anchor(id).orElse(null);
+        if (at == null || !flow.revive(id)) return false;
+        spectators.revived(id);
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        java.util.EnumSet<WeaponDrops.Kind> kept = java.util.EnumSet.noneOf(WeaponDrops.Kind.class);
+        for (int s = 0; s <= 40; s++) {
+            WeaponDrops.Kind k = WeaponDrops.kindOf(inv.getItem(s));
+            if (k == null) continue;
+            if (!kept.contains(k) && weaponDrops().reclaim(id, k)) kept.add(k);
+            else inv.setItem(s, null); // taken by someone else (or a second copy)
+        }
+        p.setSpectatorTarget(null);
+        Location to = at.clone();
+        to.setYaw(p.getLocation().getYaw());
+        to.setPitch(0);
+        dev.tactical.paper.core.Teleports.to(p, to);
+        LobbyService.resetPlayer(p, GameMode.ADVENTURE); // full health, no leftover effects
+        world.playSound(to, Sound.ITEM_TOTEM_USE, SoundCategory.PLAYERS, 0.8f, 1.2f);
+        world.spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, to.clone().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.3);
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("player", id);
+        if (by != null) d.put("by", by.getUniqueId());
+        d.put("location", BombController.loc(to));
+        match.recorder().record("REVIVE", List.of(id), match.member(id).map(MatchMember::team).orElse(null), d);
+        return true;
     }
 
     private void onEliminated(UUID victim) {

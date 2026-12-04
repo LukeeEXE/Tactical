@@ -1,0 +1,63 @@
+# Tether, siphon, trail, revive, mimic and mirage (see shots.yml for every effect type and ITEMS.md for details).
+# Sell them in a kit's shop: give: { item: <id> }.
+schema-version: 17
+items:
+  tethering_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Tethering"
+    description:
+      - "Opponents in <white>3 blocks</white> are leashed where it hit"
+      - "them for <white><duration></white>: past <white>4 blocks</white> they are pulled back."
+    radius: 3
+    effects:
+      - { type: tethering, duration-ticks: 60, radius: 4 }
+  siphoning_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Siphoning"
+    description:
+      - "Opponents in <white>3 blocks</white> lose <white>1</white> heart a second"
+      - "for <white><duration></white>; you heal what they lose."
+    radius: 3
+    effects:
+      - { type: siphoning, duration-ticks: 100 }
+  trailing_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Trailing"
+    description:
+      - "Opponents in <white>4 blocks</white> leave a glowing trail"
+      - "behind them for <white><duration></white>."
+    radius: 4
+    effects:
+      - { type: trailing, duration-ticks: 160 }
+  revive_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Revival"
+    description:
+      - "Thrown where a teammate died (within <white>3 blocks</white>),"
+      - "brings them back there with their utility, and their"
+      - "weapons if nobody picked them up."
+    radius: 3
+    effects:
+      - { type: revive }
+  mimic_shot:
+    type: shot
+    material: potion
+    name: "<white>Shot of Mimicry"
+    description:
+      - "For <white><duration></white> opponents see you as one of"
+      - "their own teammates: skin, name, glow and armour colour."
+    effects:
+      - { type: mimic, duration-ticks: 200 }
+  mirage_shot:
+    type: shot
+    material: potion
+    name: "<white>Shot of Mirage"
+    description:
+      - "A clone of you sprint-jumps the way you look. The first"
+      - "hit makes it burst into a flash."
+    effects:
+      - { type: mirage, duration-ticks: 80 }
