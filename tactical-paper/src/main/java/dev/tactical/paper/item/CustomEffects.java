@@ -214,7 +214,7 @@ public final class CustomEffects implements Listener {
                     org.bukkit.block.data.BlockData data = b.getBlockData();
                     blockClearer.accept(b);
                     w.spawnParticle(org.bukkit.Particle.BLOCK, b.getLocation().add(0.5, 0.5, 0.5), 20, 0.3, 0.3, 0.3, data);
-                    w.playSound(b.getLocation().add(0.5, 0.5, 0.5), org.bukkit.Sound.BLOCK_WOOL_BREAK, 1f, 1f);
+                    w.playSound(b.getLocation().add(0.5, 0.5, 0.5), org.bukkit.Sound.BLOCK_COBWEB_BREAK, 1f, 1f); // (wool sounds like stone in the pack)
                 }
             }
         }

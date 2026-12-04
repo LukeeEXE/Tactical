@@ -324,7 +324,7 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                 b.getWorld().spawnParticle(org.bukkit.Particle.BLOCK, b.getLocation().add(0.5, 0.5, 0.5), 12, 0.3, 0.3, 0.3, web);
             }
         }
-        p.getWorld().playSound(p.getLocation(), org.bukkit.Sound.BLOCK_WOOL_PLACE, 1f, 0.8f);
+        p.getWorld().playSound(p.getLocation(), org.bukkit.Sound.BLOCK_COBWEB_PLACE, 1f, 0.8f);
     }
 
     /**

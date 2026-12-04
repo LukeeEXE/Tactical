@@ -561,6 +561,29 @@ public final class PackBuilder {
             sounds.add(snd[0], entry);
         }
         files.put("assets/tactical/sounds.json", json(sounds));
+        files.put("assets/minecraft/sounds.json", json(woolSoundsAsStone()));
+    }
+
+    /**
+     * Every wool block in the pack wears a coloured brick texture, so wool sounds like stone: each wool sound event
+     * (break, step, place, hit, fall; carpets share them) is replaced by the matching stone event.
+     */
+    static JsonObject woolSoundsAsStone() {
+        JsonObject out = new JsonObject();
+        for (String[] e : new String[][]{{"break", "subtitles.block.generic.break"}, {"step", "subtitles.block.generic.footsteps"},
+                {"place", "subtitles.block.generic.place"}, {"hit", "subtitles.block.generic.hit"}, {"fall", "subtitles.block.generic.fall"}}) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("replace", true);
+            entry.addProperty("subtitle", e[1]);
+            com.google.gson.JsonArray list = new com.google.gson.JsonArray();
+            JsonObject stone = new JsonObject();
+            stone.addProperty("name", "block.stone." + e[0]);
+            stone.addProperty("type", "event");
+            list.add(stone);
+            entry.add("sounds", list);
+            out.add("block.wool." + e[0], entry);
+        }
+        return out;
     }
 
     /**
