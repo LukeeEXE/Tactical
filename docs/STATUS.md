@@ -725,3 +725,4 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Defusing lockdown | While you are the one defusing: you cannot walk or jump (looking around is fine; let go of sneak to stop), attack, use any utility, weapon, food, potion or bow, throw anything or swap to a dropped weapon, and you take no knockback from anything | 🟡 needs a playtest |
 | Defuse range | Halved: defuse-radius 3.5 -> 1.75 blocks (modes schema 4 migrates unchanged configs; the particle ring follows) | 🟡 needs a playtest |
 | New effects | tethering, siphoning, trailing, revive, mimic, mirage (+ 6 default items in items/tactical_effects.yml). See ITEMS.md | 🟡 needs a playtest with players |
+| Mirage 7.5 s, revived purchases | Mirage clone lasts 7.5 s (items schema 18 migrates 80 -> 150). A revived player's purchases are restored (set aside on death), so what they still have at round end, including picked-up weapons, carries over | 🟡 needs a playtest |

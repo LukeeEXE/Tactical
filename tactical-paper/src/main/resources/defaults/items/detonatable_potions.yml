@@ -6,7 +6,7 @@
 # A detonatable with a recalling effect teleports you to it instead of bursting.
 # Like stationary potions it can be picked back up before the round, and is broken by one fully drawn arrow or two
 # critical hits (the item is used up). Sell it in a kit's shop: give: { item: <id> }.
-schema-version: 17
+schema-version: 18
 items:
   harming_detonatable_potion:
     type: detonatable_potion

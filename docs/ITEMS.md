@@ -172,8 +172,8 @@ Effect types usable on any shot / potion (`effects: [ { type: ... } ]`):
 | `trailing` | negative, 160 ticks | A particle trail behind them (a point every half block) that stays, visible to everyone, until the effect ends. |
 | `revive` | positive, instant, thrown | The burst brings back the nearest dead teammate whose death spot is within the radius: alive where they died, full health, with the utility they died with; their melee / ranged weapon only if it still lies where they died (it is taken back from the ground). Teammates get a chat message. |
 | `mimic` | positive, 200 ticks | To opponents they look like one of the opponents' alive players: skin, name tag, glowing in that team's colour, leather armour dyed in it. Only visual (opponents see a mannequin that follows every move; hits on it go to the real player). Teammates see nothing different. |
-| `mirage` | positive, instant, `duration-ticks: 80` | A clone (mannequin with their skin, armour, held items and name tag) sprint-jumps the way they look for up to 4 s; the first hit of anything bursts it into a flash that blinds opponents within 4 blocks or looking at it. |
+| `mirage` | positive, instant, `duration-ticks: 150` | A clone (mannequin with their skin, armour, held items and name tag) sprint-jumps the way they look for up to 7.5 s; the first hit of anything bursts it into a flash that blinds opponents within 4 blocks or looking at it. |
 
 Defaults: `tethering_throwable_potion`, `siphoning_throwable_potion`, `trailing_throwable_potion`,
 `revive_throwable_potion`, `mimic_shot`, `mirage_shot` (not in any kit shop yet).
-A revived player's items are not in the shop ledger any more (they were lost on death), so they do not carry over.
+A revived player's purchases are theirs again (the shop's record of them is set aside on death and restored on revive), so what they still have at round end carries over like any survivor's, including weapons they pick up.

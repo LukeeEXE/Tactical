@@ -350,10 +350,14 @@ public final class MatchArena {
      * died with it, and their melee / ranged weapon only if it is still lying where they died (taken back from the
      * ground); a weapon someone picked up is gone.
      */
+    /** Told about every revive (the shop gives the player their purchases back). */
+    public static volatile java.util.function.Consumer<Player> onRevived = p -> { };
+
     public boolean revive(Player p, Player by) {
         UUID id = p.getUniqueId();
         Location at = spectators.anchor(id).orElse(null);
         if (at == null || !flow.revive(id)) return false;
+        onRevived.accept(p);
         spectators.revived(id);
         org.bukkit.inventory.PlayerInventory inv = p.getInventory();
         java.util.EnumSet<WeaponDrops.Kind> kept = java.util.EnumSet.noneOf(WeaponDrops.Kind.class);

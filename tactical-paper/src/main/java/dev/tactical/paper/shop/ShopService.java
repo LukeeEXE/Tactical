@@ -84,6 +84,11 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
         Bukkit.getPluginManager().registerEvents(this, plugin);
         matches.addHook(this);
         // picked up after the round's bookkeeping (in the 7 s after it): still carried into the next round
+        dev.tactical.paper.arena.MatchArena.onRevived = p -> {
+            GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+            MatchShop shop = m == null ? null : shops.get(m.id());
+            if (shop != null) shop.onRevive(p.getUniqueId());
+        };
         dev.tactical.paper.arena.WeaponDrops.onPickedUp = (p, weapon) -> {
             GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
             MatchShop shop = m == null ? null : shops.get(m.id());
@@ -365,6 +370,7 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                 boolean planted = match.flow().bomb() != BombStatus.NOT_PLANTED;
                 List<EconomyChange> changes = eco.onRoundEnd(re.winnerTeam(), match.flow().teamOn(Side.ATTACKERS), planted, survivors);
                 shop.recordChanges(changes);
+                shop.forgetDead();
                 for (Player p : match.onlinePlayers()) {
                     if (survivors.contains(p.getUniqueId())) {
                         dev.tactical.paper.item.ThrowableService.beforeRoundEndReconcile.accept(p); // placed detonatable: used up

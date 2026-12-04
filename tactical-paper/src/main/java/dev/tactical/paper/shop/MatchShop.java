@@ -499,10 +499,25 @@ public final class MatchShop {
     }
 
     /** Death: every purchase is lost. (The spectator's inventory is reset at the next round start.) */
+    /** Purchases of players who died this round, set aside in case they are revived (revive potion). */
+    private final Map<UUID, List<Purchase>> deadLedger = new HashMap<>();
+
     void onDeath(UUID player) {
-        ledger.remove(player);
+        List<Purchase> had = ledger.remove(player);
+        if (had != null) deadLedger.put(player, had);
         carried.remove(player);
         carriedAbsorption.remove(player);
+    }
+
+    /** Revived: their purchases are theirs again (what they still have at round end carries over, as for any survivor). */
+    void onRevive(UUID player) {
+        List<Purchase> had = deadLedger.remove(player);
+        if (had != null) ledger.put(player, had);
+    }
+
+    /** Round over: whoever is still dead lost their purchases for good. */
+    void forgetDead() {
+        deadLedger.clear();
     }
 
     /** New kits (halftime, sudden death): no picked-up weapon is carried over. */
@@ -513,6 +528,7 @@ public final class MatchShop {
 
     void clearAll() {
         ledger.clear();
+        deadLedger.clear();
         carried.clear();
         carriedAbsorption.clear();
     }

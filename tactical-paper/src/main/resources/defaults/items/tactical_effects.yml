@@ -1,6 +1,6 @@
 # Tether, siphon, trail, revive, mimic and mirage (see shots.yml for every effect type and ITEMS.md for details).
 # Sell them in a kit's shop: give: { item: <id> }.
-schema-version: 17
+schema-version: 18
 items:
   tethering_throwable_potion:
     type: throwable_potion
@@ -60,4 +60,4 @@ items:
       - "A clone of you sprint-jumps the way you look. The first"
       - "hit makes it burst into a flash."
     effects:
-      - { type: mirage, duration-ticks: 80 }
+      - { type: mirage, duration-ticks: 150 }

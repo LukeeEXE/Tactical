@@ -2,7 +2,7 @@
 # 'pulses' bursts (default 4) one every 'pulse-ticks' (default 20 = 1 s) at the same spot, each at 'intensity' (default
 # 0.66 = 66% of the effect durations). 'radius' (default 4) as for throwable potions, with the same falloff (100% in the
 # centre 3x3, 75% at the edge). Same effect types as shots (see shots.yml). Sell it in a kit's shop: give: { item: <id> }.
-schema-version: 17
+schema-version: 18
 items:
   slowness_pulsing_potion:
     type: pulsing_potion

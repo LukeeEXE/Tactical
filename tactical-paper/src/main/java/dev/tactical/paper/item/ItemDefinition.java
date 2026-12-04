@@ -111,7 +111,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 17;
+    public static final int SCHEMA_VERSION = 18;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -130,6 +130,27 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 17;
+        }
+
+        /** items/*.yml 17 -> 18: the mirage clone lasts 7.5 s (duration-ticks 80 -> 150; customised values stay). */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> raw)) return;
+            for (Object v : ((java.util.Map<String, Object>) raw).values()) {
+                if (!(v instanceof java.util.Map<?, ?> r) || !(r.get("effects") instanceof List<?> effects)) continue;
+                for (Object e : effects) {
+                    if (e instanceof java.util.Map<?, ?> em && "mirage".equals(String.valueOf(em.get("type")))
+                            && em.get("duration-ticks") instanceof Number n && n.intValue() == 80) {
+                        ((java.util.Map<String, Object>) em).put("duration-ticks", 150);
+                    }
+                }
+            }
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 16;
