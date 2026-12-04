@@ -727,3 +727,4 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | New effects | tethering, siphoning, trailing, revive, mimic, mirage (+ 6 default items in items/tactical_effects.yml). See ITEMS.md | 🟡 needs a playtest with players |
 | Mirage 7.5 s, revived purchases | Mirage clone lasts 7.5 s (items schema 18 migrates 80 -> 150). A revived player's purchases are restored (set aside on death), so what they still have at round end, including picked-up weapons, carries over | 🟡 needs a playtest |
 | Wool sounds | Every wool sound (break, step, place, hit, fall; carpets too) plays the stone sound instead (the pack's wool blocks are coloured bricks); cobweb effects use the cobweb sounds | 🟡 needs a client test |
+| Player collision | Off everywhere: match teams and the lobby (team tactical_lobby) never push each other | ✅ |

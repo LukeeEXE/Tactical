@@ -101,7 +101,7 @@ public final class NametagService implements Service, Listener {
         for (Tag t : tags.values()) t.remove();
         tags.clear();
         var board = Bukkit.getScoreboardManager().getMainScoreboard();
-        for (String n : new String[]{TEAM, TEAM_PREFIX + "a", TEAM_PREFIX + "b"}) {
+        for (String n : new String[]{TEAM, TEAM_PREFIX + "a", TEAM_PREFIX + "b", TEAM_PREFIX + "lobby"}) {
             Team team = board.getTeam(n);
             if (team != null) team.unregister();
         }
@@ -122,7 +122,7 @@ public final class NametagService implements Service, Listener {
 
     /**
      * One scoreboard team per match team: no vanilla name tags (ours are displays), the team's colour (it colours
-     * the glow outline: teammates' glow and the Glowing effect on opponents), no pushing between teammates, and no
+     * the glow outline: teammates' glow and the Glowing effect on opponents), no pushing between players, and no
      * see-through invisible teammates (smoke = invisible).
      */
     private static Team scoreboardTeam(dev.tactical.engine.team.TeamId id) {
@@ -132,9 +132,22 @@ public final class NametagService implements Service, Listener {
         if (t == null) {
             t = board.registerNewTeam(n);
             t.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
-            t.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.FOR_OTHER_TEAMS);
             t.setCanSeeFriendlyInvisibles(false);
             t.color(net.kyori.adventure.text.format.NamedTextColor.nearestTo(TeamStyle.color(id)));
+        }
+        if (t.getOption(Team.Option.COLLISION_RULE) != Team.OptionStatus.NEVER) {
+            t.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER); // players never push each other
+        }
+        return t;
+    }
+
+    /** Everyone outside a match: no pushing either, vanilla name tags kept. */
+    private static Team lobbyTeam() {
+        var board = Bukkit.getScoreboardManager().getMainScoreboard();
+        Team t = board.getTeam(TEAM_PREFIX + "lobby");
+        if (t == null) {
+            t = board.registerNewTeam(TEAM_PREFIX + "lobby");
+            t.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
         }
         return t;
     }
@@ -185,6 +198,15 @@ public final class NametagService implements Service, Listener {
             if (wanted.contains(e.getKey())) continue;
             e.getValue().remove();
             it.remove();
+        }
+        // players outside matches: the no-collision lobby team (keeps their vanilla name tag)
+        Team lobby = lobbyTeam();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (inTeams.contains(p.getName())) {
+                if (lobby.hasEntry(p.getName())) lobby.removeEntry(p.getName());
+            } else if (!lobby.hasEntry(p.getName())) {
+                lobby.addEntry(p.getName());
+            }
         }
         // players no longer in a match get their vanilla name tag (and team-less look) back
         for (dev.tactical.engine.team.TeamId id : dev.tactical.engine.team.TeamId.values()) {
