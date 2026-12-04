@@ -10,5 +10,5 @@ package dev.tactical.engine.mode;
  */
 public record BombRules(double defuseRadius, double pickupRadius, boolean interruptDefuseOnDamage, double detonationKillRadius) {
 
-    public static final BombRules DEFAULT = new BombRules(1.75, 1.5, false, 0);
+    public static final BombRules DEFAULT = new BombRules(2.25, 1.5, false, 0);
 }

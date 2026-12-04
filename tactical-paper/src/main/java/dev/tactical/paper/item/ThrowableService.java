@@ -524,9 +524,11 @@ public final class ThrowableService implements Listener {
         if (clicked == null || face == null) return;
         org.bukkit.block.Block spot = clicked.getRelative(face);
         if (!spot.isPassable()) return;
-        Location at = spot.getLocation().add(0.5, 0, 0.5);
         org.bukkit.block.Block below = spot.getRelative(org.bukkit.block.BlockFace.DOWN);
         if (below.isPassable()) return; // needs ground under it
+        // stands on the real top of the block under it (half slabs, stairs, carpets...), not on the block grid
+        double surface = dev.tactical.paper.arena.BombController.topAt(below, 0.5, 0.5);
+        Location at = spot.getLocation().add(0.5, surface >= 0 ? surface - 1.0 : 0, 0.5);
         ItemStack look = item.clone();
         look.setAmount(1);
         ItemStack original = look.clone();
@@ -871,7 +873,10 @@ public final class ThrowableService implements Listener {
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 1.2f);
     }
 
-    /** A player it affects (not the one who placed it), alive, not crouching, within the trigger radius and in sight. */
+    /**
+     * A player it affects, alive, not crouching, within the trigger radius and in sight: an opponent for a negative
+     * potion, a teammate (or the owner) for a positive one.
+     */
     private boolean triggered(GameMatch m, Placed pl) {
         MatchMember by = m.member(pl.thrower).orElse(null);
         if (by == null) return false;
@@ -879,7 +884,9 @@ public final class ThrowableService implements Listener {
         Location c = pl.centre();
         double r = pl.def.throwable().stationary().triggerRadius();
         for (MatchMember mm : m.members()) {
-            if (mm.uuid().equals(pl.thrower) || (mm.team() == by.team()) != positive) continue;
+            boolean teammate = mm.team() == by.team(), owner = mm.uuid().equals(pl.thrower);
+            // negative: an opponent sets it off; positive: a teammate (or its owner) does
+            if (positive ? !teammate : (teammate || owner)) continue;
             Player t = Bukkit.getPlayer(mm.uuid());
             if (t == null || !t.getWorld().equals(c.getWorld()) || t.isSneaking()) continue;
             if (!m.flow().participant(mm.uuid()).map(Participant::active).orElse(false)) continue;

@@ -552,6 +552,25 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         if (matches.matchOf(e.getPlayer().getUniqueId()).isPresent()) e.setCancelled(true);
     }
 
+    // ------------------------------------------------------------------ main hand first
+
+    /** Using utility in the main hand never also uses the offhand item (a loaded crossbow would fire). */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onOffhandUse(PlayerInteractEvent e) {
+        if (e.getHand() != org.bukkit.inventory.EquipmentSlot.OFF_HAND) return;
+        if (!dev.tactical.paper.item.ItemService.mainHandHasPriority(e.getPlayer().getInventory().getItemInMainHand())) return;
+        org.bukkit.Material off = e.getPlayer().getInventory().getItemInOffHand().getType();
+        if (off != org.bukkit.Material.CROSSBOW && off != org.bukkit.Material.BOW) return;
+        e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+        e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onOffhandShoot(org.bukkit.event.entity.EntityShootBowEvent e) {
+        if (e.getHand() != org.bukkit.inventory.EquipmentSlot.OFF_HAND || !(e.getEntity() instanceof Player p)) return;
+        if (dev.tactical.paper.item.ItemService.mainHandHasPriority(p.getInventory().getItemInMainHand())) e.setCancelled(true);
+    }
+
     // ------------------------------------------------------------------ revive
 
     /** A revive burst: the nearest dead teammate of the thrower whose death spot it reaches comes back. */

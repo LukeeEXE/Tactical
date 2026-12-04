@@ -417,7 +417,8 @@ public final class BombController {
     /** Ground (as returned by groundBelow) that is solid, above the void and at least BORDER_MARGIN inside the bounds. */
     private boolean safeGround(Location g) {
         if (g == null || g.getY() <= voidY + 1) return false;
-        if (world.getBlockAt(g.getBlockX(), g.getBlockY() - 1, g.getBlockZ()).isPassable()) return false;
+        // the block it rests on (for a half slab or stair step that is the block it is in)
+        if (world.getBlockAt(g.getBlockX(), (int) Math.floor(g.getY() - 0.01), g.getBlockZ()).isPassable()) return false;
         return insideBorder(g);
     }
 
@@ -507,9 +508,62 @@ public final class BombController {
         return plant.fraction();
     }
 
+    /** Breaks a player-placed construction block (set by the arena); false if the block is not one. */
+    private java.util.function.Predicate<org.bukkit.block.Block> constructionBreaker = b -> false;
+
+    void setConstructionBreaker(java.util.function.Predicate<org.bukkit.block.Block> breaker) {
+        this.constructionBreaker = breaker;
+    }
+
+    /**
+     * Where a planted bomb comes to rest: under the planter's feet. Construction blocks under them (all the way down)
+     * break first, so the bomb drops to the real floor; it lies on the actual top of what is there (half slabs,
+     * stairs, carpets...), not on the block grid.
+     */
+    private Location restingSpot(Player p) {
+        Location l = p.getLocation();
+        double x = l.getX(), z = l.getZ();
+        int top = (int) Math.floor(l.getY() - 0.01);
+        boolean broke = false;
+        for (double dx : new double[]{-0.3, 0, 0.3}) {
+            for (double dz : new double[]{-0.3, 0, 0.3}) {
+                int bx = (int) Math.floor(x + dx), bz = (int) Math.floor(z + dz);
+                for (int y = top; y > top - 64; y--) {
+                    org.bukkit.block.Block b = world.getBlockAt(bx, y, bz);
+                    if (b.getType() != Material.INFESTED_STONE || !constructionBreaker.test(b)) break;
+                    broke = true;
+                }
+            }
+        }
+        Location at = l.clone();
+        at.setPitch(0);
+        if (!broke) return at; // standing on the ground: that is exactly where it lies
+        double lx = x - Math.floor(x), lz = z - Math.floor(z);
+        for (int y = top; y > top - 64; y--) {
+            double surface = topAt(world.getBlockAt((int) Math.floor(x), y, (int) Math.floor(z)), lx, lz);
+            if (surface >= 0) {
+                at.setY(y + surface);
+                return at;
+            }
+        }
+        return groundBelow(l);
+    }
+
+    /** The top of a block's collision shape above the point (lx, lz) inside it, or -1 when nothing is there. */
+    public static double topAt(org.bukkit.block.Block b, double lx, double lz) {
+        if (b.isPassable()) return -1;
+        double top = -1;
+        for (org.bukkit.util.BoundingBox box : b.getCollisionShape().getBoundingBoxes()) {
+            if (lx >= box.getMinX() - 1e-6 && lx <= box.getMaxX() + 1e-6 && lz >= box.getMinZ() - 1e-6 && lz <= box.getMaxZ() + 1e-6) {
+                top = Math.max(top, box.getMaxY());
+            }
+        }
+        return top;
+    }
+
     private void completePlant(Player p, BombSite site) {
         UUID planter = p.getUniqueId();
-        Location at = groundBelow(p.getLocation());
+        Location at = restingSpot(p);
         if (!flow.bombPlanted(planter, site.id())) return; // engine rejected (state changed this tick)
         p.clearActiveItem();
         removeBombItems(p);
@@ -671,14 +725,24 @@ public final class BombController {
         return Optional.empty();
     }
 
+    /**
+     * The ground under {@code l} at the centre of its block column: the real top of the first solid block at or below
+     * it (a half slab's middle, a stair's step, a carpet...), searching up to 8 blocks down.
+     */
     private Location groundBelow(Location l) {
         Location g = l.clone();
         g.setX(l.getBlockX() + 0.5);
         g.setZ(l.getBlockZ() + 0.5);
-        int y = l.getBlockY();
-        for (int i = 0; i < 8 && world.getBlockAt(g.getBlockX(), y - 1, g.getBlockZ()).isPassable(); i++) y--;
-        g.setY(y);
         g.setPitch(0);
+        int start = (int) Math.floor(l.getY());
+        for (int y = start; y > start - 9; y--) {
+            double top = topAt(world.getBlockAt(g.getBlockX(), y, g.getBlockZ()), 0.5, 0.5);
+            if (top >= 0 && y + top <= l.getY() + 0.01) {
+                g.setY(y + top);
+                return g;
+            }
+        }
+        g.setY(start - 8);
         return g;
     }
 

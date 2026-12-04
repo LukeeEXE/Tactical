@@ -1,6 +1,6 @@
 # Game mode rules. Durations are in SECONDS (decimals allowed).
 # Changes apply to matches created AFTER '/game reload modes'; running matches keep their snapshot.
-schema-version: 4
+schema-version: 5
 id: competitive
 display-name: "<gold>Competitive"
 team-size: 5
@@ -30,7 +30,7 @@ timers:
   postgame: 15
 bomb:
   # Defuse range around the planted bomb; the particle ring shows exactly this radius.
-  defuse-radius: 1.75
+  defuse-radius: 2.25
   # How close an attacker must walk to a dropped bomb to pick it up.
   pickup-radius: 1.5
   # Whether taking damage interrupts a defuse.

@@ -71,6 +71,7 @@ public final class MatchArena {
         this.bomb = new BombController(match, world, map.sites(), itemKey,
                 bombSpawn == null ? world.getSpawnLocation() : new Location(world, bombSpawn.x(), bombSpawn.y(), bombSpawn.z()),
                 map.bounds(), map.voidY());
+        this.bomb.setConstructionBreaker(b -> isPlaced(b) && breakPlaced(b)); // planting on construction blocks
         this.spectators = new SpectatorController(match);
         this.lobby = lobby;
         this.equipper = equipper;

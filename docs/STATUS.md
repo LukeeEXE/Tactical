@@ -728,3 +728,9 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Mirage 7.5 s, revived purchases | Mirage clone lasts 7.5 s (items schema 18 migrates 80 -> 150). A revived player's purchases are restored (set aside on death), so what they still have at round end, including picked-up weapons, carries over | 🟡 needs a playtest |
 | Wool sounds | Every wool sound (break, step, place, hit, fall; carpets too) plays the stone sound instead (the pack's wool blocks are coloured bricks); cobweb effects use the cobweb sounds | 🟡 needs a client test |
 | Player collision | Off everywhere: match teams and the lobby (team tactical_lobby) never push each other | ✅ |
+| Bomb on construction blocks | Planting on construction blocks breaks every construction block under the planter (all the way down); the bomb drops to the real floor | 🟡 needs a playtest |
+| Bomb on slabs / stairs | The planted bomb lies exactly where the planter stood (their feet), and the dropped / spawned bomb on the real top of the block (half slabs, stairs, carpets) instead of the block grid: no more sinking in or floating | 🟡 needs a client test |
+| Defuse range | 2.25 blocks (+0.5; modes schema 5 migrates unchanged configs) | 🟡 |
+| Placed potions on slabs | Stationary / detonatable potions stand on the real top of the block under them (half slabs, stairs...) | 🟡 needs a client test |
+| Offhand bow / crossbow | Using a custom item in the main hand never also uses (fires) a bow or crossbow held in the offhand | 🟡 |
+| Positive stationary potions | Set off by a teammate (or their owner) coming close; negative ones by an opponent | 🟡 |
