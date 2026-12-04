@@ -361,6 +361,7 @@ public final class ItemService implements Service, Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onStartDrinking(PlayerInteractEvent e) {
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (dev.tactical.paper.arena.Defusing.is(e.getPlayer().getUniqueId())) return; // denied in ArenaService
         ItemDefinition d = definitionOf(e.getItem()).orElse(null);
         if (d == null || !d.type().equals("potion")) return;
         if ((vanillaThrown(d) ? liveMatchOf(e.getPlayer()) : countdownOrLiveMatchOf(e.getPlayer())).isPresent()) return;
@@ -393,6 +394,7 @@ public final class ItemService implements Service, Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onUse(PlayerInteractEvent e) {
         if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        if (dev.tactical.paper.arena.Defusing.is(e.getPlayer().getUniqueId())) return; // no items while defusing
         // the offhand is used when the main hand does not hold a custom item of its own
         if (e.getHand() == EquipmentSlot.OFF_HAND && mainHandHasPriority(e.getPlayer().getInventory().getItemInMainHand())) return;
         ItemStack item = e.getItem();

@@ -750,6 +750,11 @@ public final class BombController {
         return Optional.ofNullable(planted);
     }
 
+    /** Whether this player is the one defusing right now. */
+    public boolean isDefusing(UUID id) {
+        return defuse != null && !defuse.completed() && defuse.defuser().filter(id::equals).isPresent();
+    }
+
     public Optional<DefuseProgress> defuse() {
         return Optional.ofNullable(defuse);
     }

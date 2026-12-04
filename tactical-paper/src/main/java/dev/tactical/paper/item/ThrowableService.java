@@ -149,6 +149,11 @@ public final class ThrowableService implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent e) {
         Player p = e.getPlayer();
+        if (dev.tactical.paper.arena.Defusing.is(p.getUniqueId()) && e.getItem() != null && items.definitionOf(e.getItem()).isPresent()) {
+            e.setCancelled(true);
+            dev.tactical.paper.arena.Defusing.blocks(p);
+            return;
+        }
         Action a = e.getAction();
         boolean left = a == Action.LEFT_CLICK_AIR || a == Action.LEFT_CLICK_BLOCK;
         ItemStack main = p.getInventory().getItemInMainHand();

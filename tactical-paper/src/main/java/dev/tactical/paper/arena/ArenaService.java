@@ -97,6 +97,10 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
                 .ifPresentOrElse(a -> a.clearBlock(b), () -> b.setType(org.bukkit.Material.AIR)));
         dev.tactical.paper.item.SmokeVeil.clicks = this::onSpectatorClick;
         dev.tactical.paper.hud.NametagService.setBombCarrier(m -> arena(m.id()).flatMap(a -> a.bomb().carrier()));
+        Defusing.defusing = id -> {
+            Player p = Bukkit.getPlayer(id);
+            return p != null && arenaOf(p).map(a -> a.bomb().isDefusing(id)).orElse(false);
+        };
         dev.tactical.paper.item.CustomEffects.setBlockPlacer((b, data) -> arenaOfWorld(b.getWorld())
                 .map(a -> a.placeBlock(b, data)).orElse(false));
     }
@@ -275,6 +279,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
     /** Right-click on a dropped weapon: alive participants of that arena swap it with their own weapon of that kind. */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onWeaponDropUse(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        if (Defusing.is(e.getPlayer().getUniqueId())) return;
         if (!WeaponDrops.isDrop(e.getRightClicked())) return;
         e.setCancelled(true);
         if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
@@ -544,6 +549,61 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
     public void onTeleport(PlayerTeleportEvent e) {
         if (e.getCause() != PlayerTeleportEvent.TeleportCause.SPECTATE) return;
         if (matches.matchOf(e.getPlayer().getUniqueId()).isPresent()) e.setCancelled(true);
+    }
+
+    // ------------------------------------------------------------------ defusing: hands busy, feet planted
+
+    /** Defusing: no item use at all (utility, weapons, food, potions, bows, the shop). */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onUseWhileDefusing(PlayerInteractEvent e) {
+        if (e.getAction() == org.bukkit.event.block.Action.PHYSICAL || !Defusing.is(e.getPlayer().getUniqueId())) return;
+        e.setCancelled(true);
+        e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+        e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+        if (e.getItem() != null) Defusing.blocks(e.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onAttackWhileDefusing(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
+        if (Defusing.blocks(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onInteractEntityWhileDefusing(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        if (Defusing.is(e.getPlayer().getUniqueId())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onShootWhileDefusing(org.bukkit.event.entity.EntityShootBowEvent e) {
+        if (e.getEntity() instanceof Player p && Defusing.is(p.getUniqueId())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onConsumeWhileDefusing(PlayerItemConsumeEvent e) {
+        if (Defusing.blocks(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onThrowWhileDefusing(com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent e) {
+        if (Defusing.is(e.getPlayer().getUniqueId())) e.setCancelled(true);
+    }
+
+    /** Defusing: no knockback at all (hits, explosions, anything). */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onKnockbackWhileDefusing(org.bukkit.event.entity.EntityKnockbackEvent e) {
+        if (e.getEntity() instanceof Player p && Defusing.is(p.getUniqueId())) e.setCancelled(true);
+    }
+
+    /** Defusing: feet stay where they are (looking around is fine); letting go of sneak stops the defuse. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onMoveWhileDefusing(PlayerMoveEvent e) {
+        if (!Defusing.is(e.getPlayer().getUniqueId())) return;
+        Location f = e.getFrom(), t = e.getTo();
+        if (f.getX() == t.getX() && f.getY() == t.getY() && f.getZ() == t.getZ()) return;
+        Location back = f.clone();
+        back.setYaw(t.getYaw());
+        back.setPitch(t.getPitch());
+        e.setTo(back);
     }
 
     /** Dead players without a teammate to watch are held at their anchor (they may look around). */
