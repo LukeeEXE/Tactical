@@ -181,7 +181,7 @@ shared melee / ranged / absorption / arrows shop. Utility shop (price, how many 
 | | Fang | Siphoning Throwable | Weaving Throwable (300, 1) · Flashing Timed 3s (150, 2) · Mimic Shot (250, 1) |
 | | Phantom | Invisibility Shot 5s | Invisibility Shot 5s (200, 1) · Harming II Splash (200, 1) · Mirage Shot (300, 1) |
 | Strategist (support) | Recon | 2x Glowing Throwable 6s | Concussion Smoke 4s (400, 2) · Cleansing Throwable (150, 1) · Knockback Shot (300, 1) |
-| | Beacon | Speed Timed Throwable 3s | Regeneration II Pulsing, 5 hearts (200, 2) · Flashing Timed 3s (250, 2) · Hovering Timed 3s (300, 1) |
+| | Beacon | Speed Timed Throwable 3s | Regeneration II Pulsing: 5 pulses of 1 heart = 5 hearts (200, 2) · Flashing Timed 3s (250, 2) · Hovering Timed 3s (300, 1) |
 | | Alchemist | Tethering Throwable 3s | Harming II Pulsing (350, 1) · Cleansing Throwable (150, 2) · Jump Boost II Potion (300, 1) |
 | | Pulse | Regen Shot (4 hearts) | Healing Throwable, 4 hearts (200, 2) · Flashing Timed 3s (200, 2) · Vulnerability Timed 3s (250, 1) |
 | Guardian (defense) | Bastion | Pocket Wall | Freezing Stationary 3s (200, 2) · Slowness II Lingering 10s (300, 2) · Constraining Detonatable 5s (250, 1) |
@@ -192,5 +192,6 @@ shared melee / ranged / absorption / arrows shop. Utility shop (price, how many 
 Icons: Vanguard, Blitz, Recon, Beacon, Pulse, Bastion and Sentinel reuse the old kit logos (Bruiser, Initiator, Recon,
 Tactician, Medic, Specialist, Marksman); Fang, Phantom, Alchemist, Haze and Null show a placeholder item until they
 get their own art (`icon.model` in the kit file). Items that did not exist yet are in `items/kit_roster.yml`
-(including the Pocket Wall: a 3x3 wall of construction blocks 2 blocks in front of you, `type: pocket_wall`).
+(including the Pocket Wall: a 3x3 wall of construction blocks 2 blocks in front of you, `type: pocket_wall`; while you
+hold it, see-through blocks preview where it goes).
 Upgrading from kits schema 10: the old kit files are backed up and replaced (Recon) or removed (the retired kits).

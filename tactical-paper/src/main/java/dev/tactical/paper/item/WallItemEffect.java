@@ -49,25 +49,41 @@ public record WallItemEffect(int width, int height, double distance, Polarity po
     @Override
     public void apply(Player target, Player source) {
         Player p = source != null ? source : target;
+        int placed = 0;
+        Location centre = null;
+        for (Block b : cells(p)) {
+            if (centre == null) centre = b.getLocation();
+            if (fillable(b) && placer.test(p, b)) placed++;
+        }
+        if (placed > 0) p.getWorld().playSound(centre, Sound.BLOCK_STONE_PLACE, SoundCategory.PLAYERS, 1f, 0.8f);
+    }
+
+    /**
+     * The blocks the wall covers for this player right now: {@code distance} blocks ahead (snapped to the nearest axis),
+     * {@code width} across and {@code height} up from their feet. Empty when they look straight up or down.
+     */
+    List<Block> cells(Player p) {
         Location eye = p.getLocation();
         Vector look = eye.getDirection().setY(0);
-        if (look.lengthSquared() < 1e-4) return;
+        if (look.lengthSquared() < 1e-4) return List.of();
         look.normalize();
-        // snap to the nearest axis: walls are straight lines of blocks
         Vector forward = Math.abs(look.getX()) > Math.abs(look.getZ()) ? new Vector(Math.signum(look.getX()), 0, 0)
                 : new Vector(0, 0, Math.signum(look.getZ()));
         Vector right = new Vector(-forward.getZ(), 0, forward.getX());
         Location base = eye.clone().add(forward.clone().multiply(distance));
         int bx = base.getBlockX(), by = (int) Math.floor(eye.getY() + 0.01), bz = base.getBlockZ();
-        int placed = 0;
+        List<Block> out = new java.util.ArrayList<>();
         for (int i = -(width / 2); i <= width / 2 - (width % 2 == 0 ? 1 : 0); i++) {
             for (int j = 0; j < height; j++) {
-                Block b = p.getWorld().getBlockAt(bx + right.getBlockX() * i, by + j, bz + right.getBlockZ() * i);
-                if (!b.isPassable() || b.getType() == Material.COBWEB || occupied(b)) continue;
-                if (placer.test(p, b)) placed++;
+                out.add(p.getWorld().getBlockAt(bx + right.getBlockX() * i, by + j, bz + right.getBlockZ() * i));
             }
         }
-        if (placed > 0) p.getWorld().playSound(base, Sound.BLOCK_STONE_PLACE, SoundCategory.PLAYERS, 1f, 0.8f);
+        return out;
+    }
+
+    /** Whether the wall fills this block: empty (passable, not a cobweb) and nobody standing in it. */
+    static boolean fillable(Block b) {
+        return b.isPassable() && b.getType() != Material.COBWEB && !occupied(b);
     }
 
     /** A player (or other living entity) inside that block. */

@@ -1,6 +1,6 @@
 # Items of the kit roster (Duelist / Strategist / Guardian kits) that no other file defines with these values.
 # Durations: 20 ticks = 1 s. See shots.yml for every effect type.
-schema-version: 18
+schema-version: 19
 items:
   # ---------------------------------------------------------------- shots
   resistance_shot:
@@ -132,9 +132,12 @@ items:
     material: potion
     name: "<white>Pulsing Potion of Regeneration II"
     description:
-      - "Pulses on teammates nearby: up to <white>5</white> hearts back."
+      - "Pulses <white>5</white> times on teammates nearby: <white>1</white> heart"
+      - "each, <white>5</white> hearts in total."
+    pulses: 5
+    intensity: 1.0
     effects:
-      - { type: potion, effect: regeneration, level: 2, duration-ticks: 250 }
+      - { type: heal, hearts: 1 }
   harming_pulsing_potion:
     type: pulsing_potion
     material: potion

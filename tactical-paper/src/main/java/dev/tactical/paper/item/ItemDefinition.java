@@ -111,7 +111,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 18;
+    public static final int SCHEMA_VERSION = 19;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -130,6 +130,30 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 18;
+        }
+
+        /** items/*.yml 18 -> 19: the Regeneration II pulsing potion heals exactly 5 hearts (5 pulses of 1 heart). */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> raw)
+                    || !(((java.util.Map<String, Object>) raw).get("regeneration_pulsing_potion") instanceof java.util.Map<?, ?> r)) return;
+            java.util.Map<String, Object> item = (java.util.Map<String, Object>) r;
+            if (!(item.get("effects") instanceof List<?> fx) || fx.size() != 1 || !(fx.get(0) instanceof java.util.Map<?, ?> e)
+                    || !"regeneration".equals(String.valueOf(e.get("effect")))) return; // customised: leave it
+            java.util.Map<String, Object> heal = new java.util.LinkedHashMap<>();
+            heal.put("type", "heal");
+            heal.put("hearts", 1);
+            item.put("effects", new java.util.ArrayList<>(List.of(heal)));
+            item.put("pulses", 5);
+            item.put("intensity", 1.0);
+            item.put("description", new java.util.ArrayList<>(List.of("Pulses <white>5</white> times on teammates nearby: <white>1</white> heart",
+                    "each, <white>5</white> hearts in total.")));
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 17;

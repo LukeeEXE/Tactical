@@ -28,6 +28,7 @@ public final class EffectColors {
             case FlashItemEffect f -> TextColor.color(FLASH);
             case KnockbackItemEffect k -> TextColor.color(KNOCKBACK);
             case MirageItemEffect m -> TextColor.color(dev.tactical.engine.pack.EffectPalette.CUSTOM.get("mirage"));
+            case HealItemEffect h -> TextColor.color(rgb(PotionEffectType.INSTANT_HEALTH));
             case ReviveItemEffect r -> TextColor.color(dev.tactical.engine.pack.EffectPalette.CUSTOM.get("revive"));
             case TimedEffect t -> TextColor.color(dev.tactical.engine.pack.EffectPalette.CUSTOM.getOrDefault(t.type(), 0x3FD6E0));
             default -> TextColor.color(0x3FD6E0);

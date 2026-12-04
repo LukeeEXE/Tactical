@@ -89,6 +89,7 @@ public final class ItemService implements Service, Listener {
         throwables = new ThrowableService(plugin, matches, this);
         Bukkit.getPluginManager().registerEvents(throwables, plugin);
         doubles = new Doubles(plugin, matches);
+        wallPreview = new WallPreview(plugin, this);
         Bukkit.getPluginManager().registerEvents(doubles, plugin);
         weapons = new WeaponService(plugin, this);
         Bukkit.getPluginManager().registerEvents(weapons, plugin);
@@ -108,6 +109,7 @@ public final class ItemService implements Service, Listener {
         if (weapons != null) HandlerList.unregisterAll(weapons);
         if (throwables != null) {
             if (doubles != null) doubles.shutdown();
+            if (wallPreview != null) wallPreview.shutdown();
             HandlerList.unregisterAll(throwables);
             throwables.stop();
         }
@@ -128,6 +130,7 @@ public final class ItemService implements Service, Listener {
     private ThrowableService throwables;
     private WeaponService weapons;
     private Doubles doubles;
+    private WallPreview wallPreview;
 
     /** {@code /game item list} and {@code /game item give <id> [amount]} (permission tactical.admin.items). */
     public void attach(com.mojang.brigadier.builder.LiteralArgumentBuilder<io.papermc.paper.command.brigadier.CommandSourceStack> root) {

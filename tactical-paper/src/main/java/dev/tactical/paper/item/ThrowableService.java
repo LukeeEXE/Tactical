@@ -412,6 +412,10 @@ public final class ThrowableService implements Listener {
 
     /** Applies an effect; healing (regeneration) lasts shorter on the thrower and longer on teammates. */
     private static void applyHealing(ItemEffect e, Player target, Player source, UUID thrower) {
+        if (e instanceof HealItemEffect h) { // exact hearts for teammates; healing yourself with utility: a quarter
+            h.heal(target, target.getUniqueId().equals(thrower) ? HEAL_SELF : 1.0);
+            return;
+        }
         if (e instanceof PotionItemEffect pe && org.bukkit.potion.PotionEffectType.REGENERATION.equals(pe.effect())) {
             pe.apply(target, source, target.getUniqueId().equals(thrower) ? HEAL_SELF : HEAL_TEAM);
         } else {
@@ -924,6 +928,7 @@ public final class ThrowableService implements Listener {
                 pe.apply(target, source, heal * factor);
             }
             case FlashItemEffect f -> f.applyFor(target, Math.max(10, (int) Math.round(f.durationTicks() * factor)));
+            case HealItemEffect h -> h.heal(target, (target.getUniqueId().equals(thrower) ? HEAL_SELF : 1.0) * factor);
             case TimedEffect te when te.durationTicks() > 0 && te.kind() != TimedEffect.Kind.REVEALING && TimedEffects.get() != null ->
                     TimedEffects.get().apply(te.kind(), target, source, Math.max(1, (int) Math.round(te.durationTicks() * factor)));
             default -> e.apply(target, source);

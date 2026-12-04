@@ -735,3 +735,5 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Offhand bow / crossbow | Using a custom item in the main hand never also uses (fires) a bow or crossbow held in the offhand | 🟡 |
 | Positive stationary potions | Set off by a teammate (or their owner) coming close; negative ones by an opponent | 🟡 |
 | Kit roster | 12 kits in three groups: Duelist (damage), Strategist (support), Guardian (defense); see KITS.md. New items in items/kit_roster.yml incl. the Pocket Wall | 🟡 needs a playtest |
+| Regeneration II pulsing potion | Heals exactly 5 hearts: 5 pulses of 1 heart each (new effect type `heal`, hearts per use; items schema 19 migrates an unchanged item). Teammates in the centre get the full amount, the edge 66%, the thrower a quarter (as for all self-healing utility) | 🟡 needs a playtest |
+| Pocket Wall preview | While holding the Pocket Wall, see-through blocks show where the wall will go (light blue = built, red = blocked); only the holder sees them | 🟡 needs a client test |

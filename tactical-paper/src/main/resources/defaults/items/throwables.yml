@@ -7,7 +7,7 @@
 #
 # fuse-ticks:  fuse after the first hit (40 = 2 s)       prime-ticks: fuse when lit by left-click (100 = 5 s)
 # radius:      burst radius in blocks                    colour: the shared effect colour (see shots.yml)
-schema-version: 18
+schema-version: 19
 items:
   slowness_timed_throwable_potion:
     type: timed_potion
