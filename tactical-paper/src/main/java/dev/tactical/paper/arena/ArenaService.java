@@ -98,6 +98,12 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         dev.tactical.paper.item.SmokeVeil.clicks = this::onSpectatorClick;
         dev.tactical.paper.hud.NametagService.setBombCarrier(m -> arena(m.id()).flatMap(a -> a.bomb().carrier()));
         dev.tactical.paper.item.ThrowableService.reviver = this::revive;
+        dev.tactical.paper.item.WallItemEffect.placer = (p, b) -> {
+            MatchArena a = arenaOf(p).orElse(null);
+            GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+            if (a == null || m == null || !m.state().isRoundActive() || !b.getWorld().equals(a.world())) return false;
+            return a.placeBlock(b, org.bukkit.Material.INFESTED_STONE.createBlockData());
+        };
         Defusing.defusing = id -> {
             Player p = Bukkit.getPlayer(id);
             return p != null && arenaOf(p).map(a -> a.bomb().isDefusing(id)).orElse(false);

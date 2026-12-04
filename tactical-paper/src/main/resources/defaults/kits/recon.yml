@@ -1,32 +1,24 @@
-# Kit "Recon". Base kit and utility from the kit design; melee/ranged/absorption/arrows are shared placeholders.
-# base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar, 9-35 inventory,
-#           helmet/chestplate/leggings/boots/offhand, or auto. Each entry: material (vanilla) or item (items/*.yml).
-# shop:     this kit's own shop, the same on every map. Categories and their places in the shop screen:
-#             melee (5, top row), utility (3, middle), ranged (5, bottom row),
-#             absorption (3, right column, top to bottom), arrows (1, bottom right).
-#           Entries: name, price, max (how many a player may carry), and one of
-#             give: { material | item, amount }   enchant: { enchantment, level, applies-to }
-#             absorption: { hearts: 2 | 4 | 6 }  (Absorption I/II/III for the round; model: shop icon item model)
-schema-version: 10
-id: recon
+# Kit "Recon" (Strategist). base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar,
+# 9-35 inventory, helmet/chestplate/leggings/boots/offhand, or auto. Each entry: material (vanilla) or item (items/*.yml).
+# shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
+#   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
+#   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
+schema-version: 11
+id: "recon"
 name: "Recon"
-description: "Finds the enemy first."
-category: damage          # kit menu row: defense, damage or support
+description: "Finds the enemy for the team."
+category: support          # kit menu row: defense (Guardian), damage (Duelist) or support (Strategist)
 enabled: true
-# Icon: the item model (texture from the bundled resource pack); material is the fallback without the pack.
 icon:
   material: spyglass
   model: "tactical:kit_icon_recon"
 base-kit:
   - { slot: 0, item: wooden_dagger }
   - { slot: 1, material: iron_pickaxe, enchantments: { efficiency: 2 } }
-  - { slot: 2, item: glowing_throwable_potion, amount: 2 }
+  - { slot: 2, item: glowing_throwable_potion_6s, amount: 2 }
   - { slot: 4, material: bow }
   - { slot: 8, material: arrow, amount: 4 }
 shop:
-  # single-melee / single-ranged: hold at most one melee weapon / one bow or crossbow. Buying another replaces it
-  # (refunded if it was bought this round; the base kit's weapon is simply swapped out).
-  # bow-and-crossbow: with single-ranged, one bow AND one crossbow may be held instead of one of either.
   rules: { single-melee: true, single-ranged: true }
   melee:
     stone_dagger: { name: "Stone Dagger", price: 500, max: 1, give: { item: stone_dagger } }
@@ -35,9 +27,9 @@ shop:
     wooden_axe: { name: "Wooden Axe", price: 1600, max: 1, give: { material: wooden_axe } }
     stone_sword: { name: "Stone Sword", price: 3000, max: 1, give: { material: stone_sword } }
   utility:
-    poison_timed: { name: "Timed Throwable Potion of Poison", price: 150, max: 2, give: { item: poison_timed_throwable_potion } }
-    regeneration_shot: { name: "Shot of Regeneration", price: 150, max: 1, give: { item: heal_shot } }
-    speed_shot: { name: "Shot of Speed", price: 100, max: 2, give: { item: speed_shot } }
+    concussion_smoke: { name: "Smoking Potion of Concussion (4s)", price: 400, max: 2, give: { item: concussion_smoking_timed_throwable_potion } }
+    cleanse_throwable: { name: "Throwable Potion of Cleansing", price: 150, max: 1, give: { item: cleanse_throwable_potion } }
+    knockback_shot: { name: "Shot of Knockback", price: 300, max: 1, give: { item: knockback_shot } }
   ranged:
     punch_bow: { name: "Punch Bow", price: 400, max: 1, give: { item: punch_bow } }
     crossbow: { name: "Crossbow", price: 1600, max: 1, give: { item: light_crossbow } }

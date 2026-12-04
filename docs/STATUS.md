@@ -734,3 +734,4 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Placed potions on slabs | Stationary / detonatable potions stand on the real top of the block under them (half slabs, stairs...) | 🟡 needs a client test |
 | Offhand bow / crossbow | Using a custom item in the main hand never also uses (fires) a bow or crossbow held in the offhand | 🟡 |
 | Positive stationary potions | Set off by a teammate (or their owner) coming close; negative ones by an opponent | 🟡 |
+| Kit roster | 12 kits in three groups: Duelist (damage), Strategist (support), Guardian (defense); see KITS.md. New items in items/kit_roster.yml incl. the Pocket Wall | 🟡 needs a playtest |

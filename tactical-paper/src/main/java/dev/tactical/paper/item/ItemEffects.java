@@ -31,6 +31,7 @@ public final class ItemEffects {
         register("siphon", TimedEffect.parser(TimedEffect.Kind.SIPHONING));
         register("mirage", MirageItemEffect::parse);
         register("revive", ReviveItemEffect::parse);
+        register("pocket_wall", WallItemEffect::parse);
     }
 
     private ItemEffects() {

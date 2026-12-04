@@ -1,0 +1,247 @@
+# Items of the kit roster (Duelist / Strategist / Guardian kits) that no other file defines with these values.
+# Durations: 20 ticks = 1 s. See shots.yml for every effect type.
+schema-version: 18
+items:
+  # ---------------------------------------------------------------- shots
+  resistance_shot:
+    type: shot
+    material: potion
+    name: "<white>Shot of Resistance"
+    description:
+      - "Take <white>20%</white> less damage for <white><duration></white>."
+    effects:
+      - { type: potion, effect: resistance, level: 1, duration-ticks: 60 }
+  speed_shot_3s:
+    type: shot
+    material: potion
+    name: "<white>Shot of Speed"
+    description:
+      - "Move <white>20%</white> faster for <white><duration></white>."
+    effects:
+      - { type: potion, effect: speed, level: 1, duration-ticks: 60 }
+  invisibility_shot_5s:
+    type: shot
+    material: potion
+    name: "<white>Shot of Invisibility"
+    description:
+      - "Turn invisible for <white><duration></white>; held items still show."
+    effects:
+      - { type: potion, effect: invisibility, level: 1, duration-ticks: 100 }
+  pocket_wall:
+    type: shot
+    material: bricks
+    name: "<white>Pocket Wall"
+    description:
+      - "A <white>3x3</white> wall of construction blocks appears"
+      - "<white>2 blocks</white> in front of you."
+    trail: false
+    effects:
+      - { type: pocket_wall, width: 3, height: 3, distance: 2 }
+  # ---------------------------------------------------------------- drinkable / vanilla thrown
+  jump_boost_ii_potion:
+    type: potion
+    material: potion
+    name: "<white>Potion of Jump Boost II"
+    description:
+      - "Jump higher for <white><duration></white>."
+    effects:
+      - { type: potion, effect: jump_boost, level: 2, duration-ticks: 900 }
+  harming_ii_splash_potion:
+    type: potion
+    material: splash_potion
+    name: "<white>Splash Potion of Harming II"
+    description:
+      - "Instantly deals <white>6</white> hearts where it lands."
+    effects:
+      - { type: potion, effect: instant_damage, level: 2, duration-ticks: 1 }
+  # ---------------------------------------------------------------- throwable (impact)
+  knockback_throwable_potion:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Knockback"
+    description:
+      - "Knocks opponents in <white>3 blocks</white> back <white>7.5 blocks</white>."
+    radius: 3
+    effects:
+      - { type: knockback, distance: 7.5 }
+  glowing_throwable_potion_6s:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Glowing"
+    description:
+      - "Opponents in <white>3 blocks</white> glow through walls"
+      - "for <white><duration></white>."
+    radius: 3
+    effects:
+      - { type: potion, effect: glowing, level: 1, duration-ticks: 120, polarity: negative }
+  # ---------------------------------------------------------------- timed throwable (fuse)
+  flashing_timed_throwable_potion:
+    type: timed_potion
+    material: potion
+    name: "<white>Flashing Timed Throwable Potion"
+    description:
+      - "Blinds everyone who sees the burst for <white><duration></white>."
+    effects:
+      - { type: flash, duration-ticks: 60 }
+  speed_timed_throwable_potion:
+    type: timed_potion
+    material: potion
+    name: "<white>Timed Throwable Potion of Speed"
+    description:
+      - "Teammates in the burst move <white>20%</white> faster"
+      - "for <white><duration></white>."
+    effects:
+      - { type: potion, effect: speed, level: 1, duration-ticks: 60 }
+  hovering_timed_throwable_potion:
+    type: timed_potion
+    material: potion
+    name: "<white>Hovering Timed Throwable Potion"
+    description:
+      - "Opponents in the burst float up for <white><duration></white>."
+    effects:
+      - { type: levitation, duration-ticks: 60 }
+  vulnerability_timed_throwable_potion:
+    type: timed_potion
+    material: potion
+    name: "<white>Timed Throwable Potion of Vulnerability"
+    description:
+      - "Opponents in the burst take <white>25%</white> more damage"
+      - "for <white><duration></white>."
+    effects:
+      - { type: vulnerability, duration-ticks: 60 }
+  blindness_timed_throwable_potion_3s:
+    type: timed_potion
+    material: potion
+    name: "<white>Timed Throwable Potion of Blindness"
+    description:
+      - "Opponents in the burst are blinded for <white><duration></white>."
+    effects:
+      - { type: potion, effect: blindness, level: 1, duration-ticks: 60 }
+  tethering_timed_throwable_potion:
+    type: timed_potion
+    material: potion
+    name: "<white>Timed Throwable Potion of Tethering"
+    description:
+      - "Opponents in the burst are leashed where it hit"
+      - "them for <white><duration></white>: past <white>4 blocks</white> they are pulled back."
+    effects:
+      - { type: tethering, duration-ticks: 60, radius: 4 }
+  # ---------------------------------------------------------------- pulsing
+  regeneration_pulsing_potion:
+    type: pulsing_potion
+    material: potion
+    name: "<white>Pulsing Potion of Regeneration II"
+    description:
+      - "Pulses on teammates nearby: up to <white>5</white> hearts back."
+    effects:
+      - { type: potion, effect: regeneration, level: 2, duration-ticks: 250 }
+  harming_pulsing_potion:
+    type: pulsing_potion
+    material: potion
+    name: "<white>Pulsing Potion of Harming II"
+    description:
+      - "Pulses on opponents nearby, harming them each time."
+    effects:
+      - { type: potion, effect: instant_damage, level: 2, duration-ticks: 1 }
+  # ---------------------------------------------------------------- lingering / smoke
+  slowness_ii_lingering_timed_throwable_potion:
+    type: timed_lingering_potion
+    material: potion
+    name: "<white>Lingering Potion of Slowness II"
+    description:
+      - "Leaves a cloud for <white>10s</white>: opponents in it are slowed."
+    cloud-ticks: 200
+    effects:
+      - { type: potion, effect: slowness, level: 2, duration-ticks: 40 }
+  harming_lingering_timed_throwable_potion_short:
+    type: timed_lingering_potion
+    material: potion
+    name: "<white>Lingering Potion of Harming"
+    description:
+      - "Leaves a cloud for <white>7.5s</white> that harms opponents in it."
+    cloud-ticks: 150
+    effects:
+      - { type: potion, effect: instant_damage, level: 1, duration-ticks: 1 }
+  concussion_smoking_timed_throwable_potion:
+    type: timed_smoke_potion
+    material: potion
+    name: "<white>Smoking Potion of Concussion"
+    description:
+      - "A smoke cloud; opponents in it are dizzy (nausea)"
+      - "for <white><duration></white>."
+    effects:
+      - { type: potion, effect: nausea, level: 1, duration-ticks: 80, polarity: negative }
+  slowness_smoking_timed_throwable_potion_10s:
+    type: timed_smoke_potion
+    material: potion
+    name: "<white>Smoking Potion of Slowness"
+    description:
+      - "A smoke cloud for <white>10s</white>; opponents in it are slowed."
+    cloud-ticks: 200
+    effects:
+      - { type: potion, effect: slowness, level: 1, duration-ticks: 100 }
+  vulnerability_smoking_timed_throwable_potion:
+    type: timed_smoke_potion
+    material: potion
+    name: "<white>Smoking Potion of Vulnerability"
+    description:
+      - "A smoke cloud for <white>10s</white>; opponents in it take"
+      - "<white>25%</white> more damage."
+    cloud-ticks: 200
+    effects:
+      - { type: vulnerability, duration-ticks: 60 }
+  # ---------------------------------------------------------------- stationary / detonatable
+  freezing_stationary_potion:
+    type: stationary_potion
+    material: potion
+    name: "<white>Stationary Potion of Freezing"
+    description:
+      - "Place it: freezes opponents nearby for <white><duration></white>"
+      - "when one comes close."
+    radius: 5
+    effects:
+      - { type: freezing, duration-ticks: 60 }
+  tethering_stationary_potion:
+    type: stationary_potion
+    material: potion
+    name: "<white>Stationary Potion of Tethering"
+    description:
+      - "Place it: leashes opponents nearby for <white><duration></white>"
+      - "when one comes close."
+    radius: 5
+    effects:
+      - { type: tethering, duration-ticks: 60, radius: 4 }
+  glowing_stationary_potion:
+    type: stationary_potion
+    material: potion
+    name: "<white>Stationary Potion of Glowing"
+    description:
+      - "Place it: opponents nearby glow through walls"
+      - "for <white><duration></white> when one comes close."
+    radius: 5
+    effects:
+      - { type: potion, effect: glowing, level: 1, duration-ticks: 200, polarity: negative }
+  constraining_detonatable_potion:
+    type: detonatable_potion
+    material: potion
+    name: "<white>Detonatable Potion of Constraining"
+    description:
+      - "Place it, set it off when you want: opponents"
+      - "nearby cannot use utility for <white><duration></white>."
+    radius: 5
+    charges: 2
+    detonate-cooldown-ticks: 600
+    effects:
+      - { type: constraining, duration-ticks: 100 }
+  freezing_detonatable_potion:
+    type: detonatable_potion
+    material: potion
+    name: "<white>Detonatable Potion of Freezing"
+    description:
+      - "Place it, set it off when you want: freezes"
+      - "opponents nearby for <white><duration></white>."
+    radius: 5
+    charges: 2
+    detonate-cooldown-ticks: 600
+    effects:
+      - { type: freezing, duration-ticks: 60 }

@@ -44,14 +44,15 @@ public record KitDefinition(String id, String name, String description, boolean 
     }
 
     /**
-     * 9: the new shop (melee daggers -> stone sword, ranged punch bow / crossbows / longbow, absorption 400/700/1000,
+     * 11: the Duelist / Strategist / Guardian roster (12 kits; every older kit file is replaced by its new default, or
+     * removed if that kit is gone, backed up first); 9: the new shop (melee daggers -> stone sword, ranged punch bow / crossbows / longbow, absorption 400/700/1000,
      * utility about 750 per kit), every kit starts with a wooden dagger, a bow and 4 arrows; 8: iron pickaxe with Efficiency II in every base kit (base-kit items can have enchantments); 7: melee Stone / Great Sword / Wooden Axe + Sharpness I / Knockback II, Punch II, arrows x6, Marksman bow + crossbow; 6: Stone Great Sword, Longbow, Compound Crossbow in the shops; 5: the kit design (base kits and utility shops); 4: the new kit roster (older files are replaced by the bundled defaults, or removed if that kit was retired;
      * either way backed up first).
      */
-    public static final int SCHEMA_VERSION = 10;
+    public static final int SCHEMA_VERSION = 11;
 
     /** Kit files from this version on are migrated in place (keeping prices edited in the kit editor); older ones are replaced. */
-    public static final int FIRST_MIGRATABLE = 9;
+    public static final int FIRST_MIGRATABLE = 11;
 
     /** Files older than {@link #FIRST_MIGRATABLE} are replaced, never migrated: no-op steps keep the chain complete. */
     private static List<dev.tactical.engine.config.ConfigMigration> withPlaceholders(dev.tactical.engine.config.ConfigMigration... real) {
@@ -72,25 +73,8 @@ public record KitDefinition(String id, String name, String description, boolean 
         return List.copyOf(out);
     }
 
-    /** 9 -> 10: the base kit's arrows go to the last hotbar slot (bought arrows then join the same stack). */
-    public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = withPlaceholders(new dev.tactical.engine.config.ConfigMigration() {
-        @Override
-        public int fromVersion() {
-            return 9;
-        }
-
-        @Override
-        @SuppressWarnings("unchecked")
-        public void migrate(java.util.Map<String, Object> root) {
-            if (!(root.get("base-kit") instanceof List<?> base)) return;
-            for (Object o : base) {
-                if (o instanceof java.util.Map<?, ?> m && "arrow".equals(String.valueOf(m.get("material")))
-                        && "9".equals(String.valueOf(m.get("slot")))) {
-                    ((java.util.Map<String, Object>) m).put("slot", 8);
-                }
-            }
-        }
-    });
+    /** No in-place migrations yet: every file older than {@link #FIRST_MIGRATABLE} is replaced. */
+    public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = withPlaceholders();
     public static final Pattern ID = Pattern.compile("[a-z0-9_]{1,32}");
 
     /**
@@ -168,8 +152,8 @@ public record KitDefinition(String id, String name, String description, boolean 
     /** Category of the bundled kits when their file has no {@code category} yet. */
     private static String defaultCategory(String id) {
         return switch (id) {
-            case "bruiser", "tactician" -> "defense";
-            case "medic", "specialist" -> "support";
+            case "bastion", "sentinel", "haze", "null" -> "defense";
+            case "recon", "beacon", "alchemist", "pulse" -> "support";
             default -> "damage";
         };
     }
