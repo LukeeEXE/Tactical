@@ -59,7 +59,7 @@ General rules:
 ### `bomb:` section
 | Key | Default | Meaning |
 |---|---|---|
-| `defuse-radius` | 3.5 | Defuse range; the particle ring is drawn at exactly this radius. |
+| `defuse-radius` | 1.75 | Defuse range; the particle ring is drawn at exactly this radius. |
 | `pickup-radius` | 1.5 | Distance at which attackers pick up a dropped bomb. |
 | `interrupt-defuse-on-damage` | false | Whether taking damage interrupts a defuse. |
 | `detonation-kill-radius` | 0 | Players within this radius die on detonation (0 = no damage). |

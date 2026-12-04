@@ -12,7 +12,7 @@ import java.util.Optional;
 public final class ModeRulesParser {
 
     /** 2: kit selection and halftime default to 90 s (files still on the old defaults are moved to them). */
-    public static final int SCHEMA_VERSION = 3;
+    public static final int SCHEMA_VERSION = 4;
 
     /** Migrations for {@code modes/*.yml}: 1 -> 2 raises kit-select 30 -> 90 and halftime 60 -> 90 (customised values stay). */
     public static final java.util.List<ConfigMigration> MIGRATIONS = java.util.List.of(new ConfigMigration() {
@@ -42,6 +42,20 @@ public final class ModeRulesParser {
             if (!(root.get("timers") instanceof java.util.Map<?, ?> t)) return;
             java.util.Map<String, Object> timers = (java.util.Map<String, Object>) t;
             if (timers.get("round-end") instanceof Number n && n.doubleValue() == 5) timers.put("round-end", 7);
+        }
+    }, new ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 3;
+        }
+
+        /** 3 -> 4: the defuse range is halved (defuse-radius 3.5 -> 1.75; customised values stay). */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("bomb") instanceof java.util.Map<?, ?> b)) return;
+            java.util.Map<String, Object> bomb = (java.util.Map<String, Object>) b;
+            if (bomb.get("defuse-radius") instanceof Number n && n.doubleValue() == 3.5) bomb.put("defuse-radius", 1.75);
         }
     });
 

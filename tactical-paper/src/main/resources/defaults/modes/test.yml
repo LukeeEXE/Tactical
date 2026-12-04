@@ -1,5 +1,5 @@
 # Fast mode for administrators' isolated test matches (never ranked: no stats, XP, leaderboards).
-schema-version: 3
+schema-version: 4
 id: test
 display-name: "<gray>Test"
 team-size: 5
@@ -23,7 +23,7 @@ timers:
   postgame: 2
 bomb:
   # Defuse range around the planted bomb; the particle ring shows exactly this radius.
-  defuse-radius: 3.5
+  defuse-radius: 1.75
   # How close an attacker must walk to a dropped bomb to pick it up.
   pickup-radius: 1.5
   # Whether taking damage interrupts a defuse.

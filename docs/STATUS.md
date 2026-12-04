@@ -723,3 +723,4 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Bomb carrier icon | The boss bar's bomb art (not the small pixel bomb) over the carrier's head for their teammates, and next to their name in their team's tab list column | 🟡 needs a client test |
 | Dagger crits | Daggers (`critical: false`) can no longer crit at all: no crit sound, particles or bonus (the attacker's fall distance is cleared just for the hit and given back after, so fall damage is unchanged) | 🟡 needs a playtest |
 | Defusing lockdown | While you are the one defusing: you cannot walk or jump (looking around is fine; let go of sneak to stop), attack, use any utility, weapon, food, potion or bow, throw anything or swap to a dropped weapon, and you take no knockback from anything | 🟡 needs a playtest |
+| Defuse range | Halved: defuse-radius 3.5 -> 1.75 blocks (modes schema 4 migrates unchanged configs; the particle ring follows) | 🟡 needs a playtest |
