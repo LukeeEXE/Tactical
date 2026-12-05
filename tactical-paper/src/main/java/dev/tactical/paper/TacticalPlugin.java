@@ -68,6 +68,10 @@ public final class TacticalPlugin extends JavaPlugin {
         HotbarItems hotbar = new HotbarItems(this, icons);
         // Order matters: these hooks run after ArenaService's, so they act on the freshly placed players.
         StatsTracker statsTracker = services.register(StatsTracker.class, new StatsTracker(this, matches));
+        dev.tactical.paper.moderation.ModerationService moderation = services.register(dev.tactical.paper.moderation.ModerationService.class,
+                new dev.tactical.paper.moderation.ModerationService(this, config.root(), db, players, audit, getLogger()));
+        dev.tactical.paper.moderation.ReportService reports = services.register(dev.tactical.paper.moderation.ReportService.class,
+                new dev.tactical.paper.moderation.ReportService(this, db, players, matches, moderation, audit));
         dev.tactical.paper.social.IgnoreService ignores = services.register(dev.tactical.paper.social.IgnoreService.class,
                 new dev.tactical.paper.social.IgnoreService(this, db, players));
         dev.tactical.paper.queue.MmrService mmr = services.register(dev.tactical.paper.queue.MmrService.class,
@@ -151,6 +155,13 @@ public final class TacticalPlugin extends JavaPlugin {
             }
             event.registrar().register(spectate.command(friends::areFriends), "Spectate a friend's match, or leave");
             event.registrar().register(parties.command(), "Parties: menu, invite, accept, deny, leave, kick, disband, teleport", List.of("p"));
+            for (var node : moderation.commands()) event.registrar().register(node, switch (node.getLiteral()) {
+                case "mute" -> "Mute a player in chat and/or voice chat (staff)";
+                case "unmute" -> "Lift a player's mute (staff)";
+                default -> "A player's offenses and mutes (staff)";
+            });
+            for (var node : reports.commands()) event.registrar().register(node, node.getLiteral().equals("report")
+                    ? "Report a player: cheating, afk, toxicity..." : "Open player reports (staff)");
         });
         getLogger().info("Tactical enabled in " + (System.currentTimeMillis() - start) + " ms");
     }

@@ -135,3 +135,17 @@ To preview, run `/game match test quickplay none 4`: you plus 4 virtual players 
 | `money.offset-y` (pack) | 33 | Pixels from the action-bar line down to the hunger-bar row. |
 | `money.text-offset-y` | 32 | Pinch shift of the amount. |
 | `money.left` | 45 | Pixels right of the screen centre where the panel starts (45 = ends with the hunger bar). |
+
+## moderation/moderation.yml
+
+| Key | Default | Meaning |
+|---|---|---|
+| `filter.<category>.words` / `.phrases` | racial, homophobic, sexist lists | Blocked terms per category (normalised: accents, leetspeak, repeats, separators). |
+| `punishments.first-mute-minutes` | 15 | Mute length for a first offense (per channel). Any repeat offense is a permanent mute. |
+| `chat.rate-limit.messages` / `.seconds` | 5 / 5 | Spam limit. |
+| `chat.duplicate-seconds` | 15 | The same message can't be repeated within this window. |
+| `voice.enabled` | true | Transcribe team voice chat (needs Simple Voice Chat and a model). |
+| `voice.model` | `moderation/vosk-model` | Vosk model folder, relative to the plugin folder. |
+| `voice.min-confidence` | 0.75 | Transcribed words below this confidence are ignored. |
+| `reports.reasons` | cheating, afk, toxicity, griefing, harassment, inappropriate_name, inappropriate_skin, other | Reasons offered by `/report`. |
+| `reports.cooldown-seconds` | 120 | Time before the same player can report the same target again. |

@@ -62,6 +62,11 @@ public final class MatchVoice implements VoicechatPlugin, MatchLifecycleHook {
         this.ignores = ignores;
     }
 
+    /** Speech-to-text moderation, once its model has loaded (null: off or not installed). */
+    private volatile VoiceModeration voiceModeration;
+    /** Muted speakers already told (when), so the notice is not sent for every voice frame. */
+    private final java.util.Map<UUID, Long> mutedNotice = new ConcurrentHashMap<>();
+
     /** Microphone muted, as last reported by each player's mod (channel {@code voicechat:client_state}). */
     private final Set<UUID> muted = ConcurrentHashMap.newKeySet();
     private static final String CLIENT_STATE = "voicechat:client_state";
@@ -84,6 +89,13 @@ public final class MatchVoice implements VoicechatPlugin, MatchLifecycleHook {
             plugin.getLogger().log(Level.WARNING, "[voice] cannot read voice chat client states (no muted icons)", ex);
         }
         dev.tactical.paper.hud.TabListService.voiceIcon = this::stateIcon;
+        // the speech model takes a few seconds to load: off the main thread
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> dev.tactical.paper.moderation.ModerationService.get()
+                .flatMap(m -> VoiceModeration.load(plugin, m)).ifPresent(v -> {
+                    v.setApi(api);
+                    voiceModeration = v;
+                    dev.tactical.paper.moderation.ModerationService.voiceModerated = true;
+                }));
         matches.addHook(this);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::sync, 40L, 40L);
         return true;
@@ -102,6 +114,10 @@ public final class MatchVoice implements VoicechatPlugin, MatchLifecycleHook {
 
     public void disable() {
         dev.tactical.paper.hud.TabListService.voiceIcon = id -> null;
+        VoiceModeration vm = voiceModeration;
+        if (vm != null) vm.shutdown();
+        voiceModeration = null;
+        dev.tactical.paper.moderation.ModerationService.voiceModerated = false;
         try {
             Bukkit.getMessenger().unregisterIncomingPluginChannel(plugin, CLIENT_STATE);
         } catch (RuntimeException ignored) {
@@ -118,14 +134,38 @@ public final class MatchVoice implements VoicechatPlugin, MatchLifecycleHook {
 
     @Override
     public void registerEvents(EventRegistration events) {
-        events.registerEvent(VoicechatServerStartedEvent.class, e -> api = e.getVoicechat());
+        events.registerEvent(VoicechatServerStartedEvent.class, e -> {
+            api = e.getVoicechat();
+            VoiceModeration vm = voiceModeration;
+            if (vm != null) vm.setApi(api);
+        });
         events.registerEvent(JoinGroupEvent.class, this::onJoinGroup);
         events.registerEvent(LeaveGroupEvent.class, this::onLeaveGroup);
         events.registerEvent(PlayerConnectedEvent.class, e -> Bukkit.getScheduler().runTask(plugin, this::sync));
         // no proximity voice anywhere: the voice chat is only used for the match groups
         events.registerEvent(de.maxhenkel.voicechat.api.events.MicrophonePacketEvent.class, e -> {
             VoicechatConnection sender = e.getSenderConnection();
-            if (sender == null || sender.getGroup() == null) e.cancel();
+            if (sender == null || sender.getGroup() == null) {
+                e.cancel();
+                return;
+            }
+            UUID id = sender.getPlayer().getUuid();
+            if (dev.tactical.paper.moderation.ModerationService.voiceMuted(id)) { // muted: nobody hears them
+                e.cancel();
+                long now = System.currentTimeMillis();
+                Long told = mutedNotice.get(id);
+                if (told == null || now - told > 5000) {
+                    mutedNotice.put(id, now);
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        org.bukkit.entity.Player p = Bukkit.getPlayer(id);
+                        if (p != null) dev.tactical.paper.hud.ActionBars.status(p, net.kyori.adventure.text.Component.text(
+                                "You are muted in voice chat", net.kyori.adventure.text.format.NamedTextColor.RED), 40);
+                    });
+                }
+                return;
+            }
+            VoiceModeration vm = voiceModeration;
+            if (vm != null) vm.feed(id, e.getPacket().getOpusEncodedData());
         });
         // ignored players are muted for whoever ignores them (each receiver gets its own sound packet)
         events.registerEvent(de.maxhenkel.voicechat.api.events.StaticSoundPacketEvent.class, this::muteIgnored);

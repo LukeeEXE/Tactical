@@ -1,0 +1,529 @@
+package dev.tactical.paper.moderation;
+
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.tree.LiteralCommandNode;
+import dev.tactical.engine.moderation.WordFilter;
+import dev.tactical.engine.pack.HudGlyphs;
+import dev.tactical.paper.audit.AuditService;
+import dev.tactical.paper.core.Service;
+import dev.tactical.paper.hud.ChatStyle;
+import dev.tactical.paper.player.PlayerService;
+import dev.tactical.paper.storage.Database;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import io.papermc.paper.command.brigadier.Commands;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.Plugin;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Logger;
+
+/**
+ * Chat and voice moderation. A filter hit ({@code moderation/moderation.yml}: racial, homophobic, sexist words and
+ * phrases) blocks the message and punishes per channel: the first time a warning and a {@code first-mute-minutes}
+ * (15) mute, every time after that a permanent mute. Muted players cannot chat / talk; staff ({@code
+ * tactical.moderation}) are told and can {@code /mute}, {@code /unmute} and look at {@code /mutes}. Chat also has a
+ * rate limit and drops repeated messages. Everything is stored in SQLite (mutes, offenses: the category only, never
+ * the words).
+ */
+public final class ModerationService implements Service, Listener {
+
+    public enum Channel { CHAT, VOICE;
+
+        public String id() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    /** An active mute ({@code until} null = permanent). */
+    public record Mute(Long until, String reason) {
+        boolean active(long now) {
+            return until == null || until > now;
+        }
+    }
+
+    public static final String PERMISSION = "tactical.moderation";
+    private static final Set<String> MESSAGE_COMMANDS = Set.of("msg", "tell", "w", "whisper", "all", "me", "say", "teammsg", "tm",
+            "minecraft:msg", "minecraft:tell", "minecraft:w", "minecraft:me", "minecraft:say", "minecraft:teammsg");
+
+    private static volatile ModerationService instance;
+    /** Set while voice chat is being transcribed and checked (players are told when they join). */
+    public static volatile boolean voiceModerated;
+
+    private final Plugin plugin;
+    private final Path root;
+    private final Database db;
+    private final PlayerService players;
+    private final AuditService audit;
+    private final Logger log;
+    private volatile WordFilter filter = new WordFilter(Map.of());
+    private volatile YamlConfiguration settings = new YamlConfiguration();
+    private final Map<UUID, EnumMap<Channel, Mute>> mutes = new ConcurrentHashMap<>();
+    private final Map<UUID, Deque<Long>> recent = new ConcurrentHashMap<>();
+    private final Map<UUID, String> lastMessage = new ConcurrentHashMap<>();
+    private final Map<UUID, Long> lastMessageAt = new ConcurrentHashMap<>();
+    /** Players being punished right now (one hit is enough; the rest of a burst is just blocked). */
+    private final Set<UUID> punishing = ConcurrentHashMap.newKeySet();
+
+    public ModerationService(Plugin plugin, Path root, Database db, PlayerService players, AuditService audit, Logger log) {
+        this.plugin = plugin;
+        this.root = root;
+        this.db = db;
+        this.players = players;
+        this.audit = audit;
+        this.log = log;
+    }
+
+    @Override
+    public void enable() throws Exception {
+        instance = this;
+        Path file = root.resolve("moderation/moderation.yml");
+        if (!Files.exists(file)) {
+            Files.createDirectories(file.getParent());
+            try (var in = ModerationService.class.getClassLoader().getResourceAsStream("defaults/moderation/moderation.yml")) {
+                if (in != null) Files.write(file, in.readAllBytes());
+            }
+        }
+        settings = YamlConfiguration.loadConfiguration(file.toFile());
+        Map<String, List<String>> cats = new LinkedHashMap<>();
+        var sec = settings.getConfigurationSection("filter");
+        if (sec != null) for (String k : sec.getKeys(false)) cats.put(k, sec.getStringList(k));
+        filter = new WordFilter(cats);
+        log.info("[moderation] word filter: " + filter.size() + " entries in " + cats.size() + " categories");
+        Bukkit.getPluginManager().registerEvents(this, plugin);
+        for (Player p : Bukkit.getOnlinePlayers()) load(p.getUniqueId());
+    }
+
+    @Override
+    public void disable() {
+        HandlerList.unregisterAll(this);
+        instance = null;
+    }
+
+    public static Optional<ModerationService> get() {
+        return Optional.ofNullable(instance);
+    }
+
+    public WordFilter filter() {
+        return filter;
+    }
+
+    public YamlConfiguration settings() {
+        return settings;
+    }
+
+    Path root() {
+        return root;
+    }
+
+    // ------------------------------------------------------------------ mutes
+
+    public Optional<Mute> muted(UUID player, Channel channel) {
+        EnumMap<Channel, Mute> m = mutes.get(player);
+        Mute mute = m == null ? null : m.get(channel);
+        return mute != null && mute.active(System.currentTimeMillis()) ? Optional.of(mute) : Optional.empty();
+    }
+
+    /** For the voice plugin hook (any thread). */
+    public static boolean voiceMuted(UUID player) {
+        ModerationService s = instance;
+        return s != null && s.muted(player, Channel.VOICE).isPresent();
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent e) {
+        load(e.getPlayer().getUniqueId());
+        if (voiceModerated) e.getPlayer().sendMessage(ChatStyle.line(HudGlyphs.CHAT_INFO, NamedTextColor.GRAY, Component.text(
+                "Voice chat is moderated: speech is turned into text on this server (never stored or sent anywhere) "
+                        + "to catch racist, homophobic and sexist language.", NamedTextColor.GRAY)));
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent e) {
+        UUID id = e.getPlayer().getUniqueId();
+        mutes.remove(id);
+        recent.remove(id);
+        lastMessage.remove(id);
+        lastMessageAt.remove(id);
+    }
+
+    private void load(UUID id) {
+        long now = System.currentTimeMillis();
+        db.async(c -> {
+            EnumMap<Channel, Mute> out = new EnumMap<>(Channel.class);
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT channel, expires_at, reason FROM mutes WHERE uuid = ? AND revoked_at IS NULL
+                    AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at""")) {
+                ps.setString(1, id.toString());
+                ps.setLong(2, now);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Channel ch = Channel.valueOf(rs.getString(1).toUpperCase(Locale.ROOT));
+                        long exp = rs.getLong(2);
+                        Mute mu = new Mute(rs.wasNull() ? null : exp, rs.getString(3));
+                        Mute had = out.get(ch);
+                        if (had == null || mu.until() == null || (had.until() != null && mu.until() > had.until())) out.put(ch, mu);
+                    }
+                }
+            }
+            return out;
+        }).thenAccept(m -> {
+            if (Bukkit.getPlayer(id) != null) mutes.put(id, m);
+        });
+    }
+
+    /** Adds a mute ({@code minutes} null = permanent) by {@code staff} (null = automatic). */
+    private CompletableFuture<Void> addMute(UUID player, Channel ch, Long minutes, String reason, UUID staff) {
+        long now = System.currentTimeMillis();
+        Long until = minutes == null ? null : now + minutes * 60_000L;
+        mutes.computeIfAbsent(player, k -> new EnumMap<>(Channel.class)).put(ch, new Mute(until, reason));
+        return db.async(c -> {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "INSERT INTO mutes (uuid, channel, reason, staff_uuid, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)")) {
+                ps.setString(1, player.toString());
+                ps.setString(2, ch.id());
+                ps.setString(3, reason);
+                ps.setString(4, staff == null ? null : staff.toString());
+                ps.setLong(5, now);
+                if (until == null) ps.setNull(6, java.sql.Types.INTEGER);
+                else ps.setLong(6, until);
+                return ps.executeUpdate();
+            }
+        }).thenApply(x -> null);
+    }
+
+    static String describe(Long minutes) {
+        if (minutes == null) return "permanently";
+        if (minutes % (60 * 24) == 0) return "for " + minutes / (60 * 24) + (minutes == 60 * 24 ? " day" : " days");
+        if (minutes % 60 == 0) return "for " + minutes / 60 + (minutes == 60 ? " hour" : " hours");
+        return "for " + minutes + (minutes == 1 ? " minute" : " minutes");
+    }
+
+    static String remaining(Mute m) {
+        if (m.until() == null) return "permanently";
+        long s = Math.max(0, (m.until() - System.currentTimeMillis()) / 1000);
+        return s >= 3600 ? String.format("for %dh %02dm", s / 3600, s / 60 % 60) : String.format("for %dm %02ds", s / 60, s % 60);
+    }
+
+    /**
+     * A filter hit: logged (category only), then the first offense in that channel gets a warning and a temporary mute,
+     * any later one a permanent mute. Staff are told.
+     */
+    public void punish(UUID player, String name, Channel ch, String category) {
+        if (!punishing.add(player)) return;
+        long now = System.currentTimeMillis();
+        int firstMinutes = Math.max(1, settings.getInt("punishments.first-mute-minutes", 15));
+        db.transaction(c -> {
+            int before;
+            try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM offenses WHERE uuid = ? AND channel = ?")) {
+                ps.setString(1, player.toString());
+                ps.setString(2, ch.id());
+                try (ResultSet rs = ps.executeQuery()) {
+                    before = rs.next() ? rs.getInt(1) : 0;
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO offenses (uuid, channel, category, created_at) VALUES (?, ?, ?, ?)")) {
+                ps.setString(1, player.toString());
+                ps.setString(2, ch.id());
+                ps.setString(3, category);
+                ps.setLong(4, now);
+                ps.executeUpdate();
+            }
+            return before;
+        }).thenAcceptAsync(before -> {
+            Long minutes = before == 0 ? Long.valueOf(firstMinutes) : null;
+            String reason = "Filter: " + category + (minutes == null ? " (repeat offense)" : "");
+            addMute(player, ch, minutes, reason, null).whenComplete((v, t) -> punishing.remove(player));
+            Player p = Bukkit.getPlayer(player);
+            String where = ch == Channel.CHAT ? "chat" : "voice chat";
+            if (p != null) {
+                p.sendMessage(ChatStyle.line(HudGlyphs.CHAT_WARNING_RED, NamedTextColor.RED, Component.text(
+                        (minutes != null ? "Warning: " : "") + "racist, homophobic and sexist language is not allowed. You are muted in "
+                                + where + " " + describe(minutes) + "." + (minutes != null ? " Next time it is permanent." : ""),
+                        NamedTextColor.RED)));
+                p.playSound(p, org.bukkit.Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
+            }
+            staffNotice(Component.text(name + " was muted in " + where + " " + describe(minutes) + " (filter: " + category + ")", NamedTextColor.GOLD));
+            audit.record(Bukkit.getConsoleSender(), "AUTO_MUTE", player.toString(), "channel=" + ch.id() + " category=" + category
+                    + " minutes=" + (minutes == null ? "permanent" : minutes));
+        }, r -> Bukkit.getScheduler().runTask(plugin, r));
+    }
+
+    void staffNotice(Component text) {
+        Component line = Component.text("[Mod] ", NamedTextColor.DARK_RED).append(text);
+        for (Player s : Bukkit.getOnlinePlayers()) if (s.hasPermission(PERMISSION)) s.sendMessage(line);
+        Bukkit.getConsoleSender().sendMessage(line);
+    }
+
+    // ------------------------------------------------------------------ chat
+
+    private static void deny(Player p, String text) {
+        p.sendMessage(ChatStyle.line(HudGlyphs.CHAT_WARNING_RED, NamedTextColor.RED, Component.text(text, NamedTextColor.RED)));
+    }
+
+    /** Returns true (and tells the player why) when the message may not be sent. */
+    private boolean blocks(Player p, String text, boolean spamCheck) {
+        UUID id = p.getUniqueId();
+        Optional<Mute> m = muted(id, Channel.CHAT);
+        if (m.isPresent()) {
+            deny(p, "You are muted in chat " + remaining(m.get()) + ".");
+            return true;
+        }
+        Optional<WordFilter.Match> hit = filter.find(text);
+        if (hit.isPresent()) {
+            punish(id, p.getName(), Channel.CHAT, hit.get().category());
+            return true;
+        }
+        if (!spamCheck || p.hasPermission(PERMISSION)) return false;
+        long now = System.currentTimeMillis();
+        int max = Math.max(1, settings.getInt("chat.rate-limit.messages", 5));
+        long window = Math.max(1, settings.getInt("chat.rate-limit.seconds", 5)) * 1000L;
+        Deque<Long> q = recent.computeIfAbsent(id, k -> new ArrayDeque<>());
+        synchronized (q) {
+            while (!q.isEmpty() && now - q.peekFirst() > window) q.pollFirst();
+            if (q.size() >= max) {
+                deny(p, "You are sending messages too fast.");
+                return true;
+            }
+            q.addLast(now);
+        }
+        String norm = text.trim().toLowerCase(Locale.ROOT);
+        long dup = Math.max(0, settings.getInt("chat.duplicate-seconds", 15)) * 1000L;
+        if (norm.equals(lastMessage.get(id)) && now - lastMessageAt.getOrDefault(id, 0L) < dup) {
+            deny(p, "You already sent that.");
+            return true;
+        }
+        lastMessage.put(id, norm);
+        lastMessageAt.put(id, now);
+        return false;
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onChat(AsyncChatEvent e) {
+        String text = PlainTextComponentSerializer.plainText().serialize(e.message());
+        if (blocks(e.getPlayer(), text, true)) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onMessageCommand(PlayerCommandPreprocessEvent e) {
+        String[] parts = e.getMessage().substring(1).split(" ", 2);
+        if (parts.length < 2 || !MESSAGE_COMMANDS.contains(parts[0].toLowerCase(Locale.ROOT))) return;
+        if (blocks(e.getPlayer(), parts[1], true)) e.setCancelled(true);
+    }
+
+    // ------------------------------------------------------------------ staff commands
+
+    /** "15m", "2h", "1d", "perm" -> minutes (null = permanent); -1 if invalid. */
+    static long parseMinutes(String s) {
+        s = s.toLowerCase(Locale.ROOT);
+        if (s.equals("perm") || s.equals("permanent")) return Long.MIN_VALUE;
+        try {
+            long n = Long.parseLong(s.substring(0, s.length() - 1));
+            return switch (s.charAt(s.length() - 1)) {
+                case 'm' -> n;
+                case 'h' -> n * 60;
+                case 'd' -> n * 60 * 24;
+                default -> -1;
+            };
+        } catch (RuntimeException ex) {
+            return -1;
+        }
+    }
+
+    private CompletableFuture<Optional<UUID>> resolve(String name) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online != null) return CompletableFuture.completedFuture(Optional.of(online.getUniqueId()));
+        return players.findByName(name);
+    }
+
+    private static List<Channel> channels(String which) {
+        return switch (which.toLowerCase(Locale.ROOT)) {
+            case "chat" -> List.of(Channel.CHAT);
+            case "voice" -> List.of(Channel.VOICE);
+            default -> List.of(Channel.CHAT, Channel.VOICE);
+        };
+    }
+
+    private void mute(CommandSender by, String name, String duration, String which, String reason) {
+        long minutes = parseMinutes(duration);
+        if (minutes == -1 || minutes == 0) {
+            by.sendMessage(Component.text("Duration must look like 15m, 2h, 1d or perm.", NamedTextColor.RED));
+            return;
+        }
+        resolve(name).thenAcceptAsync(found -> {
+            if (found.isEmpty()) {
+                by.sendMessage(Component.text("No player called '" + name + "' has played here.", NamedTextColor.RED));
+                return;
+            }
+            Long mins = minutes == Long.MIN_VALUE ? null : minutes;
+            UUID staff = by instanceof Player sp ? sp.getUniqueId() : null;
+            for (Channel ch : channels(which)) addMute(found.get(), ch, mins, reason, staff);
+            Player t = Bukkit.getPlayer(found.get());
+            String where = which.equalsIgnoreCase("chat") ? "chat" : which.equalsIgnoreCase("voice") ? "voice chat" : "chat and voice chat";
+            if (t != null) deny(t, "You were muted in " + where + " " + describe(mins) + ": " + reason);
+            staffNotice(Component.text(by.getName() + " muted " + name + " in " + where + " " + describe(mins) + ": " + reason, NamedTextColor.GOLD));
+            audit.record(by, "MUTE", found.get().toString(), "channel=" + which + " minutes=" + (mins == null ? "permanent" : mins) + " reason=" + reason);
+        }, r -> Bukkit.getScheduler().runTask(plugin, r));
+    }
+
+    private void unmute(CommandSender by, String name, String which) {
+        resolve(name).thenAcceptAsync(found -> {
+            if (found.isEmpty()) {
+                by.sendMessage(Component.text("No player called '" + name + "' has played here.", NamedTextColor.RED));
+                return;
+            }
+            UUID id = found.get();
+            List<Channel> chs = channels(which);
+            EnumMap<Channel, Mute> m = mutes.get(id);
+            if (m != null) for (Channel ch : chs) m.remove(ch);
+            long now = System.currentTimeMillis();
+            String staff = by instanceof Player sp ? sp.getUniqueId().toString() : "console";
+            db.async(c -> {
+                int n = 0;
+                for (Channel ch : chs) {
+                    try (PreparedStatement ps = c.prepareStatement(
+                            "UPDATE mutes SET revoked_by = ?, revoked_at = ? WHERE uuid = ? AND channel = ? AND revoked_at IS NULL")) {
+                        ps.setString(1, staff);
+                        ps.setLong(2, now);
+                        ps.setString(3, id.toString());
+                        ps.setString(4, ch.id());
+                        n += ps.executeUpdate();
+                    }
+                }
+                return n;
+            });
+            Player t = Bukkit.getPlayer(id);
+            if (t != null) t.sendMessage(ChatStyle.line(HudGlyphs.CHAT_CHECK, NamedTextColor.GREEN, Component.text("You are no longer muted.", NamedTextColor.GREEN)));
+            staffNotice(Component.text(by.getName() + " unmuted " + name + " (" + which + ")", NamedTextColor.GOLD));
+            audit.record(by, "UNMUTE", id.toString(), "channel=" + which);
+        }, r -> Bukkit.getScheduler().runTask(plugin, r));
+    }
+
+    private void history(CommandSender by, String name) {
+        resolve(name).thenCompose(found -> found.isEmpty() ? CompletableFuture.completedFuture(null) : db.async(c -> {
+            List<String> lines = new ArrayList<>();
+            UUID id = found.get();
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT channel, category, COUNT(*) FROM offenses WHERE uuid = ? GROUP BY channel, category")) {
+                ps.setString(1, id.toString());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) lines.add("offenses: " + rs.getString(1) + " / " + rs.getString(2) + " x" + rs.getInt(3));
+                }
+            }
+            long now = System.currentTimeMillis();
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT channel, reason, created_at, expires_at, revoked_at FROM mutes WHERE uuid = ? ORDER BY created_at DESC LIMIT 10")) {
+                ps.setString(1, id.toString());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        long exp = rs.getLong(4);
+                        boolean perm = rs.wasNull();
+                        rs.getLong(5);
+                        boolean revoked = !rs.wasNull();
+                        String state = revoked ? "lifted" : perm ? "PERMANENT" : exp > now ? "active" : "expired";
+                        lines.add("mute " + rs.getString(1) + " [" + state + "] " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm")
+                                .format(new java.util.Date(rs.getLong(3))) + " - " + rs.getString(2));
+                    }
+                }
+            }
+            return lines;
+        })).thenAcceptAsync(lines -> {
+            if (lines == null) {
+                by.sendMessage(Component.text("No player called '" + name + "' has played here.", NamedTextColor.RED));
+                return;
+            }
+            by.sendMessage(Component.text("== " + name + " ==", NamedTextColor.GOLD));
+            if (lines.isEmpty()) by.sendMessage(Component.text("Nothing on record.", NamedTextColor.GRAY));
+            for (String l : lines) by.sendMessage(Component.text(l, NamedTextColor.GRAY));
+        }, r -> Bukkit.getScheduler().runTask(plugin, r));
+    }
+
+    private com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> onlineNames() {
+        return (ctx, b) -> {
+            for (Player o : Bukkit.getOnlinePlayers()) if (o.getName().toLowerCase(Locale.ROOT).startsWith(b.getRemainingLowerCase())) b.suggest(o.getName());
+            return b.buildFuture();
+        };
+    }
+
+    public List<LiteralCommandNode<CommandSourceStack>> commands() {
+        var chan = (com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack>) (ctx, b) -> {
+            for (String s : List.of("all", "chat", "voice")) if (s.startsWith(b.getRemainingLowerCase())) b.suggest(s);
+            return b.buildFuture();
+        };
+        LiteralCommandNode<CommandSourceStack> mute = Commands.literal("mute")
+                .requires(src -> src.getSender().hasPermission(PERMISSION))
+                .then(Commands.argument("player", StringArgumentType.word()).suggests(onlineNames())
+                        .then(Commands.argument("duration", StringArgumentType.word())
+                                .suggests((ctx, b) -> {
+                                    for (String s : List.of("15m", "1h", "1d", "7d", "perm")) b.suggest(s);
+                                    return b.buildFuture();
+                                })
+                                .executes(ctx -> {
+                                    mute(ctx.getSource().getSender(), StringArgumentType.getString(ctx, "player"),
+                                            StringArgumentType.getString(ctx, "duration"), "all", "Muted by staff");
+                                    return 1;
+                                })
+                                .then(Commands.argument("channel", StringArgumentType.word()).suggests(chan)
+                                        .executes(ctx -> {
+                                            mute(ctx.getSource().getSender(), StringArgumentType.getString(ctx, "player"),
+                                                    StringArgumentType.getString(ctx, "duration"), StringArgumentType.getString(ctx, "channel"), "Muted by staff");
+                                            return 1;
+                                        })
+                                        .then(Commands.argument("reason", StringArgumentType.greedyString()).executes(ctx -> {
+                                            mute(ctx.getSource().getSender(), StringArgumentType.getString(ctx, "player"),
+                                                    StringArgumentType.getString(ctx, "duration"), StringArgumentType.getString(ctx, "channel"),
+                                                    StringArgumentType.getString(ctx, "reason"));
+                                            return 1;
+                                        })))))
+                .build();
+        LiteralCommandNode<CommandSourceStack> unmute = Commands.literal("unmute")
+                .requires(src -> src.getSender().hasPermission(PERMISSION))
+                .then(Commands.argument("player", StringArgumentType.word()).suggests(onlineNames())
+                        .executes(ctx -> {
+                            unmute(ctx.getSource().getSender(), StringArgumentType.getString(ctx, "player"), "all");
+                            return 1;
+                        })
+                        .then(Commands.argument("channel", StringArgumentType.word()).suggests(chan).executes(ctx -> {
+                            unmute(ctx.getSource().getSender(), StringArgumentType.getString(ctx, "player"), StringArgumentType.getString(ctx, "channel"));
+                            return 1;
+                        })))
+                .build();
+        LiteralCommandNode<CommandSourceStack> mutes = Commands.literal("mutes")
+                .requires(src -> src.getSender().hasPermission(PERMISSION))
+                .then(Commands.argument("player", StringArgumentType.word()).suggests(onlineNames()).executes(ctx -> {
+                    history(ctx.getSource().getSender(), StringArgumentType.getString(ctx, "player"));
+                    return 1;
+                }))
+                .build();
+        return List.of(mute, unmute, mutes);
+    }
+}

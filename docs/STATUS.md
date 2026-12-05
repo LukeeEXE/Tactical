@@ -737,3 +737,19 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 | Kit roster | 12 kits in three groups: Duelist (damage), Strategist (support), Guardian (defense); see KITS.md. New items in items/kit_roster.yml incl. the Pocket Wall | 🟡 needs a playtest |
 | Regeneration II pulsing potion | Heals exactly 5 hearts: 5 pulses of 1 heart each (new effect type `heal`, hearts per use; items schema 19 migrates an unchanged item). Teammates in the centre get the full amount, the edge 66%, the thrower a quarter (as for all self-healing utility) | 🟡 needs a playtest |
 | Pocket Wall preview | While holding the Pocket Wall, see-through blocks show where the wall will go (light blue = built, red = blocked); only the holder sees them | 🟡 needs a client test |
+
+### Moderation: chat filter, voice transcription, mutes, reports
+
+- **Word filter** (engine `moderation/WordFilter`, unit-tested). It uses the categories `racial`, `homophobic` and `sexist` from `plugins/Tactical/moderation/moderation.yml`. Matching survives accents, leetspeak (`0→o`, `1→i`, `3→e`, `@→a`, `$→s`...), repeated letters (`baaad`), single separators (`b.a.d`) and short suffixes. Whole-word matching avoids false hits inside innocent words.
+- **Punishment ladder.** Offenses are counted per channel (chat and voice separately). The first offense gives a warning and a `punishments.first-mute-minutes` mute (15 by default). Any later offense gives a **permanent** mute. The offending chat message is never shown to anyone. Staff are notified, and an `AUTO_MUTE` entry is written to the audit log.
+- **Chat.** Mutes block chat, `/msg`, `/tell`, `/w`, `/me`, `/say` and `/tm`. Spam protection allows 5 messages per 5 s and blocks repeating the same message within 15 s (staff bypass it).
+- **Voice** (needs Simple Voice Chat plus a Vosk model). While a player speaks in a team voice group, their audio is decoded and transcribed **on this server** (offline speech-to-text, Vosk). Words below `voice.min-confidence` are ignored, and the result goes through the same filter. Neither the audio nor the text is stored; only the matched category is stored. A voice-muted player's microphone packets are dropped, so nobody hears them, and the player sees "You are muted in voice chat". Players get a notice on join that voice chat is moderated.
+  - **Setup:** download a model from alphacephei.com/vosk/models (for example `vosk-model-small-en-us-0.15`, about 40 MB). Unzip it so that `plugins/Tactical/moderation/vosk-model/` contains `am/`, `conf/` and so on. Without the model the plugin logs a warning and voice is simply not moderated. The Vosk library is downloaded by the server from Maven Central (`plugin.yml` `libraries:`).
+- **Staff commands** (`tactical.moderation`, ops by default):
+  - `/mute <player> <15m|1h|1d|perm> [all|chat|voice] [reason]`
+  - `/unmute <player> [channel]`
+  - `/mutes <player>` (offense and mute history)
+- **Reports.** Players use `/report <player> <reason> [details]` with the reasons `cheating`, `afk`, `toxicity`, `griefing`, `harassment`, `inappropriate_name`, `inappropriate_skin` and `other` (configurable). There is a 120 s cooldown per target, you cannot report yourself, and the current match id is recorded. Online staff get a clickable notice, and staff see the open-report count when they join. Staff manage reports with `/reports`, `/reports view <id>` and `/reports close <id> [note]`.
+- DB migration `V5__moderation.sql` adds the tables `mutes`, `offenses` and `reports`.
+- **Verified on the server:** the migration applies, the filter loads (34 entries in 3 categories), the commands are registered, and `/reports` and `/mute` work from the console.
+- **Not tested:** in-game chat blocking and the voice transcription. Voice can't be tested here because there is no Simple Voice Chat client and no model.

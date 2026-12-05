@@ -1,0 +1,72 @@
+# Moderation: the word filter for chat and voice, automatic mutes, chat spam limits, voice transcription, reports.
+# Reload with a server restart. Staff (permission tactical.moderation) get notices and can /mute, /unmute, /mutes,
+# /reports.
+
+# Banned words and phrases per category. Matching ignores case, accents, look-alike characters (1 -> i, @ -> a...),
+# stretched letters and letters split by symbols or spaces; whole words only (an entry inside a longer word does not
+# count); entries of 5+ letters also match with a short ending (plurals). Entries with spaces are phrases.
+filter:
+  racial:
+    - nigger
+    - nigga
+    - sandnigger
+    - chink
+    - gook
+    - spic
+    - wetback
+    - beaner
+    - kike
+    - coon
+    - raghead
+    - towelhead
+    - paki
+    - jigaboo
+    - zipperhead
+    - golliwog
+    - porch monkey
+  homophobic:
+    - faggot
+    - fag
+    - dyke
+    - tranny
+    - trannie
+    - shemale
+  sexist:
+    - slut
+    - whore
+    - cunt
+    - get back in the kitchen
+    - go back to the kitchen
+    - back to the kitchen
+    - make me a sandwich
+    - women belong in the kitchen
+    - women cant play
+    - girls cant play
+    - women are inferior
+
+# What a filter hit does, per channel (chat and voice count separately): the first time a warning and a mute of
+# first-mute-minutes; any time after that a permanent mute (staff can lift it with /unmute).
+punishments:
+  first-mute-minutes: 15
+
+chat:
+  # at most this many messages in this many seconds
+  rate-limit: { messages: 5, seconds: 5 }
+  # the same message again within this many seconds is not sent
+  duplicate-seconds: 15
+
+voice:
+  # Speech in voice chat is turned into text ON THIS SERVER (nothing leaves it; no audio or text is stored, only the
+  # category of a hit) and checked against the filter. Needs Simple Voice Chat and a Vosk speech model: download one
+  # from https://alphacephei.com/vosk/models (e.g. vosk-model-small-en-us-0.15), unzip it, and point 'model' at the
+  # folder (relative to plugins/Tactical/). Players are told on join that voice chat is moderated.
+  enabled: true
+  model: "moderation/vosk-model"
+  # words the recogniser is less sure of than this are ignored (0..1): fewer false hits
+  min-confidence: 0.75
+
+reports:
+  # reasons offered by /report (the first word is the id shown to staff)
+  reasons: [cheating, afk, toxicity, griefing, harassment, inappropriate_name, inappropriate_skin, other]
+  # one report per player you report in this many seconds
+  cooldown-seconds: 120

@@ -2,6 +2,9 @@ name: Tactical
 version: '${version}'
 main: dev.tactical.paper.TacticalPlugin
 api-version: '26.3'
+# Downloaded by the server from Maven Central at startup (voice chat moderation; only used with Simple Voice Chat).
+libraries:
+  - com.alphacephei:vosk:0.3.45
 description: Round-based 5v5 tactical shooter.
 load: POSTWORLD
 # Simple Voice Chat is optional: with it, every team gets its own voice group in a match.
@@ -21,6 +24,10 @@ permissions:
       tactical.admin.lobby: true
       tactical.admin.items: true
       tactical.bypass.hunger: true
+      tactical.moderation: true
+  tactical.moderation:
+    description: Moderation staff - gets report and mute notices, /mute, /unmute, /mutes, /reports.
+    default: op
   tactical.admin.maps:
     description: Create, edit, validate and publish maps.
     default: op
