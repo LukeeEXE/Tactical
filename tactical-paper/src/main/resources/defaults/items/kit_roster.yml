@@ -1,6 +1,6 @@
 # Items of the kit roster (Duelist / Strategist / Guardian kits) that no other file defines with these values.
 # Durations: 20 ticks = 1 s. See shots.yml for every effect type.
-schema-version: 20
+schema-version: 21
 items:
   # ---------------------------------------------------------------- shots
   resistance_shot:

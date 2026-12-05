@@ -54,6 +54,21 @@ public final class KillMethods {
         if (owner != null) entity.getPersistentDataContainer().set(OWNER, PersistentDataType.STRING, owner.getUniqueId().toString());
     }
 
+    /**
+     * The last lethal hit: the arena cancels it (the victim becomes a spectator instead of dying), but it still dealt
+     * its damage, so damage stats, siphoning and the like count it. Main thread only.
+     */
+    private static org.bukkit.event.entity.EntityDamageEvent lethalHit;
+
+    public static void markLethal(org.bukkit.event.entity.EntityDamageEvent e) {
+        lethalHit = e;
+    }
+
+    /** Whether this damage really landed: not cancelled, or cancelled only because it was lethal (see {@link #markLethal}). */
+    public static boolean landed(org.bukkit.event.entity.EntityDamageEvent e) {
+        return !e.isCancelled() || e == lethalHit;
+    }
+
     /** The next damage {@code victim} takes within 2 ticks counts as {@code method} by {@code attacker}. */
     public static void pending(Player victim, String method, Player attacker) {
         PENDING.put(victim.getUniqueId(), new Pending(sanitize(method), attacker == null ? null : attacker.getUniqueId(),

@@ -1,7 +1,7 @@
 # The custom effects as items: every negative one as a throwable potion (bursts on impact, 'radius' 3 with falloff,
 # opponents only), the positive ones as shots (right-click: yourself, left-click: a teammate). Same keys as
 # throwable_potions.yml / shots.yml. Sell them in a kit's shop: give: { item: <id> }.
-schema-version: 20
+schema-version: 21
 items:
   suppression_throwable_potion:
     type: throwable_potion

@@ -391,6 +391,14 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
         revealed.remove(id);
     }
 
+    /** Ends one effect early (e.g. a mimic broken by a hit). */
+    public void end(Player p, TimedEffect.Kind k) {
+        EnumMap<TimedEffect.Kind, Long> m = until.get(p.getUniqueId());
+        if (m == null || m.remove(k) == null) return;
+        if (m.isEmpty()) until.remove(p.getUniqueId());
+        end(p, k, false);
+    }
+
     public static void clearAll(Player p) {
         TimedEffects t = instance;
         if (t != null) t.clear(p);
@@ -502,7 +510,7 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
                     case FREEZING -> tickFreezing(p, u, now);
                     case TETHERING -> tickTether(p);
                     case SIPHONING -> {
-                        if ((u - now) % SIPHON_EVERY == 0) siphon(p);
+                        if ((u - now) % SIPHON_EVERY == 0) siphonMark(p);
                     }
                     case TRAILING -> tickTrail(p, now);
                     case SUPPRESSION -> {
@@ -562,21 +570,39 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
         }
     }
 
-    /** Siphoning: 1 heart drained (kill credit to the siphoner), the siphoner heals what was taken. */
-    private void siphon(Player p) {
-        UUID src = siphoners.get(p.getUniqueId());
-        Player by = src == null ? null : Bukkit.getPlayer(src);
-        double before = p.getHealth();
-        dev.tactical.paper.arena.KillMethods.pending(p, "siphoning", by);
-        p.damage(SIPHON_DAMAGE, org.bukkit.damage.DamageSource.builder(org.bukkit.damage.DamageType.MAGIC).build());
-        double taken = Math.max(0, before - p.getHealth());
+    /** Siphoning, while it lasts: red swirls on the siphoned player once a second. */
+    private void siphonMark(Player p) {
         org.bukkit.Color red = org.bukkit.Color.fromRGB(dev.tactical.engine.pack.EffectPalette.CUSTOM.get("siphoning"));
         p.getWorld().spawnParticle(org.bukkit.Particle.DUST, p.getLocation().add(0, 1, 0), 8, 0.25, 0.4, 0.25, 0,
                 new org.bukkit.Particle.DustOptions(red, 1.0f), true);
-        if (by == null || taken <= 0 || !alive(by)) return;
+    }
+
+    /**
+     * Siphoning: whoever hurts a siphoned player (any opponent of theirs, not only the thrower) heals what the hit
+     * took from them; a red line runs from the victim to the healer.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSiphonedHit(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player victim) || !has(victim.getUniqueId(), TimedEffect.Kind.SIPHONING)) return;
+        if (!dev.tactical.paper.arena.KillMethods.landed(e)) return;
+        Player by = dev.tactical.paper.arena.KillMethods.attacker(e);
+        if (by == null || by.equals(victim) || !alive(by)) return;
+        GameMatch m = matches.matchOf(victim.getUniqueId()).orElse(null);
+        if (m == null || m.member(by.getUniqueId()).map(dev.tactical.paper.match.MatchMember::team).orElse(null)
+                == m.member(victim.getUniqueId()).map(dev.tactical.paper.match.MatchMember::team).orElse(null)) return;
+        double dealt = Math.min(e.getFinalDamage(), victim.getHealth() + victim.getAbsorptionAmount());
+        if (dealt <= 0) return;
         var max = by.getAttribute(Attribute.MAX_HEALTH);
-        by.setHealth(Math.min(max != null ? max.getValue() : 20.0, by.getHealth() + taken));
+        by.setHealth(Math.min(max != null ? max.getValue() : 20.0, by.getHealth() + dealt));
         by.getWorld().spawnParticle(org.bukkit.Particle.HEART, by.getLocation().add(0, 2.1, 0), 1, 0.1, 0.1, 0.1, 0);
+        org.bukkit.Particle.DustOptions red = new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(
+                dev.tactical.engine.pack.EffectPalette.CUSTOM.get("siphoning")), 0.8f);
+        Location from = victim.getLocation().add(0, 1, 0), to = by.getLocation().add(0, 1, 0);
+        if (!from.getWorld().equals(to.getWorld())) return;
+        org.bukkit.util.Vector step = to.toVector().subtract(from.toVector());
+        int n = (int) Math.min(40, Math.max(2, Math.ceil(step.length() * 2)));
+        step.multiply(1.0 / n);
+        for (int i = 0; i <= n; i++) victim.getWorld().spawnParticle(org.bukkit.Particle.DUST, from.clone().add(step.clone().multiply(i)), 1, 0, 0, 0, 0, red, true);
     }
 
     /** Trailing: a point every half block they move; every point is redrawn until the effect ends. */

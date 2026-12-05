@@ -27,7 +27,7 @@ import java.util.Optional;
  *       hearts and the powdered snow overlay.</li>
  *   <li>{@code tethering} (negative, 60, {@code radius} 4): leashed to where it hit them; going further than the leash
  *       pulls them back.</li>
- *   <li>{@code siphoning} (negative, 100): loses 1 heart a second, and whoever applied it heals that much.</li>
+ *   <li>{@code siphoning} (negative, 100): whoever hurts the siphoned player heals the damage they deal.</li>
  *   <li>{@code trailing} (negative, 160): leaves a particle trail behind them that stays until it ends.</li>
  *   <li>{@code mimic} (positive, 200): to opponents they look like one of the opponents (skin, name, glow, armour
  *       colour); only visual.</li>

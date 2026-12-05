@@ -111,7 +111,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 20;
+    public static final int SCHEMA_VERSION = 21;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -130,6 +130,28 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 20;
+        }
+
+        /** items/*.yml 20 -> 21: siphoning heals whoever hurts the siphoned player (no more draining): new text. */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> raw)) return;
+            List<String> old = List.of("Opponents in <white>3 blocks</white> lose <white>1</white> heart a second",
+                    "for <white><duration></white>; you heal what they lose.");
+            for (Object v : ((java.util.Map<String, Object>) raw).values()) {
+                if (v instanceof java.util.Map<?, ?> it && it.get("description") instanceof List<?> d
+                        && d.stream().map(String::valueOf).toList().equals(old)) {
+                    ((java.util.Map<String, Object>) it).put("description", new java.util.ArrayList<>(List.of(
+                            "Opponents in <white>3 blocks</white> are siphoned for <white><duration></white>:",
+                            "whoever hurts them heals the damage they deal.")));
+                }
+            }
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 19;

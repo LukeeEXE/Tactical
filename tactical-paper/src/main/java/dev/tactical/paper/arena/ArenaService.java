@@ -235,6 +235,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         m.recorder().record(EventTypes.DAMAGE, attackerId == null ? List.of(victim.getUniqueId()) : List.of(attackerId, victim.getUniqueId()),
                 m.member(victim.getUniqueId()).map(MatchMember::team).orElse(null), d);
         if (!lethal) return;
+        KillMethods.markLethal(e);
         e.setCancelled(true);
         EliminationCause cause = attackerId == null ? EliminationCause.ENVIRONMENT
                 : attackerId.equals(victim.getUniqueId()) ? EliminationCause.SUICIDE : EliminationCause.KILLED;

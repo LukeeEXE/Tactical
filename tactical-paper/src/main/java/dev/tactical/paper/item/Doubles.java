@@ -187,7 +187,42 @@ public final class Doubles implements Listener {
         syncViewers(p, m, disguises.get(p.getUniqueId()));
     }
 
+    /** Disguised players whose disguise is breaking (hit): their body flinches for a moment, then they show. */
+    private final java.util.Set<UUID> breaking = new java.util.HashSet<>();
+
+    /** How long the body is still seen flinching before the real player shows. */
+    private static final int BREAK_TICKS = 4;
+
+    /**
+     * A disguised player was hit: the mimic ends. Opponents first see the body take the hit (red flash, hurt sound),
+     * then the real player in its place.
+     */
+    private void breakMimic(Player p) {
+        Disguise d = disguises.get(p.getUniqueId());
+        if (d == null || !breaking.add(p.getUniqueId())) return;
+        if (d.body().isValid()) {
+            d.body().playHurtAnimation(0);
+            d.body().getWorld().playSound(d.body().getLocation(), org.bukkit.Sound.ENTITY_PLAYER_HURT, org.bukkit.SoundCategory.PLAYERS, 1f, 1f);
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            breaking.remove(p.getUniqueId());
+            TimedEffects t = TimedEffects.get();
+            if (t != null) t.end(p, TimedEffect.Kind.MIMIC);
+            if (disguises.containsKey(p.getUniqueId())) stopMimic(p);
+        }, BREAK_TICKS);
+    }
+
+    /** Any hit from someone else on a disguised player (on its body or on the player) breaks the mimic. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDisguisedHit(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player p) || !DISGUISED.contains(p.getUniqueId())) return;
+        if (!dev.tactical.paper.arena.KillMethods.landed(e)) return;
+        Player by = dev.tactical.paper.arena.KillMethods.attacker(e);
+        if (by != null && !by.equals(p)) breakMimic(p);
+    }
+
     void stopMimic(Player p) {
+        breaking.remove(p.getUniqueId());
         Disguise d = disguises.remove(p.getUniqueId());
         DISGUISED.remove(p.getUniqueId());
         if (d == null) return;

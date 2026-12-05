@@ -19,7 +19,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.plugin.Plugin;
 
 import java.util.HashMap;
@@ -107,10 +106,14 @@ public final class StatsTracker implements Service, Listener, MatchLifecycleHook
         }
     }
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onDamage(EntityDamageByEntityEvent e) {
-        if (!(e.getEntity() instanceof Player victim)) return;
-        Player attacker = dev.tactical.paper.arena.KillMethods.attacker(e.getDamager());
+    /**
+     * Damage dealt to opponents: any hit an attacker is known for (weapons, arrows, TNT, utility bursts, siphoning,
+     * freezing, harming pulses...), including the lethal one (cancelled by the arena, but it landed).
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDamage(org.bukkit.event.entity.EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player victim) || !dev.tactical.paper.arena.KillMethods.landed(e)) return;
+        Player attacker = dev.tactical.paper.arena.KillMethods.attacker(e);
         if (attacker == null || attacker == victim) return;
         Optional<GameMatch> m = matches.matchOf(victim.getUniqueId());
         if (m.isEmpty() || !m.get().isMember(attacker.getUniqueId())) return;

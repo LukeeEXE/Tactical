@@ -1,6 +1,6 @@
 # Tether, siphon, trail, revive, mimic and mirage (see shots.yml for every effect type and ITEMS.md for details).
 # Sell them in a kit's shop: give: { item: <id> }.
-schema-version: 20
+schema-version: 21
 items:
   tethering_throwable_potion:
     type: throwable_potion
@@ -17,8 +17,8 @@ items:
     material: potion
     name: "<white>Throwable Potion of Siphoning"
     description:
-      - "Opponents in <white>3 blocks</white> lose <white>1</white> heart a second"
-      - "for <white><duration></white>; you heal what they lose."
+      - "Opponents in <white>3 blocks</white> are siphoned for <white><duration></white>:"
+      - "whoever hurts them heals the damage they deal."
     radius: 3
     effects:
       - { type: siphoning, duration-ticks: 100 }
