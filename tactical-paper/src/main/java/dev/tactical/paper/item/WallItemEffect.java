@@ -15,20 +15,21 @@ import java.util.Optional;
 import java.util.function.BiPredicate;
 
 /**
- * {@code { type: pocket_wall, width: 3, height: 3, distance: 2 }} (positive, on a shot = right-click to use): a wall of
- * construction blocks {@code width} x {@code height} appears {@code distance} blocks in front of the user, across the
- * way they look. Only air (and other passable blocks) is filled, never where a player stands; the blocks are player
+ * {@code { type: pocket_wall, width: 3, height: 3, distance: 2, diagonal: true }} (positive, on a shot = right-click to
+ * use): a wall of construction blocks {@code width} x {@code height} appears {@code distance} blocks in front of the
+ * user, across the way they look. The way they look snaps to the nearest of 8 directions ({@code diagonal: false}: 4),
+ * so a wall can also stand at 45 degrees; a diagonal wall is a closed staircase of blocks (no corner gaps). Only air (and other passable blocks) is filled, never where a player stands; the blocks are player
  * blocks (anyone can break them, the next round removes them).
  */
-public record WallItemEffect(int width, int height, double distance, Polarity polarity) implements ItemEffect {
+public record WallItemEffect(int width, int height, double distance, boolean diagonal, Polarity polarity) implements ItemEffect {
 
     /** Places one construction block for the player's match (set by the arena service); false if not allowed. */
     public static volatile BiPredicate<Player, Block> placer = (p, b) -> false;
 
     static Optional<ItemEffect> parse(ConfigNode n) {
-        n.warnUnknownKeys(List.of("type", "width", "height", "distance", "polarity"));
+        n.warnUnknownKeys(List.of("type", "width", "height", "distance", "diagonal", "polarity"));
         return Optional.of(new WallItemEffect(n.integer("width", 3, 1, 7), n.integer("height", 3, 1, 5),
-                n.number("distance", 2, 1, 5), Polarity.POSITIVE));
+                n.number("distance", 2, 1, 5), n.bool("diagonal", true), Polarity.POSITIVE));
     }
 
     @Override
@@ -59,23 +60,32 @@ public record WallItemEffect(int width, int height, double distance, Polarity po
     }
 
     /**
-     * The blocks the wall covers for this player right now: {@code distance} blocks ahead (snapped to the nearest axis),
-     * {@code width} across and {@code height} up from their feet. Empty when they look straight up or down.
+     * The blocks the wall covers for this player right now: {@code distance} blocks ahead, across the way they look
+     * (snapped to the nearest of 8 directions, or 4 without {@code diagonal}), {@code width} across and {@code height}
+     * up from their feet. A diagonal wall steps one block on both axes per block of width, plus one filler block per
+     * step on the far side, so it is closed. Empty when they look straight up or down.
      */
     List<Block> cells(Player p) {
         Location eye = p.getLocation();
         Vector look = eye.getDirection().setY(0);
         if (look.lengthSquared() < 1e-4) return List.of();
-        look.normalize();
-        Vector forward = Math.abs(look.getX()) > Math.abs(look.getZ()) ? new Vector(Math.signum(look.getX()), 0, 0)
-                : new Vector(0, 0, Math.signum(look.getZ()));
-        Vector right = new Vector(-forward.getZ(), 0, forward.getX());
-        Location base = eye.clone().add(forward.clone().multiply(distance));
+        double yaw = Math.atan2(look.getZ(), look.getX());
+        int steps = diagonal ? 8 : 4;
+        double snapped = Math.round(yaw / (2 * Math.PI / steps)) * (2 * Math.PI / steps);
+        int fx = (int) Math.round(Math.cos(snapped)), fz = (int) Math.round(Math.sin(snapped));
+        int rx = -fz, rz = fx; // across the way they look (both non-zero on a diagonal)
+        Vector ahead = new Vector(fx, 0, fz).normalize().multiply(distance);
+        Location base = eye.clone().add(ahead);
         int bx = base.getBlockX(), by = (int) Math.floor(eye.getY() + 0.01), bz = base.getBlockZ();
+        boolean diag = fx != 0 && fz != 0;
+        // the filler between two diagonal steps: the corner block further from the player
+        int cx = rx * fx > 0 ? rx : 0, cz = cx == 0 ? rz : 0;
         List<Block> out = new java.util.ArrayList<>();
-        for (int i = -(width / 2); i <= width / 2 - (width % 2 == 0 ? 1 : 0); i++) {
+        int from = -(width / 2), to = width / 2 - (width % 2 == 0 ? 1 : 0);
+        for (int i = from; i <= to; i++) {
             for (int j = 0; j < height; j++) {
-                out.add(p.getWorld().getBlockAt(bx + right.getBlockX() * i, by + j, bz + right.getBlockZ() * i));
+                out.add(p.getWorld().getBlockAt(bx + rx * i, by + j, bz + rz * i));
+                if (diag && i < to) out.add(p.getWorld().getBlockAt(bx + rx * i + cx, by + j, bz + rz * i + cz));
             }
         }
         return out;

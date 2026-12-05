@@ -1,48 +1,8 @@
-# Moderation: the word filter for chat and voice, automatic mutes, chat spam limits, voice transcription, reports.
-# Reload with a server restart. Staff (permission tactical.moderation) get notices and can /mute, /unmute, /mutes,
-# /reports.
+# Moderation: automatic mutes for word filter hits (the word lists are in word-lists.yml), chat spam limits, voice
+# transcription, reports. Reload with /moderation reload (or a server restart). Staff (permission tactical.moderation)
+# get notices and can /mute, /unmute, /mutes, /reports.
 
-# Banned words and phrases per category. Matching ignores case, accents, look-alike characters (1 -> i, @ -> a...),
-# stretched letters and letters split by symbols or spaces; whole words only (an entry inside a longer word does not
-# count); entries of 5+ letters also match with a short ending (plurals). Entries with spaces are phrases.
-filter:
-  racial:
-    - nigger
-    - nigga
-    - sandnigger
-    - chink
-    - gook
-    - spic
-    - wetback
-    - beaner
-    - kike
-    - coon
-    - raghead
-    - towelhead
-    - paki
-    - jigaboo
-    - zipperhead
-    - golliwog
-    - porch monkey
-  homophobic:
-    - faggot
-    - fag
-    - dyke
-    - tranny
-    - trannie
-    - shemale
-  sexist:
-    - slut
-    - whore
-    - cunt
-    - get back in the kitchen
-    - go back to the kitchen
-    - back to the kitchen
-    - make me a sandwich
-    - women belong in the kitchen
-    - women cant play
-    - girls cant play
-    - women are inferior
+# The words and phrases the filter looks for (separately for chat and voice chat) are in word-lists.yml.
 
 # What a filter hit does, per channel (chat and voice count separately): the first time a warning and a mute of
 # first-mute-minutes; any time after that a permanent mute (staff can lift it with /unmute).

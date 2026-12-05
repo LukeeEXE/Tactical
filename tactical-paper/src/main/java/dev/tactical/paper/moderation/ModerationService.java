@@ -85,7 +85,19 @@ public final class ModerationService implements Service, Listener {
     private final PlayerService players;
     private final AuditService audit;
     private final Logger log;
-    private volatile WordFilter filter = new WordFilter(Map.of());
+    /** What a word list does on a hit: an offense (mute ladder) or only a warning (chat: the message is not sent). */
+    public enum Action { MUTE, WARN }
+
+    /** One channel's word lists: the filter and each category's action. */
+    public record Lists(WordFilter filter, Map<String, Action> actions) {
+        static final Lists EMPTY = new Lists(new WordFilter(Map.of()), Map.of());
+
+        public Action action(String category) {
+            return actions.getOrDefault(category, Action.MUTE);
+        }
+    }
+
+    private volatile Map<Channel, Lists> lists = Map.of(Channel.CHAT, Lists.EMPTY, Channel.VOICE, Lists.EMPTY);
     private volatile YamlConfiguration settings = new YamlConfiguration();
     private final Map<UUID, EnumMap<Channel, Mute>> mutes = new ConcurrentHashMap<>();
     private final Map<UUID, Deque<Long>> recent = new ConcurrentHashMap<>();
@@ -106,19 +118,7 @@ public final class ModerationService implements Service, Listener {
     @Override
     public void enable() throws Exception {
         instance = this;
-        Path file = root.resolve("moderation/moderation.yml");
-        if (!Files.exists(file)) {
-            Files.createDirectories(file.getParent());
-            try (var in = ModerationService.class.getClassLoader().getResourceAsStream("defaults/moderation/moderation.yml")) {
-                if (in != null) Files.write(file, in.readAllBytes());
-            }
-        }
-        settings = YamlConfiguration.loadConfiguration(file.toFile());
-        Map<String, List<String>> cats = new LinkedHashMap<>();
-        var sec = settings.getConfigurationSection("filter");
-        if (sec != null) for (String k : sec.getKeys(false)) cats.put(k, sec.getStringList(k));
-        filter = new WordFilter(cats);
-        log.info("[moderation] word filter: " + filter.size() + " entries in " + cats.size() + " categories");
+        reload();
         Bukkit.getPluginManager().registerEvents(this, plugin);
         for (Player p : Bukkit.getOnlinePlayers()) load(p.getUniqueId());
     }
@@ -133,8 +133,89 @@ public final class ModerationService implements Service, Listener {
         return Optional.ofNullable(instance);
     }
 
-    public WordFilter filter() {
-        return filter;
+    /** (Re)reads moderation.yml and word-lists.yml (written from the defaults when missing). */
+    public synchronized void reload() throws java.io.IOException {
+        Path file = copyDefault("moderation.yml");
+        YamlConfiguration conf = YamlConfiguration.loadConfiguration(file.toFile());
+        Path wordFile = root.resolve("moderation/word-lists.yml");
+        boolean fresh = !Files.exists(wordFile);
+        copyDefault("word-lists.yml");
+        YamlConfiguration words = YamlConfiguration.loadConfiguration(wordFile.toFile());
+        var old = conf.getConfigurationSection("filter"); // before word-lists.yml: one list for chat and voice
+        if (old != null) {
+            if (fresh) {
+                for (String cat : old.getKeys(false)) for (String ch : List.of("chat", "voice")) {
+                    words.set(ch + "." + cat + ".action", "mute");
+                    words.set(ch + "." + cat + ".entries", old.getStringList(cat));
+                }
+                words.save(wordFile.toFile());
+                log.info("[moderation] moved the word lists from moderation.yml to word-lists.yml (chat and voice)");
+            }
+            conf.set("filter", null);
+            conf.setComments("punishments", List.of("The words and phrases the filter looks for (separately for chat and voice chat) are in word-lists.yml.",
+                    "", "What a filter hit does, per channel (chat and voice count separately): the first time a warning and a",
+                    "temporary mute of first-mute-minutes; any time after that a permanent mute (staff can lift it with /unmute)."));
+            conf.save(file.toFile());
+        }
+        EnumMap<Channel, Lists> next = new EnumMap<>(Channel.class);
+        for (Channel ch : Channel.values()) {
+            Map<String, List<String>> cats = new LinkedHashMap<>();
+            Map<String, Action> actions = new java.util.HashMap<>();
+            var sec = words.getConfigurationSection(ch.id());
+            if (sec != null) for (String cat : sec.getKeys(false)) {
+                if (sec.isList(cat)) {
+                    cats.put(cat, sec.getStringList(cat));
+                    actions.put(cat, Action.MUTE);
+                    continue;
+                }
+                var c = sec.getConfigurationSection(cat);
+                if (c == null) continue;
+                cats.put(cat, c.getStringList("entries"));
+                String a = c.getString("action", "mute").toUpperCase(Locale.ROOT);
+                try {
+                    actions.put(cat, Action.valueOf(a));
+                } catch (IllegalArgumentException ex) {
+                    log.warning("[moderation] word-lists.yml " + ch.id() + "." + cat + ": unknown action '" + a.toLowerCase(Locale.ROOT)
+                            + "' (mute or warn); using mute");
+                    actions.put(cat, Action.MUTE);
+                }
+            }
+            Lists l = new Lists(new WordFilter(cats), Map.copyOf(actions));
+            next.put(ch, l);
+            log.info("[moderation] " + ch.id() + " word filter: " + l.filter().size() + " entries in " + cats.size() + " categories");
+        }
+        settings = conf;
+        lists = next;
+    }
+
+    private Path copyDefault(String name) throws java.io.IOException {
+        Path file = root.resolve("moderation/" + name);
+        if (!Files.exists(file)) {
+            Files.createDirectories(file.getParent());
+            try (var in = ModerationService.class.getClassLoader().getResourceAsStream("defaults/moderation/" + name)) {
+                if (in != null) Files.write(file, in.readAllBytes());
+            }
+        }
+        return file;
+    }
+
+    /** The word lists for chat or voice chat. */
+    public Lists lists(Channel ch) {
+        return lists.get(ch);
+    }
+
+    /**
+     * A filter hit in chat or voice: an offense (mute ladder) for a {@code mute} list, only a warning for a
+     * {@code warn} list. Call on the main thread for voice; chat may call it from the chat thread.
+     */
+    public void onFilterHit(UUID player, String name, Channel ch, WordFilter.Match hit) {
+        if (lists(ch).action(hit.category()) == Action.MUTE) {
+            punish(player, name, ch, hit.category());
+            return;
+        }
+        Player p = Bukkit.getPlayer(player);
+        if (p == null) return;
+        deny(p, ch == Channel.CHAT ? "Watch your language: that message was not sent." : "Watch your language in voice chat.");
     }
 
     public YamlConfiguration settings() {
@@ -298,9 +379,9 @@ public final class ModerationService implements Service, Listener {
             deny(p, "You are muted in chat " + remaining(m.get()) + ".");
             return true;
         }
-        Optional<WordFilter.Match> hit = filter.find(text);
+        Optional<WordFilter.Match> hit = lists(Channel.CHAT).filter().find(text);
         if (hit.isPresent()) {
-            punish(id, p.getName(), Channel.CHAT, hit.get().category());
+            onFilterHit(id, p.getName(), Channel.CHAT, hit.get());
             return true;
         }
         if (!spamCheck || p.hasPermission(PERMISSION)) return false;
@@ -524,6 +605,20 @@ public final class ModerationService implements Service, Listener {
                     return 1;
                 }))
                 .build();
-        return List.of(mute, unmute, mutes);
+        LiteralCommandNode<CommandSourceStack> moderation = Commands.literal("moderation")
+                .requires(src -> src.getSender().hasPermission(PERMISSION))
+                .then(Commands.literal("reload").executes(ctx -> {
+                    var s = ctx.getSource().getSender();
+                    try {
+                        reload();
+                        s.sendMessage(Component.text("Moderation reloaded: chat " + lists(Channel.CHAT).filter().size()
+                                + " entries, voice " + lists(Channel.VOICE).filter().size() + " entries.", NamedTextColor.GREEN));
+                    } catch (Exception ex) {
+                        s.sendMessage(Component.text("Reload failed: " + ex.getMessage(), NamedTextColor.RED));
+                    }
+                    return 1;
+                }))
+                .build();
+        return List.of(mute, unmute, mutes, moderation);
     }
 }

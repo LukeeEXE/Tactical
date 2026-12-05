@@ -1,0 +1,110 @@
+# Word lists of the automatic moderation, separately for text chat and voice chat.
+# Reload with /moderation reload (staff) or a server restart.
+#
+# Each list is a category (the name is what staff see in notices and /mutes, never the word itself):
+#   action: mute  - the message/speech counts as an offense: a warning and a temporary mute the first time, a
+#                   permanent mute after that (punishments in moderation.yml)
+#   action: warn  - chat: the message is not sent and the player is told to watch their language; voice: they are
+#                   only told. No offense is recorded.
+#   entries:      - words and phrases (entries with spaces are phrases)
+# A category can also be just a list of entries (action: mute).
+#
+# Matching ignores case and accents. In chat it also catches look-alike characters (1 -> i, 3 -> e, @ -> a, $ -> s...),
+# stretched letters (baaad) and letters split by symbols (b.a.d); it matches whole words only (an entry inside a longer
+# word does not count), and entries of 5+ letters also match with a short ending (plurals).
+
+chat:
+  racial:
+    action: mute
+    entries:
+      - nigger
+      - nigga
+      - sandnigger
+      - chink
+      - gook
+      - spic
+      - wetback
+      - beaner
+      - kike
+      - coon
+      - raghead
+      - towelhead
+      - paki
+      - jigaboo
+      - zipperhead
+      - golliwog
+      - porch monkey
+  homophobic:
+    action: mute
+    entries:
+      - faggot
+      - fag
+      - dyke
+      - tranny
+      - trannie
+      - shemale
+  sexist:
+    action: mute
+    entries:
+      - slut
+      - whore
+      - cunt
+      - get back in the kitchen
+      - go back to the kitchen
+      - back to the kitchen
+      - make me a sandwich
+      - women belong in the kitchen
+      - women cant play
+      - girls cant play
+      - women are inferior
+  # Add your own: blocked in chat without a mute, e.g.
+  # blocked:
+  #   action: warn
+  #   entries:
+  #     - some word
+  #     - some phrase
+
+# Voice chat is turned into text on this server (needs Simple Voice Chat and a speech model, see moderation.yml) and
+# that text is checked against these lists. The speech model only writes down words it knows: a word it has never
+# heard of can never be matched, and it writes normal spellings, so look-alike spellings are pointless here.
+voice:
+  racial:
+    action: mute
+    entries:
+      - nigger
+      - chink
+      - gook
+      - spic
+      - wetback
+      - beaner
+      - kike
+      - coon
+      - raghead
+      - towelhead
+      - paki
+      - jigaboo
+      - zipperhead
+      - golliwog
+      - porch monkey
+  homophobic:
+    action: mute
+    entries:
+      - faggot
+      - fag
+      - dyke
+      - tranny
+      - shemale
+  sexist:
+    action: mute
+    entries:
+      - slut
+      - whore
+      - cunt
+      - get back in the kitchen
+      - go back to the kitchen
+      - back to the kitchen
+      - make me a sandwich
+      - women belong in the kitchen
+      - women cant play
+      - girls cant play
+      - women are inferior

@@ -36,7 +36,7 @@ items:
       - "<white>2 blocks</white> in front of you."
     trail: false
     effects:
-      - { type: pocket_wall, width: 3, height: 3, distance: 2 }
+      - { type: pocket_wall, width: 3, height: 3, distance: 2, diagonal: true }
   # ---------------------------------------------------------------- drinkable / vanilla thrown
   jump_boost_ii_potion:
     type: potion

@@ -149,12 +149,11 @@ final class VoiceModeration {
             return;
         }
         if (said.isEmpty()) return;
-        Optional<WordFilter.Match> hit = moderation.filter().find(said.toString());
+        Optional<WordFilter.Match> hit = moderation.lists(ModerationService.Channel.VOICE).filter().find(said.toString());
         if (hit.isEmpty()) return;
-        String category = hit.get().category();
         Bukkit.getScheduler().runTask(plugin, () -> {
             Player p = Bukkit.getPlayer(player);
-            moderation.punish(player, p != null ? p.getName() : player.toString(), ModerationService.Channel.VOICE, category);
+            moderation.onFilterHit(player, p != null ? p.getName() : player.toString(), ModerationService.Channel.VOICE, hit.get());
         });
     }
 

@@ -158,6 +158,7 @@ public final class TacticalPlugin extends JavaPlugin {
             for (var node : moderation.commands()) event.registrar().register(node, switch (node.getLiteral()) {
                 case "mute" -> "Mute a player in chat and/or voice chat (staff)";
                 case "unmute" -> "Lift a player's mute (staff)";
+                case "moderation" -> "Reload the moderation config and word lists (staff)";
                 default -> "A player's offenses and mutes (staff)";
             });
             for (var node : reports.commands()) event.registrar().register(node, node.getLiteral().equals("report")

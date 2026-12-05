@@ -140,7 +140,6 @@ To preview, run `/game match test quickplay none 4`: you plus 4 virtual players 
 
 | Key | Default | Meaning |
 |---|---|---|
-| `filter.<category>.words` / `.phrases` | racial, homophobic, sexist lists | Blocked terms per category (normalised: accents, leetspeak, repeats, separators). |
 | `punishments.first-mute-minutes` | 15 | Mute length for a first offense (per channel). Any repeat offense is a permanent mute. |
 | `chat.rate-limit.messages` / `.seconds` | 5 / 5 | Spam limit. |
 | `chat.duplicate-seconds` | 15 | The same message can't be repeated within this window. |
@@ -149,3 +148,13 @@ To preview, run `/game match test quickplay none 4`: you plus 4 virtual players 
 | `voice.min-confidence` | 0.75 | Transcribed words below this confidence are ignored. |
 | `reports.reasons` | cheating, afk, toxicity, griefing, harassment, inappropriate_name, inappropriate_skin, other | Reasons offered by `/report`. |
 | `reports.cooldown-seconds` | 120 | Time before the same player can report the same target again. |
+
+## moderation/word-lists.yml
+
+| Key | Default | Meaning |
+|---|---|---|
+| `chat.<category>.action` | `mute` | `mute`: offense (warning plus temporary mute, then permanent). `warn`: the message is not sent and the player is told, nothing is recorded. |
+| `chat.<category>.entries` | racial, homophobic, sexist lists | Words and phrases blocked in chat (matching ignores case, accents, look-alike characters, stretched letters and separators). |
+| `voice.<category>.action` / `.entries` | same categories | Checked against transcribed speech. `warn` only tells the player. Only words the speech model knows can match. |
+
+A category can also be a plain list (action `mute`). Reload with `/moderation reload`.

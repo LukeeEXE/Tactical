@@ -193,5 +193,6 @@ Icons: Vanguard, Blitz, Recon, Beacon, Pulse, Bastion and Sentinel reuse the old
 Tactician, Medic, Specialist, Marksman); Fang, Phantom, Alchemist, Haze and Null show a placeholder item until they
 get their own art (`icon.model` in the kit file). Items that did not exist yet are in `items/kit_roster.yml`
 (including the Pocket Wall: a 3x3 wall of construction blocks 2 blocks in front of you, `type: pocket_wall`; while you
-hold it, see-through blocks preview where it goes).
+hold it, see-through blocks preview where it goes; it snaps to 8 directions, so it can stand at 45 degrees,
+`diagonal: false` for 4).
 Upgrading from kits schema 10: the old kit files are backed up and replaced (Recon) or removed (the retired kits).

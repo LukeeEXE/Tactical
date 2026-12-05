@@ -753,3 +753,20 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 - DB migration `V5__moderation.sql` adds the tables `mutes`, `offenses` and `reports`.
 - **Verified on the server:** the migration applies, the filter loads (34 entries in 3 categories), the commands are registered, and `/reports` and `/mute` work from the console.
 - **Not tested:** in-game chat blocking and the voice transcription. Voice can't be tested here because there is no Simple Voice Chat client and no model.
+
+### Pocket wall at 45 degrees, separate chat/voice word lists
+
+- **Pocket wall** (`pocket_wall`, new option `diagonal`, default `true`): the wall now snaps to the nearest of 8 look directions instead of 4, so it can stand at 45 degrees. A diagonal wall is a staircase of blocks with one filler block per step on the far side, so there are no corner gaps (a 3-wide wall uses 5 blocks per row). The see-through preview shows the same shape. `diagonal: false` brings back the old 4-direction behaviour.
+- **Word lists** moved to `plugins/Tactical/moderation/word-lists.yml`, with a `chat:` and a `voice:` section, each holding categories with an `action` and `entries`:
+  - `action: mute` counts as an offense: a warning plus 15 min mute the first time, a permanent mute after that.
+  - `action: warn` (chat) means the message is not sent and the player is told to watch their language, but nothing is recorded. For voice it is only the notice.
+  - An existing `filter:` section in `moderation.yml` is moved automatically into both sections.
+- **`/moderation reload`** (staff) reloads `moderation.yml` and `word-lists.yml` without a restart.
+- **Verified on the server:**
+  - the old `filter:` section is moved into word-lists.yml and removed from moderation.yml;
+  - a fresh install writes both files;
+  - an added `warn` category loads;
+  - an unknown action logs a warning;
+  - reload works;
+  - the wall shape was checked for all 8 directions with a simulation.
+- **Not tested in a client:** the diagonal wall and its preview in game.
