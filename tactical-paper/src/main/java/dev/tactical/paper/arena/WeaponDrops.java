@@ -55,6 +55,9 @@ public final class WeaponDrops {
 
     public enum Kind { MELEE, RANGED }
 
+    /** Told right before a dying player's weapons are dropped (the shop remembers their hotbar first). */
+    public static volatile java.util.function.Consumer<Player> beforeDeathDrop = p -> { };
+
     /** Told about every weapon picked up (the shop carries it into the next round, even after the round ended). */
     public static volatile java.util.function.BiConsumer<Player, ItemStack> onPickedUp = (p, i) -> { };
 

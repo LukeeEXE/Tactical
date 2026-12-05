@@ -770,3 +770,42 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
   - reload works;
   - the wall shape was checked for all 8 directions with a simulation.
 - **Not tested in a client:** the diagonal wall and its preview in game.
+
+### Feedback batch: gameplay, effects, spectators, bugs
+
+- **Kits (schema 12):**
+  - wooden pickaxe without enchantments;
+  - Stone Dagger and Wooden Sword prices swapped (800 / 500);
+  - Compound Crossbow 2400.
+- **Pocket wall:**
+  - 5x4;
+  - fills air only;
+  - its blocks take 25% longer to mine (a block-break-speed modifier while you mine one, tracked per block).
+- **Pulse:** the pulsing regeneration potion pulses 3 times, a slow regeneration each, 4 hearts if you stay in all 3 (new `regeneration` effect).
+- **Tether:** drags opponents to the centre of the burst for its whole duration (it was a leash where it hit them).
+- **Siphon:** whoever hurts a siphoned player heals the damage they deal (no more draining).
+- **Mimic:** ends on the first hit. Opponents see the body flinch (red flash, hurt sound) for 4 ticks, then the real player.
+- **Damage stats** (end-of-game damage) now include:
+  - the killing hit, which was missing before because it is cancelled to make the victim a spectator;
+  - TNT;
+  - utility damage: freezing, harming pulses, bursts, and anything else with a known attacker.
+- **Falls:** no damage below 5 blocks (safe fall distance 5, vanilla 3).
+- **Post-round PvP:** players can fight (melee, bows, throwables) in the seconds after a round ends. Kills count and dying still loses purchases; the round outcome is already decided.
+- **Bomb:** the explosion kills everyone within 15 blocks, its blast spreading out from the bomb over 2 s (modes schema 6, `detonation-kill-radius: 15`).
+- **Purchases** never expire any more (`item-retention-rounds: -1`, economy schema 3). They are lost by dying or at halftime.
+- **HUD:** "BUY PHASE" and "ROUND N" (or "SUDDEN DEATH") boxes in the plant widget's style, with a bar of the time left, during the buy phase and the countdown.
+- **Spectators** (dead players) see the match as their team does:
+  - teammates glow;
+  - opponents who are invisible (shot) or behind a smoke edge are hidden from them;
+  - a flash on the teammate they watch flashes them too;
+  - effects end when a player dies.
+- **Bugs fixed:**
+  - a picked-up bomb goes into the first free hotbar slot (it no longer pushes out slot 8);
+  - picking up a weapon from the ground updates your purchases right away (you can buy or sell again, and the swapped one is not handed back next round);
+  - the hotbar layout is also saved when you close your inventory during a round, at the end of the buy phase and before your weapons drop on death;
+  - stationary potions are thrown and placed where they land.
+- **Defuse stopping at half:** no server-side cause found. A defuse now survives 4-tick hiccups, and an interrupted defuse says why on the action bar ("Defuse interrupted (moved)"...). Please note what it says if it happens again.
+- **Verified on the server:**
+  - every migration (kits 11→12, items 19→21, modes 5→6, economy 2→3) with the expected values;
+  - a full fast test match with no errors.
+- **Not tested in a client:** everything visual and every interaction above.

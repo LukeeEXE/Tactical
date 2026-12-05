@@ -158,3 +158,9 @@ To preview, run `/game match test quickplay none 4`: you plus 4 virtual players 
 | `voice.<category>.action` / `.entries` | same categories | Checked against transcribed speech. `warn` only tells the player. Only words the speech model knows can match. |
 
 A category can also be a plain list (action `mute`). Reload with `/moderation reload`.
+
+## Changes in this batch
+- `economy.yml` `item-retention-rounds`: `-1` (default) means unused purchases never expire; `N` means they last N extra rounds.
+- `modes/*.yml` `bomb.detonation-kill-radius`: 15 by default; the blast spreads out over 2 s.
+- Item effect `regeneration`: `hearts`, `duration-ticks`.
+- Item effect `pocket_wall`: defaults width 5, height 4.

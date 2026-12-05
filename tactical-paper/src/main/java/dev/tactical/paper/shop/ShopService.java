@@ -83,16 +83,25 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
     public void enable() {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         matches.addHook(this);
-        // picked up after the round's bookkeeping (in the 7 s after it): still carried into the next round
         dev.tactical.paper.arena.MatchArena.onRevived = p -> {
             GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
             MatchShop shop = m == null ? null : shops.get(m.id());
             if (shop != null) shop.onRevive(p.getUniqueId());
         };
+        // dying drops the weapons: their slots are remembered first
+        dev.tactical.paper.arena.WeaponDrops.beforeDeathDrop = p -> {
+            GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+            MatchShop shop = m == null ? null : shops.get(m.id());
+            if (shop != null && m.state() != MatchState.BUY_PHASE) shop.rememberLayout(p);
+        };
         dev.tactical.paper.arena.WeaponDrops.onPickedUp = (p, weapon) -> {
             GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
             MatchShop shop = m == null ? null : shops.get(m.id());
-            if (shop != null && m.state() == MatchState.ROUND_END) shop.reconcileCarried(p);
+            if (shop == null) return;
+            // the weapon it was swapped for is on the ground now: it is no longer owned (so it can be bought again and
+            // is not handed back next round), and the picked-up one is what is carried
+            shop.reconcileItems(p);
+            shop.reconcileCarried(p);
         };
     }
 
@@ -196,6 +205,18 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
 
     /** The ACCEPT button on a teammate's buy request (chat): a custom click with "requesterUuid entryId". */
     public static final net.kyori.adventure.key.Key BUY_REQUEST_CLICK = net.kyori.adventure.key.Key.key("tactical", "buy_request");
+
+    /** Rearranged in the inventory screen during a round: remembered right away (not only by survivors at round end). */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onInventoryClosed(org.bukkit.event.inventory.InventoryCloseEvent e) {
+        if (!(e.getPlayer() instanceof Player p)) return;
+        if (e.getView().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) return; // own inventory only
+        GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
+        MatchShop shop = m == null ? null : shops.get(m.id());
+        if (shop == null || m.state() == MatchState.BUY_PHASE) return; // (the buy phase: the shop screen remembers it)
+        if (!m.state().isRoundActive() && m.state() != MatchState.ROUND_STARTING) return;
+        if (m.flow().participant(p.getUniqueId()).map(Participant::active).orElse(false)) shop.rememberLayout(p);
+    }
 
     @EventHandler
     public void onBuyRequestClick(io.papermc.paper.event.player.PlayerCustomClickEvent e) {
@@ -347,7 +368,11 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
                 shop.clearRequests();
                 removeHitboxes(match);
                 menus.closeWhere(m -> m instanceof ShopMenu s && s.shop() == shop);
-                for (Player p : match.onlinePlayers()) hotbar.remove(p, HotbarItems.SHOP);
+                for (Player p : match.onlinePlayers()) {
+                    hotbar.remove(p, HotbarItems.SHOP);
+                    // the hotbar as arranged for this round (also if they die before it ends)
+                    if (match.flow().participant(p.getUniqueId()).map(Participant::active).orElse(false)) shop.rememberLayout(p);
+                }
             }
             case MatchFlowEvent.RoundLive rl -> {
                 shop.clearRequests(); // buy requests last the buy phase

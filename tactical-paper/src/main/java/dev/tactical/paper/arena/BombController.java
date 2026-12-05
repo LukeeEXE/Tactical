@@ -247,15 +247,29 @@ public final class BombController {
         Player p = Bukkit.getPlayer(id);
         if (p != null) {
             removeBombItems(p);
-            ItemStack existing = p.getInventory().getItem(BOMB_SLOT);
-            if (existing != null && !existing.getType().isAir()) p.getInventory().addItem(existing);
-            p.getInventory().setItem(BOMB_SLOT, createItem());
+            // round start: its own slot when free; picked up: the first free hotbar slot, else the first free slot.
+            // Nothing is ever pushed out; only a full inventory falls back to swapping with the bomb slot.
+            var inv = p.getInventory();
+            int slot = reason.equals("assigned") && empty(inv.getItem(BOMB_SLOT)) ? BOMB_SLOT : -1;
+            for (int i = 0; i < 9 && slot < 0; i++) if (empty(inv.getItem(i))) slot = i;
+            if (slot < 0) slot = inv.firstEmpty();
+            if (slot < 0) {
+                slot = BOMB_SLOT;
+                ItemStack existing = inv.getItem(BOMB_SLOT);
+                inv.setItem(BOMB_SLOT, null);
+                if (existing != null) inv.addItem(existing).values().forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
+            }
+            inv.setItem(slot, createItem());
             carrierLast = p.getLocation();
             if (dropped == null && safeGround(groundBelow(p.getLocation()))) lastSafe = p.getLocation();
             p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 0.8f);
         }
         match.recorder().record(reason.equals("assigned") ? EventTypes.BOMB_ASSIGN : EventTypes.BOMB_PICKUP, List.of(id),
                 match.member(id).map(m -> m.team()).orElse(null), loc(p == null ? null : p.getLocation()));
+    }
+
+    private static boolean empty(ItemStack it) {
+        return it == null || it.getType().isAir();
     }
 
     /** Drops the bomb where the carrier stands (death, disconnect, Q). */
@@ -607,9 +621,15 @@ public final class BombController {
         if (current.isPresent()) {
             Optional<DefuseStop> stop = defuseBlocker(current.get());
             if (stop.isEmpty()) {
+                defuseGrace = 0;
                 step(current.get(), defuse.tick(current.get()));
                 return;
             }
+            // a one-tick hiccup (a sneak or position update arriving late) does not cost the defuse: it pauses for up
+            // to DEFUSE_GRACE_TICKS; dying or leaving the game stops it at once
+            boolean fatal = stop.get() == DefuseStop.DIED || stop.get() == DefuseStop.DISCONNECTED;
+            if (!fatal && ++defuseGrace <= DEFUSE_GRACE_TICKS) return;
+            defuseGrace = 0;
             DefuseProgress.Step s = defuse.interrupt();
             if (s == DefuseProgress.Step.INTERRUPTED) {
                 Map<String, Object> d = new LinkedHashMap<>();
@@ -618,8 +638,8 @@ public final class BombController {
                 d.put("checkpoint_reached", defuse.checkpointReached());
                 match.recorder().record(EventTypes.DEFUSE_CANCEL, List.of(current.get()), team(current.get()), d);
                 Player p = Bukkit.getPlayer(current.get());
-                if (p != null) dev.tactical.paper.hud.ActionBars.status(p, Component.text("Defuse interrupted"
-                        + (defuse.checkpointReached() ? " - checkpoint kept" : ""), NamedTextColor.GRAY));
+                if (p != null) dev.tactical.paper.hud.ActionBars.status(p, Component.text("Defuse interrupted ("
+                        + stopText(stop.get()) + ")" + (defuse.checkpointReached() ? " - checkpoint kept" : ""), NamedTextColor.GRAY));
             }
         }
         // Pick the nearest defender currently in a valid stance.
@@ -631,6 +651,22 @@ public final class BombController {
         }
         candidates.stream().min(Comparator.comparingDouble(p -> p.getLocation().distanceSquared(planted)))
                 .ifPresent(p -> step(p.getUniqueId(), defuse.tick(p.getUniqueId())));
+    }
+
+    /** Ticks a defuser may be out of a valid stance before the defuse is interrupted. */
+    private static final int DEFUSE_GRACE_TICKS = 4;
+    private int defuseGrace;
+
+    private static String stopText(DefuseStop s) {
+        return switch (s) {
+            case RELEASED_SNEAK -> "stopped crouching";
+            case MOVED -> "moved";
+            case LEFT_RADIUS -> "too far from the bomb";
+            case NOT_ON_GROUND -> "not on the ground";
+            case DAMAGED -> "hit";
+            case DIED -> "died";
+            case DISCONNECTED -> "left";
+        };
     }
 
     private void step(UUID id, DefuseProgress.Step s) {

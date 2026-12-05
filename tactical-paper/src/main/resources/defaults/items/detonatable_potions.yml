@@ -1,4 +1,4 @@
-# Detonatable potions (type: detonatable_potion). Right-click a block to place it (like a stationary potion); it never
+# Detonatable potions (type: detonatable_potion). Right-click to throw it: it is placed where it lands (like a stationary potion); it never
 # goes off on its own. The item stays in your hand as its detonator: right-click again to set it off, 'charges' times
 # (default 2). After a detonation the item waits 'detonate-cooldown-ticks' (default 600 = 30 s) before the next one;
 # the last one uses the item up. Your XP bar shows it while it is placed: the level number is the charges left, the

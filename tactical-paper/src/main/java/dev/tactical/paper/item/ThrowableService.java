@@ -185,7 +185,7 @@ public final class ThrowableService implements Listener {
                         "You already have a detonatable potion placed", net.kyori.adventure.text.format.NamedTextColor.RED), 30);
                 return;
             }
-            if (a == Action.RIGHT_CLICK_BLOCK && placeMatchOf(p) != null) place(p, d, item, e.getClickedBlock(), e.getBlockFace());
+            if (right && placeMatchOf(p) != null) throwStationary(p, d, item);
             return;
         }
         if (left ? primeMatchOf(p) == null : liveMatchOf(p) == null) return; // lighting also works in the countdown
@@ -527,16 +527,81 @@ public final class ThrowableService implements Listener {
 
     private final List<Placed> placed = new ArrayList<>();
 
-    /** Right-click on a block face: the potion stands there (on top of the block) until someone sets it off. */
-    private void place(Player p, ItemDefinition d, ItemStack item, org.bukkit.block.Block clicked, org.bukkit.block.BlockFace face) {
-        if (clicked == null || face == null) return;
-        org.bukkit.block.Block spot = clicked.getRelative(face);
-        if (!spot.isPassable()) return;
+    // ------------------------------------------------------------------ stationary: thrown, placed where it lands
+
+    /** Stationary / detonatable potions in the air: the projectile -> who threw it, what, and the item as it was. */
+    private record Toss(UUID thrower, ItemDefinition def, ItemStack item) {
+    }
+
+    private final Map<UUID, Toss> tosses = new HashMap<>();
+    /** Lets the arena allow this projectile before the round goes live (stationary potions are placed in the buy phase). */
+    public static final org.bukkit.NamespacedKey STATIONARY_TOSS = new org.bukkit.NamespacedKey("tactical", "stationary_toss");
+
+    /** Right-click: thrown like a splash potion; it is placed where it comes down ({@link #onTossLanded}). */
+    private void throwStationary(Player p, ItemDefinition d, ItemStack item) {
+        Long last = lastThrow.get(p.getUniqueId());
+        if (last != null && now - last < THROW_COOLDOWN) return;
+        boolean detonatable = d.throwable().stationary().detonatable();
+        if (detonatable && tosses.values().stream().anyMatch(t -> t.thrower().equals(p.getUniqueId())
+                && t.def().throwable().stationary().detonatable())) return; // one detonatable at a time, also in the air
+        ItemStack look = item.clone();
+        look.setAmount(1);
+        Snowball ball = p.launchProjectile(Snowball.class, p.getLocation().getDirection().multiply(THROW_SPEED * 0.8),
+                b -> b.getPersistentDataContainer().set(STATIONARY_TOSS, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1));
+        if (!ball.isValid()) return;
+        ball.setItem(look);
+        tosses.put(ball.getUniqueId(), new Toss(p.getUniqueId(), d, look.clone()));
+        lastThrow.put(p.getUniqueId(), now);
+        if (!detonatable) item.setAmount(item.getAmount() - 1); // a detonatable stays in the hand as its detonator
+        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 0.7f, 0.8f);
+    }
+
+    /**
+     * A thrown stationary potion came down: placed on the block it landed on; hitting a wall, a ceiling or a player
+     * it drops straight down onto the ground below (up to 8 blocks). No ground, or no longer allowed: it is given back.
+     */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onTossLanded(ProjectileHitEvent e) {
+        Toss t = tosses.remove(e.getEntity().getUniqueId());
+        if (t == null) return;
+        e.setCancelled(true);
+        e.getEntity().remove();
+        Player p = Bukkit.getPlayer(t.thrower());
+        if (p == null) return;
+        Location hit = e.getHitBlock() != null && e.getHitBlockFace() == org.bukkit.block.BlockFace.UP
+                ? e.getHitBlock().getRelative(org.bukkit.block.BlockFace.UP).getLocation().add(0.5, 0.1, 0.5)
+                : e.getEntity().getLocation();
+        if (e.getHitBlock() != null && e.getHitBlockFace() != null && e.getHitBlockFace() != org.bukkit.block.BlockFace.UP) {
+            hit = e.getHitBlock().getRelative(e.getHitBlockFace()).getLocation().add(0.5, 0.5, 0.5); // off the wall
+        }
+        org.bukkit.block.Block spot = hit.getBlock();
+        for (int i = 0; i < 8 && spot.isPassable() && spot.getRelative(org.bukkit.block.BlockFace.DOWN).isPassable(); i++) {
+            spot = spot.getRelative(org.bukkit.block.BlockFace.DOWN);
+        }
+        Location at = placeSpot(spot);
+        if (at == null || placeMatchOf(p) == null) { // nowhere to stand: back in the inventory
+            if (!t.def().throwable().stationary().detonatable()) p.getInventory().addItem(t.item()).values()
+                    .forEach(left -> p.getWorld().dropItem(p.getLocation(), left));
+            return;
+        }
+        placeAt(p, t.def(), t.item(), at, false);
+    }
+
+    /** Where a potion stands in this (passable) block: on the real top of the block under it; null without ground. */
+    private static Location placeSpot(org.bukkit.block.Block spot) {
+        if (!spot.isPassable()) return null;
         org.bukkit.block.Block below = spot.getRelative(org.bukkit.block.BlockFace.DOWN);
-        if (below.isPassable()) return; // needs ground under it
+        if (below.isPassable()) return null; // needs ground under it
         // stands on the real top of the block under it (half slabs, stairs, carpets...), not on the block grid
         double surface = dev.tactical.paper.arena.BombController.topAt(below, 0.5, 0.5);
-        Location at = spot.getLocation().add(0.5, surface >= 0 ? surface - 1.0 : 0, 0.5);
+        return spot.getLocation().add(0.5, surface >= 0 ? surface - 1.0 : 0, 0.5);
+    }
+
+    /**
+     * Places a stationary / detonatable potion at {@code at}. {@code fromHand}: it arcs there from the player's hand
+     * (and the held item is used up); otherwise (thrown, already flew there) it just settles.
+     */
+    private void placeAt(Player p, ItemDefinition d, ItemStack item, Location at, boolean fromHand) {
         ItemStack look = item.clone();
         look.setAmount(1);
         ItemStack original = look.clone();
@@ -548,9 +613,9 @@ public final class ThrowableService implements Listener {
         float yaw = (float) Math.toRadians(ThreadLocalRandom.current().nextFloat() * 360f);
         // thrown from the player's hand: starts there (as an offset from where it lands), arcs up, lands spinning
         Location hand = p.getEyeLocation().add(p.getLocation().getDirection().multiply(0.6)).add(0, -0.45, 0);
-        org.joml.Vector3f start = new org.joml.Vector3f((float) (hand.getX() - spawnAt.getX()), (float) (hand.getY() - spawnAt.getY()),
-                (float) (hand.getZ() - spawnAt.getZ()));
-        float lift = 0.5f + Math.min(1.5f, start.length() * 0.15f);
+        org.joml.Vector3f start = fromHand ? new org.joml.Vector3f((float) (hand.getX() - spawnAt.getX()), (float) (hand.getY() - spawnAt.getY()),
+                (float) (hand.getZ() - spawnAt.getZ())) : new org.joml.Vector3f(0, 0.4f, 0);
+        float lift = fromHand ? 0.5f + Math.min(1.5f, start.length() * 0.15f) : 0.25f;
         org.joml.Vector3f mid = new org.joml.Vector3f(start).mul(0.5f).add(0, lift, 0);
         TextColorHolder team = new TextColorHolder(teamColor(p));
         org.bukkit.entity.ItemDisplay display = at.getWorld().spawn(spawnAt, org.bukkit.entity.ItemDisplay.class, e -> {
@@ -592,8 +657,8 @@ public final class ThrowableService implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (display.isValid()) display.getWorld().playSound(display.getLocation(), Sound.BLOCK_GLASS_HIT, SoundCategory.PLAYERS, 0.9f, 1.3f);
         }, 10L);
-        if (!detonatable) item.setAmount(item.getAmount() - 1); // a detonatable stays in the hand as its detonator
-        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 0.7f, 0.8f);
+        if (fromHand && !detonatable) item.setAmount(item.getAmount() - 1); // a detonatable stays in the hand as its detonator
+        if (fromHand) p.getWorld().playSound(p.getLocation(), Sound.ENTITY_SNOWBALL_THROW, SoundCategory.PLAYERS, 0.7f, 0.8f);
     }
 
     // ------------------------------------------------------------------ detonatable potions

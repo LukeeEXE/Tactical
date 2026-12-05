@@ -1,4 +1,4 @@
-# Stationary potions (type: stationary_potion). Right-click a block to place it. Once a player it affects (opponents
+# Stationary potions (type: stationary_potion). Right-click to throw it: it is placed where it lands. Once a player it affects (opponents
 # for a negative item, teammates for a positive one) comes within 'trigger-radius' blocks (default 3.5) with nothing
 # solid in between, and is not crouching, it beeps twice and bursts 'warning-ticks' later (default 30 = 1.5 s),
 # applying its effects in 'radius' blocks (default 5, falloff 100% in the centre 3x3 to 75% at the edge).

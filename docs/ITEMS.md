@@ -145,7 +145,7 @@ Stationary and detonatable potions are only drawn for players within 15 blocks o
 owner and their teammates always see them, glowing in the team colour.
 
 ## Detonatable potions (`type: detonatable_potion`, `items/detonatable_potions.yml`)
-Placed like a stationary potion (right-click a block; same throw animation, glows for its owner, picked back up with a
+Placed like a stationary potion (right-click to throw it, it is placed where it lands; glows for its owner, picked back up with a
 left-click before the round, broken by one fully drawn arrow or two critical hits), but it never goes off on its own.
 
 - **Detonating:** the item stays in your hand as the detonator: right-click it again (round live, alive) to set it off.
@@ -167,13 +167,29 @@ Effect types usable on any shot / potion (`effects: [ { type: ... } ]`):
 
 | Type | Default | What it does |
 |---|---|---|
-| `tethering` (alias `tether`) | negative, 60 ticks, `radius: 4` | Leashed to where it hit them; past the leash they are pulled back (put back on the edge if they get more than a block past it). The leash is drawn as a dotted line. |
-| `siphoning` (alias `siphon`) | negative, 100 ticks | 1 heart lost every second (kill credit to whoever applied it); they heal what was taken (never above max health). |
+| `tethering` (alias `tether`) | negative, 60 ticks, `radius: 4` | Dragged towards the centre of the burst for the whole duration (about 4.4 blocks a second, easing off in the last 1.5 blocks); never more than `radius` blocks away (put back on the edge if they get further). The leash is drawn as a dotted line. |
+| `siphoning` (alias `siphon`) | negative, 100 ticks | While it lasts, whoever hurts the siphoned player (any of their opponents) heals the damage that hit dealt (never above max health); a red line runs from the victim to the healer. No damage of its own. |
 | `trailing` | negative, 160 ticks | A particle trail behind them (a point every half block) that stays, visible to everyone, until the effect ends. |
 | `revive` | positive, instant, thrown | The burst brings back the nearest dead teammate whose death spot is within the radius: alive where they died, full health, with the utility they died with; their melee / ranged weapon only if it still lies where they died (it is taken back from the ground). Teammates get a chat message. |
-| `mimic` | positive, 200 ticks | To opponents they look like one of the opponents' alive players: skin, name tag, glowing in that team's colour, leather armour dyed in it. Only visual (opponents see a mannequin that follows every move; hits on it go to the real player). Teammates see nothing different. |
+| `mimic` | positive, 200 ticks | To opponents they look like one of the opponents' alive players: skin, name tag, glowing in that team's colour, leather armour dyed in it. Only visual (opponents see a mannequin that follows every move; hits on it go to the real player). The first hit from anyone ends it: opponents see the body flinch, then the real player. Teammates see nothing different. |
 | `mirage` | positive, instant, `duration-ticks: 150` | A clone (mannequin with their skin, armour, held items and name tag) sprint-jumps the way they look for up to 7.5 s; the first hit of anything bursts it into a flash that blinds opponents within 4 blocks or looking at it. |
 
 Defaults: `tethering_throwable_potion`, `siphoning_throwable_potion`, `trailing_throwable_potion`,
 `revive_throwable_potion`, `mimic_shot`, `mirage_shot` (not in any kit shop yet).
 A revived player's purchases are theirs again (the shop's record of them is set aside on death and restored on revive), so what they still have at round end carries over like any survivor's, including weapons they pick up.
+
+## Stationary potions are thrown (items schema 20/21)
+Right-click a stationary or detonatable potion to throw it like a splash potion. It is placed where it comes down; if it
+hits a wall, a ceiling or a player, it drops onto the ground below, up to 8 blocks. With no ground (or if placing is no
+longer allowed when it lands) it is given back. A detonatable stays in the hand as its detonator, and only one can be in
+the air at a time.
+
+## Regeneration (`type: regeneration`)
+`{ type: regeneration, hearts: 1.333, duration-ticks: 80 }` heals exactly `hearts` hearts, spread evenly over the
+duration, with pink swirls. Unlike vanilla Regeneration it stacks. The Pulse kit's pulsing potion pulses 3 times, 2 s
+apart, with 1.33 hearts each, so standing in all 3 pulses heals 4 hearts. Healing yourself with your own utility gives a
+quarter, as before.
+
+## Pocket wall
+5 wide x 4 tall (it was 3x3), 2 blocks ahead. It snaps to 8 directions (`diagonal: true`) and fills air only. Its blocks
+take 25% longer to mine than other construction blocks.

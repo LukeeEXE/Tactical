@@ -170,8 +170,8 @@ The enchanted weapons are their own items (items/weapons.yml, `enchantments:`), 
 ones when purchases are kept. Shop entries can also give enchanted items directly:
 `give: { material: bow, enchantments: { punch: 1 } }`.
 
-## Roster (kits schema 11)
-Every kit: wooden dagger (slot 1), iron pickaxe Efficiency II (2), its free utility (3), bow (5), 4 arrows (9), and the
+## Roster (kits schema 12)
+Every kit: wooden dagger (slot 1), plain wooden pickaxe (2), its free utility (3), bow (5), 4 arrows (9), and the
 shared melee / ranged / absorption / arrows shop. Utility shop (price, how many a player may carry):
 
 | Group (menu row) | Kit | Free | Utility shop |
@@ -196,3 +196,9 @@ get their own art (`icon.model` in the kit file). Items that did not exist yet a
 hold it, see-through blocks preview where it goes; it snaps to 8 directions, so it can stand at 45 degrees,
 `diagonal: false` for 4).
 Upgrading from kits schema 10: the old kit files are backed up and replaced (Recon) or removed (the retired kits).
+
+Kits schema 12 (in-place migration, prices edited in the kit editor stay):
+- every kit gets a plain wooden pickaxe instead of the iron Efficiency II one;
+- Stone Dagger 800 and Wooden Sword 500 (prices swapped);
+- Compound Crossbow 2400 (above the Crossbow 1600 and the Multishot 2000);
+- the Pulsing Potion of Regeneration heals 4 hearts.

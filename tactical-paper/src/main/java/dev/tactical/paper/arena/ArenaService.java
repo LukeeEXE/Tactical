@@ -253,6 +253,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         }
         MatchArena victimArena = arenas.get(m.id());
         if (victimArena != null && victim.getWorld().equals(victimArena.world()) && e.getCause() != EntityDamageEvent.DamageCause.VOID) {
+            WeaponDrops.beforeDeathDrop.accept(victim);
             victimArena.weaponDrops().dropFrom(victim); // their melee and ranged weapon stay on the ground
         }
         m.setKillMethod(victim.getUniqueId(), method);
@@ -437,6 +438,8 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onLaunch(org.bukkit.event.entity.ProjectileLaunchEvent e) {
         if (!(e.getEntity().getShooter() instanceof Player p)) return;
+        // stationary potions are thrown into place in the buy phase too (where they land is checked then)
+        if (e.getEntity().getPersistentDataContainer().has(dev.tactical.paper.item.ThrowableService.STATIONARY_TOSS)) return;
         GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
         if (m != null && (!fighting(m) || m.flow().isPaused())) {
             e.setCancelled(true);
