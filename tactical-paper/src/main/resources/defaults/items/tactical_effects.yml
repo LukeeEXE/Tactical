@@ -1,6 +1,6 @@
 # Tether, siphon, trail, revive, mimic and mirage (see shots.yml for every effect type and ITEMS.md for details).
 # Sell them in a kit's shop: give: { item: <id> }.
-schema-version: 21
+schema-version: 22
 items:
   tethering_throwable_potion:
     type: throwable_potion

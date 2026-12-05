@@ -809,3 +809,9 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
   - every migration (kits 11→12, items 19→21, modes 5→6, economy 2→3) with the expected values;
   - a full fast test match with no errors.
 - **Not tested in a client:** everything visual and every interaction above.
+
+### Follow-up
+- Siphon: no red line any more (the healer still gets a heart particle).
+- Pulse regeneration potion: pulses 1 s apart (items schema 22, `pulse-ticks` 40 -> 20).
+- Cleanse: a cleansing burst also removes invisibility from opponents inside it.
+- Verified on the server: the migration sets `pulse-ticks: 20`; the build passes. Not tested in a client.

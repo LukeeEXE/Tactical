@@ -1057,6 +1057,15 @@ public final class ThrowableService implements Listener {
             if (!m.flow().participant(mm.uuid()).map(Participant::active).orElse(false)) continue;
             boolean teammate = mm.team() == by.team();
             boolean self = mm.uuid().equals(thrower);
+            // a cleansing burst also takes invisibility off opponents in it (only that: their other effects stay)
+            if (!teammate && !self && positive && d.effects().stream().anyMatch(x -> x instanceof CleanseItemEffect)
+                    && t.hasPotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY)
+                    && t.getLocation().add(0, 0.9, 0).distance(at) <= r + 0.3) {
+                t.removePotionEffect(org.bukkit.potion.PotionEffectType.INVISIBILITY);
+                CustomEffects.playEffectSound(t, "cleansing");
+                hit++;
+                affected.add(t);
+            }
             // positive: teammates and the thrower; negative: opponents and the thrower (never teammates)
             if (!self && positive != teammate) continue;
             Location body = t.getLocation().add(0, 0.9, 0);

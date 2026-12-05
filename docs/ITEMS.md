@@ -168,7 +168,7 @@ Effect types usable on any shot / potion (`effects: [ { type: ... } ]`):
 | Type | Default | What it does |
 |---|---|---|
 | `tethering` (alias `tether`) | negative, 60 ticks, `radius: 4` | Dragged towards the centre of the burst for the whole duration (about 4.4 blocks a second, easing off in the last 1.5 blocks); never more than `radius` blocks away (put back on the edge if they get further). The leash is drawn as a dotted line. |
-| `siphoning` (alias `siphon`) | negative, 100 ticks | While it lasts, whoever hurts the siphoned player (any of their opponents) heals the damage that hit dealt (never above max health); a red line runs from the victim to the healer. No damage of its own. |
+| `siphoning` (alias `siphon`) | negative, 100 ticks | While it lasts, whoever hurts the siphoned player (any of their opponents) heals the damage that hit dealt (never above max health). No damage of its own. |
 | `trailing` | negative, 160 ticks | A particle trail behind them (a point every half block) that stays, visible to everyone, until the effect ends. |
 | `revive` | positive, instant, thrown | The burst brings back the nearest dead teammate whose death spot is within the radius: alive where they died, full health, with the utility they died with; their melee / ranged weapon only if it still lies where they died (it is taken back from the ground). Teammates get a chat message. |
 | `mimic` | positive, 200 ticks | To opponents they look like one of the opponents' alive players: skin, name tag, glowing in that team's colour, leather armour dyed in it. Only visual (opponents see a mannequin that follows every move; hits on it go to the real player). The first hit from anyone ends it: opponents see the body flinch, then the real player. Teammates see nothing different. |
@@ -186,10 +186,14 @@ the air at a time.
 
 ## Regeneration (`type: regeneration`)
 `{ type: regeneration, hearts: 1.333, duration-ticks: 80 }` heals exactly `hearts` hearts, spread evenly over the
-duration, with pink swirls. Unlike vanilla Regeneration it stacks. The Pulse kit's pulsing potion pulses 3 times, 2 s
-apart, with 1.33 hearts each, so standing in all 3 pulses heals 4 hearts. Healing yourself with your own utility gives a
+duration, with pink swirls. Unlike vanilla Regeneration it stacks. The Pulse kit's pulsing potion pulses 3 times, 1 s
+apart (items schema 22), with 1.33 hearts each, so standing in all 3 pulses heals 4 hearts. Healing yourself with your own utility gives a
 quarter, as before.
 
 ## Pocket wall
 5 wide x 4 tall (it was 3x3), 2 blocks ahead. It snaps to 8 directions (`diagonal: true`) and fills air only. Its blocks
 take 25% longer to mine than other construction blocks.
+
+## Cleansing and invisibility
+A cleansing burst (`type: cleanse`, positive) cleanses the thrower and teammates in its radius as before. It also takes
+the invisibility effect off any opponent in the radius (only that effect), so they show again.

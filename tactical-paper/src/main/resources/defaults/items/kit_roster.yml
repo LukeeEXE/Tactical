@@ -1,6 +1,6 @@
 # Items of the kit roster (Duelist / Strategist / Guardian kits) that no other file defines with these values.
 # Durations: 20 ticks = 1 s. See shots.yml for every effect type.
-schema-version: 21
+schema-version: 22
 items:
   # ---------------------------------------------------------------- shots
   resistance_shot:
@@ -135,7 +135,7 @@ items:
       - "Pulses <white>3</white> times on teammates nearby, each a slow"
       - "regeneration: <white>4</white> hearts if you stay in all 3."
     pulses: 3
-    pulse-ticks: 40
+    pulse-ticks: 20
     intensity: 1.0
     effects:
       - { type: regeneration, hearts: 1.333, duration-ticks: 80 }

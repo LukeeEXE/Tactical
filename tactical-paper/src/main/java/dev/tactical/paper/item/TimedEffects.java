@@ -579,7 +579,7 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
 
     /**
      * Siphoning: whoever hurts a siphoned player (any opponent of theirs, not only the thrower) heals what the hit
-     * took from them; a red line runs from the victim to the healer.
+     * took from them.
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onSiphonedHit(EntityDamageEvent e) {
@@ -595,14 +595,6 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
         var max = by.getAttribute(Attribute.MAX_HEALTH);
         by.setHealth(Math.min(max != null ? max.getValue() : 20.0, by.getHealth() + dealt));
         by.getWorld().spawnParticle(org.bukkit.Particle.HEART, by.getLocation().add(0, 2.1, 0), 1, 0.1, 0.1, 0.1, 0);
-        org.bukkit.Particle.DustOptions red = new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(
-                dev.tactical.engine.pack.EffectPalette.CUSTOM.get("siphoning")), 0.8f);
-        Location from = victim.getLocation().add(0, 1, 0), to = by.getLocation().add(0, 1, 0);
-        if (!from.getWorld().equals(to.getWorld())) return;
-        org.bukkit.util.Vector step = to.toVector().subtract(from.toVector());
-        int n = (int) Math.min(40, Math.max(2, Math.ceil(step.length() * 2)));
-        step.multiply(1.0 / n);
-        for (int i = 0; i <= n; i++) victim.getWorld().spawnParticle(org.bukkit.Particle.DUST, from.clone().add(step.clone().multiply(i)), 1, 0, 0, 0, 0, red, true);
     }
 
     /** Trailing: a point every half block they move; every point is redrawn until the effect ends. */
