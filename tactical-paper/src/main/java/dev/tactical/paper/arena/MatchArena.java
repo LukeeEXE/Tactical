@@ -393,6 +393,7 @@ public final class MatchArena {
         if (p.getLocation().getY() < map.voidY() + 2 || (map.bounds() != null && !map.bounds().contains(p.getX(), p.getY(), p.getZ()))) {
             anchor = spawnFor(victim, 0); // fell out: don't leave them hovering in the void
         }
+        dev.tactical.paper.item.CustomEffects.clearOnDeath(p);
         spectators.onEliminated(p, anchor);
     }
 

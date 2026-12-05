@@ -144,6 +144,15 @@ public final class CustomEffects implements Listener {
             for (TextDisplay d : f.screens) {
                 if (!p.getPassengers().contains(d)) p.addPassenger(d); // e.g. after a teleport ejected it
             }
+            // spectators watching through this player's eyes are flashed with them (their camera is where the screens are)
+            for (Player v : p.getWorld().getPlayers()) {
+                if (v.equals(p) || v.getGameMode() != org.bukkit.GameMode.SPECTATOR) continue;
+                boolean inBody = p.equals(v.getSpectatorTarget());
+                for (TextDisplay d : f.screens) {
+                    if (inBody && !v.canSee(d)) v.showEntity(plugin, d);
+                    else if (!inBody && v.canSee(d)) v.hideEntity(plugin, d);
+                }
+            }
             // Fully opaque until the last second; a new flash during the fade makes it opaque again.
             int alpha = f.ticksLeft <= FADE_TICKS ? Math.max(0, Math.min(255, 255 * f.ticksLeft / FADE_TICKS)) : 255;
             if (alpha != f.alpha) {
@@ -161,6 +170,16 @@ public final class CustomEffects implements Listener {
     private void remove(UUID id, Flash f) {
         for (TextDisplay d : f.screens) if (d.isValid()) d.remove();
         flashes.remove(id);
+    }
+
+    /** A player was eliminated: whatever effects they had end (a spectator keeps no flash, darkness, slowness...). */
+    public static void clearOnDeath(Player p) {
+        if (instance == null) return;
+        for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
+        instance.clearFlash(p);
+        TimedEffects.clearAll(p);
+        p.setFireTicks(0);
+        p.setFreezeTicks(0);
     }
 
     public void clearFlash(Player p) {

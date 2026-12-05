@@ -1365,8 +1365,40 @@ public final class ThrowableService implements Listener {
      *       is never made invisible (you would not see the glow through the smoke otherwise);</li>
      *   <li>a flashed viewer sees no glow outlines at all.</li>
      * </ul>
-     * Spectators always see everything normally, and are seen normally.
+     * Dead players spectating a match see it as their team does while alive: teammates glow, opponents who are
+     * invisible (shot) or on the other side of a smoke edge from the teammate they watch are hidden (for a spectator
+     * the game draws "invisible" players see-through, so they are hidden from them entirely), and a flash on the
+     * watched teammate takes the glow away for them too. Spectators themselves are never drawn.
      */
+    /** Spectators -> the players hidden from them right now (invisible / smoked opponents), and this tick's wish. */
+    private final Map<UUID, java.util.Set<UUID>> specHidden = new HashMap<>();
+    private final Map<UUID, java.util.Set<UUID>> specHide = new HashMap<>();
+
+    /** Hides / shows players for spectators as computed this tick; anyone no longer hidden is shown again. */
+    private void applySpectatorHiding() {
+        java.util.Set<UUID> viewers = new java.util.HashSet<>(specHidden.keySet());
+        viewers.addAll(specHide.keySet());
+        for (UUID vid : viewers) {
+            Player v = Bukkit.getPlayer(vid);
+            java.util.Set<UUID> want = specHide.getOrDefault(vid, java.util.Set.of());
+            java.util.Set<UUID> had = specHidden.getOrDefault(vid, java.util.Set.of());
+            if (v != null) {
+                for (UUID id : had) {
+                    Player t = Bukkit.getPlayer(id);
+                    // shown again (unless a mimic hides them from this viewer: the mimic shows its own body instead)
+                    if (t != null && !want.contains(id) && !Doubles.disguised(id)) v.showEntity(plugin, t);
+                }
+                for (UUID id : want) {
+                    Player t = Bukkit.getPlayer(id);
+                    if (t != null && v.canSee(t)) v.hideEntity(plugin, t);
+                }
+            }
+            if (want.isEmpty() || v == null) specHidden.remove(vid);
+            else specHidden.put(vid, new java.util.HashSet<>(want));
+        }
+        specHide.clear();
+    }
+
     private void syncVeils() {
         if (!veil.available()) return;
         java.util.Set<Integer> seen = new java.util.HashSet<>();
@@ -1387,10 +1419,23 @@ public final class ThrowableService implements Listener {
                 MatchMember tMember = tm == null ? null : tm.member(t.getUniqueId()).orElse(null);
                 Map<Player, Integer> modes = new HashMap<>();
                 for (Player v : players) {
-                    if (v == t || v.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
+                    if (v == t) continue;
+                    // a dead player of this match sees through the eyes of the teammate they watch (or their own)
+                    boolean spectator = v.getGameMode() == org.bukkit.GameMode.SPECTATOR;
+                    if (spectator && (tm == null || tm.member(v.getUniqueId()).isEmpty())) continue; // not in this match
+                    Player pov = spectator && v.getSpectatorTarget() instanceof Player watched ? watched : v;
                     int mode = 0;
                     boolean teammate = tMember != null && tm.member(v.getUniqueId()).map(MatchMember::team).orElse(null) == tMember.team();
-                    boolean smokeHide = inside.get(v.getUniqueId()) != ts && !glowing && !teammate; // teammates show through smoke
+                    boolean smokeHide = inside.get(pov.getUniqueId()) != ts && !glowing && !teammate; // teammates show through smoke
+                    if (spectator) {
+                        boolean hide = !teammate && tMember != null && (smokeHide || invisShot);
+                        if (hide) specHide.computeIfAbsent(v.getUniqueId(), k -> new java.util.HashSet<>()).add(t.getUniqueId());
+                        if (flashed.contains(pov.getUniqueId()) || flashed.contains(v.getUniqueId())) mode |= SmokeVeil.NO_GLOW;
+                        else if (TimedEffects.reveals(pov.getUniqueId(), t.getUniqueId()) || TimedEffects.reveals(v.getUniqueId(), t.getUniqueId())) mode |= SmokeVeil.GLOW;
+                        else if (teammate) mode |= SmokeVeil.GLOW;
+                        if (mode != 0) modes.put(v, mode);
+                        continue;
+                    }
                     if (smokeHide) mode |= SmokeVeil.HIDE;
                     if (invisShot && tMember != null && !teammate) {
                         mode |= SmokeVeil.HIDE;
@@ -1417,6 +1462,7 @@ public final class ThrowableService implements Listener {
                 seen.add(i.getEntityId());
             }
         }
+        applySpectatorHiding();
         // placed stationary / detonatable potions glow for the owner's whole team (in their team colour)
         for (Placed pl : placed) {
             if (!pl.display.isValid()) continue;
