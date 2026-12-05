@@ -1,6 +1,6 @@
 # Game mode rules. Durations are in SECONDS (decimals allowed).
 # Changes apply to matches created AFTER '/game reload modes'; running matches keep their snapshot.
-schema-version: 5
+schema-version: 6
 id: quickplay
 display-name: "<aqua>Quickplay"
 team-size: 5
@@ -35,5 +35,5 @@ bomb:
   pickup-radius: 1.5
   # Whether taking damage interrupts a defuse.
   interrupt-defuse-on-damage: false
-  # Players within this radius die when the bomb explodes (0 = no damage).
-  detonation-kill-radius: 0
+  # Players within this radius die when the bomb explodes (0 = no damage); the blast spreads out from the bomb over 2 s.
+  detonation-kill-radius: 15

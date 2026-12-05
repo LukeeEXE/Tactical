@@ -387,12 +387,17 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
 
     // ------------------------------------------------------------------ projectiles
 
-    /** No shooting or throwing outside a live round. Bows and crossbows can still be drawn/charged. */
+    /** A live round or the seconds right after it (post-round fights). */
+    private static boolean fighting(GameMatch m) {
+        return m.state().isRoundActive() || m.state() == dev.tactical.engine.state.MatchState.ROUND_END;
+    }
+
+    /** No shooting or throwing outside a live round (or its end). Bows and crossbows can still be drawn/charged. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onShootBow(org.bukkit.event.entity.EntityShootBowEvent e) {
         if (!(e.getEntity() instanceof Player p)) return;
         GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
-        if (m != null && (!m.state().isRoundActive() || m.flow().isPaused())) {
+        if (m != null && (!fighting(m) || m.flow().isPaused())) {
             e.setConsumeItem(false); // no arrow is fired, so none may be used up
             e.setCancelled(true);
             // The bow already took the arrow out of the inventory before this event (and a cancelled shot does not put
@@ -421,7 +426,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onThrow(com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent e) {
         GameMatch m = matches.matchOf(e.getPlayer().getUniqueId()).orElse(null);
-        if (m != null && (!m.state().isRoundActive() || m.flow().isPaused())) {
+        if (m != null && (!fighting(m) || m.flow().isPaused())) {
             e.setShouldConsume(false);
             e.setCancelled(true);
             Bukkit.getScheduler().runTask(plugin, e.getPlayer()::updateInventory);
@@ -432,7 +437,7 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
     public void onLaunch(org.bukkit.event.entity.ProjectileLaunchEvent e) {
         if (!(e.getEntity().getShooter() instanceof Player p)) return;
         GameMatch m = matches.matchOf(p.getUniqueId()).orElse(null);
-        if (m != null && (!m.state().isRoundActive() || m.flow().isPaused())) {
+        if (m != null && (!fighting(m) || m.flow().isPaused())) {
             e.setCancelled(true);
             Bukkit.getScheduler().runTask(plugin, p::updateInventory); // undo the client's predicted arrow use
         }

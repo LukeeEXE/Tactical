@@ -26,8 +26,11 @@ public record EconomyRules(
         int retentionRounds,
         boolean sellBackSameRound
 ) {
-    /** 2: survivors of a lost round earn a flat survived-loss (1000) instead of a share of the loss payout. */
-    public static final int SCHEMA_VERSION = 2;
+    /**
+     * 3: unused purchases never expire (item-retention-rounds -1; they are lost by dying or at halftime). 2: survivors
+     * of a lost round earn a flat survived-loss (1000) instead of a share of the loss payout.
+     */
+    public static final int SCHEMA_VERSION = 3;
 
     /** economy.yml 1 -> 2: survived-loss-factor (attackers saving) becomes the flat survived-loss (1000) for everyone. */
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
@@ -41,10 +44,21 @@ public record EconomyRules(
             root.remove("survived-loss-factor");
             root.putIfAbsent("survived-loss", 1000);
         }
+    }, new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 2;
+        }
+
+        /** economy.yml 2 -> 3: the old default of 2 extra rounds becomes -1 (never expire); other values stay. */
+        @Override
+        public void migrate(java.util.Map<String, Object> root) {
+            if (root.get("item-retention-rounds") instanceof Number n && n.intValue() == 2) root.put("item-retention-rounds", -1);
+        }
     });
 
     public static EconomyRules defaults() {
-        return new EconomyRules(800, 9000, 3000, List.of(1900, 2400, 2900), 200, 50, 300, 300, 1000, true, true, 5000, 2, true);
+        return new EconomyRules(800, 9000, 3000, List.of(1900, 2400, 2900), 200, 50, 300, 300, 1000, true, true, 5000, -1, true);
     }
 
     public EconomyRules {
@@ -93,7 +107,7 @@ public record EconomyRules(
                 root.integer("survived-loss", d.survivedLossReward(), -1, max),
                 h.bool("reset-money", d.halftimeReset()), h.bool("clear-purchases", d.halftimeClearPurchases()),
                 root.integer("sudden-death-floor", d.suddenDeathFloor(), 0, max),
-                root.integer("item-retention-rounds", d.retentionRounds(), 0, 30),
+                root.integer("item-retention-rounds", d.retentionRounds(), -1, 30),
                 root.bool("sell-back-same-round", d.sellBackSameRound()));
         if (r == null) root.child("round-loss").error("needs at least one value");
         if (root.report().errors().size() > before) return java.util.Optional.empty();

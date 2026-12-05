@@ -25,7 +25,8 @@ import java.util.Optional;
  * <ul>
  *   <li>No damage or entity interaction between different matches, or between a match and the lobby.</li>
  *   <li>No PvP in the lobby.</li>
- *   <li>No friendly fire (same ORIGINAL team), no damage while paused or outside a live round.</li>
+ *   <li>No friendly fire (same ORIGINAL team), no damage while paused or outside a live round (the round-end
+ *   seconds count: post-round fights).</li>
  *   <li>Dead/eliminated participants cannot deal damage.</li>
  * </ul>
  * Map geometry protection, spectator rules and item handling arrive with Phases 2-4.
@@ -56,9 +57,9 @@ public final class MatchListener implements Service, Listener {
         Optional<GameMatch> vm = matches.matchOf(victim.getUniqueId());
         if (vm.isEmpty()) return;
         GameMatch m = vm.get();
-        // Participants can only be hurt during a live, un-paused round, and only while alive.
+        // Participants can only be hurt during a live, un-paused round (or right after it ends), and only while alive.
         boolean alive = m.flow().participant(victim.getUniqueId()).map(Participant::active).orElse(false);
-        if (m.flow().isPaused() || !m.state().isRoundActive() || !alive) {
+        if (m.flow().isPaused() || !fighting(m) || !alive) {
             event.setCancelled(true);
         }
     }
@@ -97,11 +98,16 @@ public final class MatchListener implements Service, Listener {
         if (am.isEmpty() && vm.isEmpty()) return false;          // lobby: no PvP
         if (!sameMatch(am, vm)) return false;                    // cross-match / lobby↔match
         GameMatch m = am.get();
-        if (m.flow().isPaused() || !m.state().isRoundActive()) return false;
+        if (m.flow().isPaused() || !fighting(m)) return false;
         Participant a = m.flow().participant(attacker.getUniqueId()).orElse(null);
         Participant v = m.flow().participant(victim.getUniqueId()).orElse(null);
         if (a == null || v == null || !a.active() || !v.active()) return false;
         return a.team() != v.team();                              // friendly fire disabled
+    }
+
+    /** A live round, or the seconds after it ended (post-round fights still count: kills, deaths, lost purchases). */
+    private static boolean fighting(GameMatch m) {
+        return m.state().isRoundActive() || m.state() == dev.tactical.engine.state.MatchState.ROUND_END;
     }
 
     private static boolean sameMatch(Optional<GameMatch> a, Optional<GameMatch> b) {

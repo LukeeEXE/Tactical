@@ -64,12 +64,17 @@ public final class LobbyService implements Service {
         p.getInventory().clear();
     }
 
+    /** Falls shorter than this many blocks do no damage (vanilla: 3); longer falls do the vanilla damage minus this. */
+    public static final double SAFE_FALL_BLOCKS = 5.0;
+
     public static void resetPlayer(Player p, GameMode mode) {
         p.setGameMode(mode);
         var max = p.getAttribute(Attribute.MAX_HEALTH);
         p.setHealth(max != null ? max.getValue() : 20.0);
         p.setFireTicks(0);
         p.setFallDistance(0);
+        var safeFall = p.getAttribute(Attribute.SAFE_FALL_DISTANCE); // fall damage only from 5 blocks (vanilla: 3)
+        if (safeFall != null) safeFall.setBaseValue(SAFE_FALL_BLOCKS);
         p.setFreezeTicks(0);
         p.setVelocity(new org.bukkit.util.Vector());
         p.setFlying(false);

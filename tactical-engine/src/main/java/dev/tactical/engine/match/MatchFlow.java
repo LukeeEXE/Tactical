@@ -451,7 +451,8 @@ public final class MatchFlow {
     /** Eliminates an alive participant during a live round. Returns false if the call had no effect. */
     public boolean eliminate(UUID victim, UUID killer, EliminationCause cause) {
         Participant p = participants.get(victim);
-        if (p == null || !p.alive() || !state().isRoundActive() || paused) {
+        // also in the few seconds after a round ends (post-round fights); the outcome is decided already
+        if (p == null || !p.alive() || !(state().isRoundActive() || state() == MatchState.ROUND_END) || paused) {
             return false;
         }
         p.setAlive(false);
@@ -646,6 +647,11 @@ public final class MatchFlow {
 
     public long pausedTicks() {
         return pausedTicks;
+    }
+
+    /** Whether the current round is the sudden-death round. */
+    public boolean suddenDeath() {
+        return suddenDeathRound;
     }
 
     public int round() {

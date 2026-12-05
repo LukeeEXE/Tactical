@@ -688,15 +688,49 @@ public final class BombController {
         if (planted == null) return;
         world.spawnParticle(Particle.EXPLOSION_EMITTER, planted, 3);
         world.playSound(planted, Sound.ENTITY_GENERIC_EXPLODE, 4f, 0.7f);
-        if (rules.detonationKillRadius() > 0) {
-            double r2 = rules.detonationKillRadius() * rules.detonationKillRadius();
-            for (Player p : world.getPlayers()) {
-                if (p.getLocation().distanceSquared(planted) <= r2 && flow.participant(p.getUniqueId()).map(Participant::active).orElse(false)) {
-                    flow.eliminate(p.getUniqueId(), null, dev.tactical.engine.match.EliminationCause.BOMB);
-                }
-            }
-        }
+        if (rules.detonationKillRadius() > 0) blast(planted.clone(), rules.detonationKillRadius());
         removePlanted();
+    }
+
+    /** How long the blast takes to reach its full radius. */
+    private static final int BLAST_TICKS = 40;
+
+    /**
+     * The blast: a sphere growing from the bomb to {@code radius} over {@link #BLAST_TICKS}; everyone it reaches dies
+     * (through walls). Its edge is drawn with explosion particles and rumbles as it spreads.
+     */
+    private void blast(Location at, double radius) {
+        org.bukkit.plugin.Plugin plugin = org.bukkit.plugin.java.JavaPlugin.getProvidingPlugin(BombController.class);
+        new org.bukkit.scheduler.BukkitRunnable() {
+            int t = 0;
+
+            @Override
+            public void run() {
+                t++;
+                if (!at.getWorld().equals(world) || flow.state().isTerminal()) {
+                    cancel();
+                    return;
+                }
+                double r = radius * Math.min(1.0, t / (double) BLAST_TICKS);
+                double r2 = r * r;
+                for (Player p : world.getPlayers()) {
+                    if (p.getLocation().add(0, 0.9, 0).distanceSquared(at) <= r2
+                            && flow.participant(p.getUniqueId()).map(Participant::active).orElse(false)) {
+                        flow.eliminate(p.getUniqueId(), null, dev.tactical.engine.match.EliminationCause.BOMB);
+                    }
+                }
+                java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
+                int n = (int) Math.min(36, 6 + r * 2.5);
+                for (int i = 0; i < n; i++) { // a ring of blasts on the edge of the sphere, upper half
+                    double yaw = rnd.nextDouble(Math.PI * 2), pitch = rnd.nextDouble(Math.PI / 2);
+                    Location c = at.clone().add(Math.cos(yaw) * Math.cos(pitch) * r, Math.sin(pitch) * r * 0.6,
+                            Math.sin(yaw) * Math.cos(pitch) * r);
+                    world.spawnParticle(i % 3 == 0 ? Particle.EXPLOSION : Particle.LARGE_SMOKE, c, 1, 0.2, 0.2, 0.2, 0.01, null, true);
+                }
+                if (t % 5 == 0) world.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 2.5f, 0.5f + t / (float) BLAST_TICKS * 0.3f);
+                if (t >= BLAST_TICKS) cancel();
+            }
+        }.runTaskTimer(plugin, 1L, 1L);
     }
 
     // ------------------------------------------------------------------ helpers

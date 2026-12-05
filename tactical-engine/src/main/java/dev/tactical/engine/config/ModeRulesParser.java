@@ -12,7 +12,7 @@ import java.util.Optional;
 public final class ModeRulesParser {
 
     /** 2: kit selection and halftime default to 90 s (files still on the old defaults are moved to them). */
-    public static final int SCHEMA_VERSION = 5;
+    public static final int SCHEMA_VERSION = 6;
 
     /** Migrations for {@code modes/*.yml}: 1 -> 2 raises kit-select 30 -> 90 and halftime 60 -> 90 (customised values stay). */
     public static final java.util.List<ConfigMigration> MIGRATIONS = java.util.List.of(new ConfigMigration() {
@@ -70,6 +70,20 @@ public final class ModeRulesParser {
             if (!(root.get("bomb") instanceof java.util.Map<?, ?> b)) return;
             java.util.Map<String, Object> bomb = (java.util.Map<String, Object>) b;
             if (bomb.get("defuse-radius") instanceof Number n && n.doubleValue() == 1.75) bomb.put("defuse-radius", 2.25);
+        }
+    }, new ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 5;
+        }
+
+        /** 5 -> 6: the exploding bomb kills everyone within 15 blocks, its blast spreading out over 2 s (was 0: off). */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("bomb") instanceof java.util.Map<?, ?> b)) return;
+            java.util.Map<String, Object> bomb = (java.util.Map<String, Object>) b;
+            if (bomb.get("detonation-kill-radius") instanceof Number n && n.doubleValue() == 0) bomb.put("detonation-kill-radius", 15);
         }
     });
 

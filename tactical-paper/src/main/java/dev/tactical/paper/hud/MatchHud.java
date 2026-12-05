@@ -228,11 +228,12 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
         int gap = h.sectionGap();
         Component timerSlot = timerSlot(progress, f.stateDurationTicks() > 0 && !f.isPaused());
         Component bomb = bombIcon(match);
+        Component phase = phaseWidget(f, progress);
         Component feedLine = feed.line(feed.rows(match));
         for (TeamId viewer : TeamId.values()) {
             // Under the timer: the plant/defuse progress for the team doing it, otherwise the bomb icon (if planted).
             var mine = progress0.filter(p -> p.team() == viewer);
-            Component under = mine.isPresent() ? progressWidget(mine.get()) : bomb;
+            Component under = mine.isPresent() ? progressWidget(mine.get()) : phase != null ? phase : bomb;
             Component textRow = Component.text().append(time).append(under).build().shadowColor(ShadowColor.none());
             Component ownStrip = strip(match, viewer, true, null); // teammates' health always shows
             Component ownStripNoHealth = null; // for players under an illusion: no health lines
@@ -397,25 +398,42 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
      * the bomb icon is; defusing marks the checkpoint with a grey line. Zero advance, centred.
      */
     private Component progressWidget(dev.tactical.paper.arena.BombController.Progress p) {
+        return barWidget(p.defusing() ? "DEFUSING" : "PLANTING", p.fraction(), p.checkpoint());
+    }
+
+    /**
+     * The buy phase and the seconds before a round goes live, in the plant widget's style: "BUY PHASE" / "ROUND 3"
+     * (sudden death: "SUDDEN DEATH") over a bar of the time left. Null in any other phase.
+     */
+    private Component phaseWidget(MatchFlow f, float timeLeft) {
+        if (f.state() == MatchState.BUY_PHASE) return barWidget("BUY PHASE", timeLeft, -1);
+        if (f.state() == MatchState.ROUND_STARTING) {
+            boolean sd = f.suddenDeath();
+            return barWidget(sd ? "SUDDEN DEATH" : "ROUND " + f.round(), timeLeft, -1);
+        }
+        return null;
+    }
+
+    /** A label in white Pinch over a white 20-segment bar ({@code fraction} filled) on a dark box. Zero advance, centred. */
+    private Component barWidget(String label, double fraction, double checkpoint) {
         HudConfig h = config.hud();
         Key font = Key.key("tactical", "hud_bossbar");
         int seg = HudGlyphs.PLANT_SEGMENT;
-        int px = (int) Math.round(Math.max(0, Math.min(1, p.fraction())) * PROGRESS_WIDTH);
+        int px = (int) Math.round(Math.max(0, Math.min(1, fraction)) * PROGRESS_WIDTH);
         TextComponent.Builder bar = Component.text();
         for (int i = 0; i < HudShapes.PROGRESS_SEGMENTS; i++) {
             int in = Math.max(0, Math.min(seg, px - i * seg));
             char c = in >= seg ? HudGlyphs.PLANT_FULL : in > 0 ? HudGlyphs.PLANT_HALF : HudGlyphs.PLANT_EMPTY;
             bar.append(Component.text(String.valueOf(c)).font(font)).append(TextOffsets.space(-1)); // advance 2 + 1
         }
-        String label = p.defusing() ? "DEFUSING" : "PLANTING";
         int labelWidth = width(label);
-        int box = PROGRESS_WIDTH + 12;
+        int box = Math.max(PROGRESS_WIDTH, labelWidth) + 12;
         TextComponent.Builder w = Component.text()
                 .append(HudShapes.centred(HudShapes.rect(HudGlyphs.PROGRESS_BOX, box, "hud_bossbar", NamedTextColor.BLACK), box))
                 .append(HudShapes.centred(HudText.ttf(h.bossbarFont(), -4, Component.text(label, NamedTextColor.WHITE)), labelWidth))
                 .append(HudShapes.centred(bar.build().color(NamedTextColor.WHITE), PROGRESS_WIDTH));
-        if (p.checkpoint() > 0) {
-            int mx = -PROGRESS_WIDTH / 2 + (int) Math.round(p.checkpoint() * PROGRESS_WIDTH);
+        if (checkpoint > 0) {
+            int mx = -PROGRESS_WIDTH / 2 + (int) Math.round(checkpoint * PROGRESS_WIDTH);
             // grey halfway (checkpoint) line, 1 px above and below the bar
             w.append(TextOffsets.space(mx)).append(Component.text(String.valueOf(HudGlyphs.PLANT_MARK)).font(font).color(NamedTextColor.WHITE))
                     .append(TextOffsets.space(-mx - 2)); // marker advance 1 + 1

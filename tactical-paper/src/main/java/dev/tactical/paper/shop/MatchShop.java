@@ -35,7 +35,8 @@ import java.util.function.ToIntFunction;
  * What a player still owns is derived at round end by counting that item (custom item id, else material) in the
  * inventory and subtracting what the loadout gave (used items are consumed oldest-purchase-first).
  * <ul>
- *   <li>Bought in round N: usable in rounds N..N+retention while unused; dropped at the start of the round after.</li>
+ *   <li>Unused purchases are kept from round to round (item-retention-rounds -1, the default); with a retention of
+ *   R, bought in round N: usable in rounds N..N+R while unused, dropped at the start of the round after.</li>
  *   <li>Dying loses every purchase, including enchantments (the enchanted item is gone, so it can be bought again).</li>
  *   <li>Halftime clears purchases if configured.</li>
  * </ul>
@@ -399,6 +400,7 @@ public final class MatchShop {
         if (list == null) return;
         int round = match.flow().round();
         int keep = economy.rules().retentionRounds();
+        if (keep < 0) keep = Integer.MAX_VALUE; // -1: unused purchases never expire
         List<Purchase> kept = new ArrayList<>();
         List<Purchase> enchants = new ArrayList<>();
         // A kept melee/ranged purchase replaces the base kit's weapon of that kind (single-weapon rules).

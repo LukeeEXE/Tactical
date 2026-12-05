@@ -1,6 +1,6 @@
 # Economy (all values are money). Design: losing never pays more than winning; loss streaks escalate the payout
 # (comeback) and a win only lowers the streak by one; sudden death keeps funds and tops everyone up to a floor.
-schema-version: 2
+schema-version: 3
 start-money: 800          # pistol rounds (round 1 and the first round after halftime)
 max-money: 9000
 round-win: 3000
@@ -14,5 +14,5 @@ halftime:
   reset-money: true
   clear-purchases: true
 sudden-death-floor: 5000
-item-retention-rounds: 2  # unused purchases last this many extra rounds (bought in round N: usable N..N+2)
+item-retention-rounds: -1  # -1: unused purchases are kept until you die (or halftime); N: they last N extra rounds
 sell-back-same-round: true
