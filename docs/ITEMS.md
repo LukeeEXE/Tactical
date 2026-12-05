@@ -168,7 +168,7 @@ Effect types usable on any shot / potion (`effects: [ { type: ... } ]`):
 | Type | Default | What it does |
 |---|---|---|
 | `tethering` (alias `tether`) | negative, 60 ticks, `radius: 4` | Dragged towards the centre of the burst for the whole duration (about 4.4 blocks a second, easing off in the last 1.5 blocks); never more than `radius` blocks away (put back on the edge if they get further). The leash is drawn as a dotted line. |
-| `siphoning` (alias `siphon`) | negative, 100 ticks | While it lasts, whoever hurts the siphoned player (any of their opponents) heals the damage that hit dealt (never above max health). No damage of its own. |
+| `siphoning` (alias `siphon`) | negative, 100 ticks | While it lasts, whoever hurts the siphoned player (any of their opponents) heals 25% of the damage that hit dealt (never above max health). No damage of its own. |
 | `trailing` | negative, 160 ticks | A particle trail behind them (a point every half block) that stays, visible to everyone, until the effect ends. |
 | `revive` | positive, instant, thrown | The burst brings back the nearest dead teammate whose death spot is within the radius: alive where they died, full health, with the utility they died with; their melee / ranged weapon only if it still lies where they died (it is taken back from the ground). Teammates get a chat message. |
 | `mimic` | positive, 200 ticks | To opponents they look like one of the opponents' alive players: skin, name tag, glowing in that team's colour, leather armour dyed in it. Only visual (opponents see a mannequin that follows every move; hits on it go to the real player). The first hit from anyone ends it: opponents see the body flinch, then the real player. Teammates see nothing different. |
@@ -195,5 +195,6 @@ quarter, as before.
 take 25% longer to mine than other construction blocks.
 
 ## Cleansing and invisibility
-A cleansing burst (`type: cleanse`, positive) cleanses the thrower and teammates in its radius as before. It also takes
-the invisibility effect off any opponent in the radius (only that effect), so they show again.
+A cleansing burst (`type: cleanse`, positive) cleanses the thrower and teammates in its radius as before. It also strips
+every opponent in the radius of every positive effect: beneficial potion effects (bought absorption hearts stay),
+recalling and mimic.

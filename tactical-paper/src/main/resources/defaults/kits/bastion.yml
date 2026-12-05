@@ -1,11 +1,11 @@
-# Kit "Bastion" (Guardian). base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar,
+# Kit "Warden" (Guardian). base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar,
 # 9-35 inventory, helmet/chestplate/leggings/boots/offhand, or auto. Each entry: material (vanilla) or item (items/*.yml).
 # shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
 #   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
 #   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
-schema-version: 12
+schema-version: 13
 id: "bastion"
-name: "Bastion"
+name: "Warden"
 description: "Builds the wall they cannot pass."
 category: defense          # kit menu row: defense (Guardian), damage (Duelist) or support (Strategist)
 enabled: true
@@ -27,9 +27,9 @@ shop:
     wooden_axe: { name: "Wooden Axe", price: 1600, max: 1, give: { material: wooden_axe } }
     stone_sword: { name: "Stone Sword", price: 3000, max: 1, give: { material: stone_sword } }
   utility:
-    freezing_stationary: { name: "Stationary Potion of Freezing (3s)", price: 200, max: 2, give: { item: freezing_stationary_potion } }
+    freezing_stationary: { name: "Stationary Potion of Freezing (2s)", price: 250, max: 1, give: { item: freezing_stationary_potion_2s } }
     slowness_ii_lingering: { name: "Lingering Potion of Slowness II (10s)", price: 300, max: 2, give: { item: slowness_ii_lingering_timed_throwable_potion } }
-    constraining_detonatable: { name: "Detonatable Potion of Constraining (5s)", price: 250, max: 1, give: { item: constraining_detonatable_potion } }
+    constraining_stationary: { name: "Stationary Potion of Constraining (5s)", price: 250, max: 1, give: { item: constraining_stationary_potion } }
   ranged:
     punch_bow: { name: "Punch Bow", price: 400, max: 1, give: { item: punch_bow } }
     crossbow: { name: "Crossbow", price: 1600, max: 1, give: { item: light_crossbow } }

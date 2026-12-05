@@ -1,11 +1,11 @@
-# Kit "Beacon" (Strategist). base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar,
+# Kit "Radiant" (Strategist). base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar,
 # 9-35 inventory, helmet/chestplate/leggings/boots/offhand, or auto. Each entry: material (vanilla) or item (items/*.yml).
 # shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
 #   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
 #   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
-schema-version: 12
+schema-version: 13
 id: "beacon"
-name: "Beacon"
+name: "Radiant"
 description: "Speeds up and sustains the push."
 category: support          # kit menu row: defense (Guardian), damage (Duelist) or support (Strategist)
 enabled: true
@@ -28,7 +28,7 @@ shop:
     stone_sword: { name: "Stone Sword", price: 3000, max: 1, give: { material: stone_sword } }
   utility:
     regeneration_pulsing: { name: "Pulsing Potion of Regeneration (4 hearts)", price: 200, max: 2, give: { item: regeneration_pulsing_potion } }
-    flashing_timed: { name: "Flashing Timed Throwable Potion (3s)", price: 250, max: 2, give: { item: flashing_timed_throwable_potion } }
+    flashing_throwable: { name: "Throwable Potion of Flashing (3s)", price: 200, max: 2, give: { item: flashing_throwable_potion_3s } }
     hovering_timed: { name: "Hovering Timed Throwable Potion (3s)", price: 300, max: 1, give: { item: hovering_timed_throwable_potion } }
   ranged:
     punch_bow: { name: "Punch Bow", price: 400, max: 1, give: { item: punch_bow } }

@@ -202,3 +202,28 @@ Kits schema 12 (in-place migration, prices edited in the kit editor stay):
 - Stone Dagger 800 and Wooden Sword 500 (prices swapped);
 - Compound Crossbow 2400 (above the Crossbow 1600 and the Multishot 2000);
 - the Pulsing Potion of Regeneration heals 4 hearts.
+
+## Roster (kits schema 13)
+Kit ids and file names are unchanged (`kits/<id>.yml`); only the names shown changed. Older kit files are replaced by
+these defaults; the old ones are backed up to `backups/config/`.
+
+| Group | Kit (id) | Free | Utility shop (price, max) |
+|---|---|---|---|
+| Duelist | Charger (`vanguard`) | Regen Shot (4 hearts) | Resistance II Shot 3s (250, 1) · Golden Apple (200, 1) · Cleansing Shot (100, 2) |
+| | Initiator (`blitz`) | Speed II Shot 3s | Speed II Shot 3s (150, 1) · Recalling Detonatable (250, 1) · Knockback Throwable (200, 1) |
+| | Viper (`fang`) | Siphoning Throwable | Weaving Throwable (300, 1) · Flashing Timed 3s (150, 2) · Mimic Shot (350, 1) |
+| | Phantom (`phantom`) | Mirage Shot | Invisibility Shot 5s (300, 2) · Harming Splash (200, 1) · Illusion Throwable 5s (150, 1) |
+| Strategist | Recon (`recon`) | 2x Glowing Throwable 6s | Seeking Smoking Potion 5s (300, 2) · Cleansing Throwable (150, 2) · Spectral Arrows x6 (100, 2) |
+| | Radiant (`beacon`) | Speed Timed Throwable 3s | Regeneration Pulsing (200, 2) · Flashing Throwable 3s (200, 2) · Hovering Timed 3s (300, 1) |
+| | Alchemist (`alchemist`) | Tethering Throwable 3s | Harming Pulsing (350, 1) · Cleansing Throwable (150, 2) · Jump Boost II Potion (250, 1) |
+| | Medic (`pulse`) | Regen Shot (4 hearts) | Healing Throwable 4 hearts (200, 2) · Flashing Timed 3s (200, 2) · Vulnerability Timed 3s (250, 1) |
+| Guardian | Warden (`bastion`) | Pocket Wall | Freezing Stationary 2s (250, 1) · Slowness II Lingering 10s (300, 2) · Constraining Stationary 5s (250, 1) |
+| | Sentinel (`sentinel`) | Tethering Stationary 4s | Glowing Stationary 10s (250, 1) · Cobwebs x2 (100, 2) · TNT (200, 2) |
+| | Shrouder (`haze`) | 2x Vulnerability Smoking 10s | Blindness Timed 3s (200, 2) · Knockback Shot (150, 1) · Tethering Timed 3s (200, 1) |
+| | Nullifier (`null`) | 2x Slowness Smoking 10s | Cleansing Throwable (150, 2) · Freezing Stationary 2s (250, 1) · Harming Lingering 7.5s (300, 1) |
+
+New items for this roster are in `items/kit_utility.yml`:
+- `resistance_ii_shot`, `speed_ii_shot_3s`, `harming_i_splash_potion`, `illusion_throwable_potion_5s`;
+- `seeking_smoking_timed_throwable_potion` (opponents entering the smoke glow for 5 s);
+- `flashing_throwable_potion_3s`, `harming_i_pulsing_potion`;
+- `freezing_stationary_potion_2s`, `constraining_stationary_potion`, `tethering_stationary_potion_4s`.

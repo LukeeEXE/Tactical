@@ -1,7 +1,7 @@
 # Items of the kit roster (base kits and kit shops, see kits/*.yml). Same options as the other item files: shots.yml
 # (shots), throwable_potions.yml (burst on impact), throwables.yml (timed), lingering_potions.yml and smoke_potions.yml.
 # Every item uses the vanilla colour of its first effect.
-schema-version: 22
+schema-version: 23
 items:
   # --------------------------------------------------------------- drinkable potions (type: potion, vanilla bottle)
   speed_potion:
@@ -98,8 +98,8 @@ items:
     material: potion
     name: "<white>Throwable Potion of Cleansing"
     description:
-      - "Removes <white>every effect</white> from teammates"
-      - "in <white>3 blocks</white>."
+      - "Removes <white>every effect</white> from teammates in <white>3 blocks</white>"
+      - "and <white>every positive effect</white> from opponents."
     radius: 3
     effects:
       - { type: cleanse }

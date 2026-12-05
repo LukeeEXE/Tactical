@@ -3,7 +3,7 @@
 # shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
 #   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
 #   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
-schema-version: 12
+schema-version: 13
 id: "phantom"
 name: "Phantom"
 description: "Unseen until it is too late."
@@ -14,7 +14,7 @@ icon:
 base-kit:
   - { slot: 0, item: wooden_dagger }
   - { slot: 1, material: wooden_pickaxe }
-  - { slot: 2, item: invisibility_shot_5s }
+  - { slot: 2, item: mirage_shot }
   - { slot: 4, material: bow }
   - { slot: 8, material: arrow, amount: 4 }
 shop:
@@ -26,9 +26,9 @@ shop:
     wooden_axe: { name: "Wooden Axe", price: 1600, max: 1, give: { material: wooden_axe } }
     stone_sword: { name: "Stone Sword", price: 3000, max: 1, give: { material: stone_sword } }
   utility:
-    invisibility_shot: { name: "Shot of Invisibility (5s)", price: 200, max: 1, give: { item: invisibility_shot_5s } }
-    harming_ii_splash: { name: "Splash Potion of Harming II", price: 200, max: 1, give: { item: harming_ii_splash_potion } }
-    mirage_shot: { name: "Shot of Mirage", price: 300, max: 1, give: { item: mirage_shot } }
+    invisibility_shot: { name: "Shot of Invisibility (5s)", price: 300, max: 2, give: { item: invisibility_shot_5s } }
+    harming_splash: { name: "Splash Potion of Harming", price: 200, max: 1, give: { item: harming_i_splash_potion } }
+    illusion_throwable: { name: "Throwable Potion of Illusion (5s)", price: 150, max: 1, give: { item: illusion_throwable_potion_5s } }
   ranged:
     punch_bow: { name: "Punch Bow", price: 400, max: 1, give: { item: punch_bow } }
     crossbow: { name: "Crossbow", price: 1600, max: 1, give: { item: light_crossbow } }

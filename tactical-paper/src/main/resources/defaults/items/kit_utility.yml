@@ -1,0 +1,95 @@
+# Kit utility added with the kit roster of kits schema 13 (see KITS.md). New items live in their own file so that
+# servers upgrading get them (default files are only copied when missing). Same item format as every items/*.yml.
+schema-version: 23
+items:
+  resistance_ii_shot:
+    type: shot
+    material: potion
+    name: "<white>Shot of Resistance II"
+    description:
+      - "Take <white>40%</white> less damage for <white><duration></white>."
+    effects:
+      - { type: potion, effect: resistance, level: 2, duration-ticks: 60 }
+  speed_ii_shot_3s:
+    type: shot
+    material: potion
+    name: "<white>Shot of Speed II"
+    description:
+      - "Move <white>40%</white> faster for <white><duration></white>."
+    effects:
+      - { type: potion, effect: speed, level: 2, duration-ticks: 60 }
+  harming_i_splash_potion:
+    type: potion
+    material: splash_potion
+    name: "<white>Splash Potion of Harming"
+    description:
+      - "Instantly deals <white>3</white> hearts where it lands."
+    effects:
+      - { type: potion, effect: instant_damage, level: 1, duration-ticks: 1 }
+  illusion_throwable_potion_5s:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Illusion"
+    description:
+      - "Opponents in <white>3 blocks</white> cannot see anyone's health"
+      - "or their own utility left for <white><duration></white>."
+    radius: 3
+    effects:
+      - { type: illusion, duration-ticks: 100 }
+  seeking_smoking_timed_throwable_potion:
+    type: timed_smoke_potion
+    material: potion
+    name: "<white>Smoking Potion of Seeking"
+    description:
+      - "A smoke cloud; opponents who walk into it glow"
+      - "for <white><duration></white>."
+    effects:
+      - { type: potion, effect: glowing, level: 1, duration-ticks: 100, polarity: negative }
+  flashing_throwable_potion_3s:
+    type: throwable_potion
+    material: potion
+    name: "<white>Throwable Potion of Flashing"
+    description:
+      - "Blinds opponents in <white>3 blocks</white> completely"
+      - "for <white><duration></white>."
+    radius: 3
+    effects:
+      - { type: flash, duration-ticks: 60 }
+  harming_i_pulsing_potion:
+    type: pulsing_potion
+    material: potion
+    name: "<white>Pulsing Potion of Harming"
+    description:
+      - "Pulses on opponents nearby, harming them each time."
+    effects:
+      - { type: potion, effect: instant_damage, level: 1, duration-ticks: 1 }
+  freezing_stationary_potion_2s:
+    type: stationary_potion
+    material: potion
+    name: "<white>Stationary Potion of Freezing"
+    description:
+      - "Place it: freezes opponents nearby for <white><duration></white>"
+      - "when one comes close."
+    radius: 5
+    effects:
+      - { type: freezing, duration-ticks: 40 }
+  constraining_stationary_potion:
+    type: stationary_potion
+    material: potion
+    name: "<white>Stationary Potion of Constraining"
+    description:
+      - "Place it: when an opponent comes close, everyone"
+      - "nearby cannot use utility for <white><duration></white>."
+    radius: 5
+    effects:
+      - { type: constraining, duration-ticks: 100 }
+  tethering_stationary_potion_4s:
+    type: stationary_potion
+    material: potion
+    name: "<white>Stationary Potion of Tethering"
+    description:
+      - "Place it: when an opponent comes close, everyone"
+      - "nearby is dragged to it for <white><duration></white>."
+    radius: 5
+    effects:
+      - { type: tethering, duration-ticks: 80, radius: 4 }

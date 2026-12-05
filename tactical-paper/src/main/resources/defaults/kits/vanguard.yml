@@ -1,12 +1,12 @@
-# Kit "Vanguard" (Duelist). base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar,
+# Kit "Charger" (Duelist). base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar,
 # 9-35 inventory, helmet/chestplate/leggings/boots/offhand, or auto. Each entry: material (vanilla) or item (items/*.yml).
 # shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
 #   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
 #   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
-schema-version: 12
+schema-version: 13
 id: "vanguard"
-name: "Vanguard"
-description: "Frontline fighter who outlasts the duel."
+name: "Charger"
+description: "Charges in and outlasts the duel."
 category: damage          # kit menu row: defense (Guardian), damage (Duelist) or support (Strategist)
 enabled: true
 icon:
@@ -27,9 +27,9 @@ shop:
     wooden_axe: { name: "Wooden Axe", price: 1600, max: 1, give: { material: wooden_axe } }
     stone_sword: { name: "Stone Sword", price: 3000, max: 1, give: { material: stone_sword } }
   utility:
-    resistance_shot: { name: "Shot of Resistance (3s)", price: 200, max: 1, give: { item: resistance_shot } }
-    golden_apple: { name: "Golden Apple", price: 250, max: 1, give: { material: golden_apple } }
-    construction_blocks: { name: "Construction Blocks x2", price: 100, max: 2, give: { material: infested_stone, amount: 2 } }
+    resistance_ii_shot: { name: "Shot of Resistance II (3s)", price: 250, max: 1, give: { item: resistance_ii_shot } }
+    golden_apple: { name: "Golden Apple", price: 200, max: 1, give: { material: golden_apple } }
+    cleanse_shot: { name: "Shot of Cleansing", price: 100, max: 2, give: { item: cleanse_shot } }
   ranged:
     punch_bow: { name: "Punch Bow", price: 400, max: 1, give: { item: punch_bow } }
     crossbow: { name: "Crossbow", price: 1600, max: 1, give: { item: light_crossbow } }

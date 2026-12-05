@@ -111,7 +111,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 22;
+    public static final int SCHEMA_VERSION = 23;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -130,6 +130,32 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 22;
+        }
+
+        /** items/*.yml 22 -> 23: siphoning heals 25% of the damage dealt; a cleansing burst strips opponents' positive effects (texts). */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> raw)) return;
+            java.util.Map<List<String>, List<String>> texts = java.util.Map.of(
+                    List.of("Opponents in <white>3 blocks</white> are siphoned for <white><duration></white>:",
+                            "whoever hurts them heals the damage they deal."),
+                    List.of("Opponents in <white>3 blocks</white> are siphoned for <white><duration></white>:",
+                            "whoever hurts them heals <white>25%</white> of the damage they deal."),
+                    List.of("Removes <white>every effect</white> from teammates", "in <white>3 blocks</white>."),
+                    List.of("Removes <white>every effect</white> from teammates in <white>3 blocks</white>",
+                            "and <white>every positive effect</white> from opponents."));
+            for (Object v : ((java.util.Map<String, Object>) raw).values()) {
+                if (v instanceof java.util.Map<?, ?> it && it.get("description") instanceof List<?> d) {
+                    List<String> now = d.stream().map(String::valueOf).toList();
+                    if (texts.containsKey(now)) ((java.util.Map<String, Object>) it).put("description", new java.util.ArrayList<>(texts.get(now)));
+                }
+            }
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 21;

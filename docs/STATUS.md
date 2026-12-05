@@ -815,3 +815,16 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 - Pulse regeneration potion: pulses 1 s apart (items schema 22, `pulse-ticks` 40 -> 20).
 - Cleanse: a cleansing burst also removes invisibility from opponents inside it.
 - Verified on the server: the migration sets `pulse-ticks: 20`; the build passes. Not tested in a client.
+
+### Kit roster v13, siphon 25%, cleanse vs opponents
+- **Kits:** the new roster from the spreadsheet (see KITS.md), renamed Charger, Initiator, Viper, Radiant, Medic, Warden, Shrouder and Nullifier. Kit ids stay the same. Older kit files are replaced with backups; 10 new items are in `items/kit_utility.yml`.
+- **Siphon:** heals 25% of the damage dealt to the siphoned player.
+- **Cleanse burst:** strips opponents in it of every positive effect:
+  - beneficial potion effects, except bought absorption hearts;
+  - recalling and mimic.
+- Items schema 23 (texts).
+- **Verified on the server:**
+  - every kit is replaced and shows the new names and shops;
+  - every kit item reference resolves;
+  - a test match runs without errors.
+- **Not tested in a client.**

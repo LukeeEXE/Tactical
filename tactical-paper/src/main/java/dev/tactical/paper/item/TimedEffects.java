@@ -77,6 +77,8 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
     private final Map<UUID, List<Location>> trails = new HashMap<>();
     static final int SIPHON_EVERY = 20;
     static final double SIPHON_DAMAGE = 2.0;
+    /** Siphoning: the share of the damage dealt to a siphoned player that heals whoever dealt it. */
+    static final double SIPHON_HEAL = 0.25;
     static final int TRAIL_MAX_POINTS = 400;
     private final Map<UUID, Location> recallAnchor = new HashMap<>();
     private final Map<UUID, Integer> recallTotal = new HashMap<>();
@@ -399,6 +401,13 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
         end(p, k, false);
     }
 
+    /** Ends every positive timed effect (recalling, mimic...): a cleanse on an opponent. */
+    public void endPositive(Player p) {
+        EnumMap<TimedEffect.Kind, Long> m = until.get(p.getUniqueId());
+        if (m == null) return;
+        for (TimedEffect.Kind k : List.copyOf(m.keySet())) if (k.defaultPolarity == ItemEffect.Polarity.POSITIVE) end(p, k);
+    }
+
     public static void clearAll(Player p) {
         TimedEffects t = instance;
         if (t != null) t.clear(p);
@@ -578,8 +587,8 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
     }
 
     /**
-     * Siphoning: whoever hurts a siphoned player (any opponent of theirs, not only the thrower) heals what the hit
-     * took from them.
+     * Siphoning: whoever hurts a siphoned player (any opponent of theirs, not only the thrower) heals a quarter
+     * ({@link #SIPHON_HEAL}) of what the hit took from them.
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onSiphonedHit(EntityDamageEvent e) {
@@ -590,7 +599,7 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
         GameMatch m = matches.matchOf(victim.getUniqueId()).orElse(null);
         if (m == null || m.member(by.getUniqueId()).map(dev.tactical.paper.match.MatchMember::team).orElse(null)
                 == m.member(victim.getUniqueId()).map(dev.tactical.paper.match.MatchMember::team).orElse(null)) return;
-        double dealt = Math.min(e.getFinalDamage(), victim.getHealth() + victim.getAbsorptionAmount());
+        double dealt = SIPHON_HEAL * Math.min(e.getFinalDamage(), victim.getHealth() + victim.getAbsorptionAmount());
         if (dealt <= 0) return;
         var max = by.getAttribute(Attribute.MAX_HEALTH);
         by.setHealth(Math.min(max != null ? max.getValue() : 20.0, by.getHealth() + dealt));

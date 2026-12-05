@@ -1,12 +1,12 @@
-# Kit "Blitz" (Duelist). base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar,
+# Kit "Initiator" (Duelist). base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar,
 # 9-35 inventory, helmet/chestplate/leggings/boots/offhand, or auto. Each entry: material (vanilla) or item (items/*.yml).
 # shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
 #   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
 #   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
-schema-version: 12
+schema-version: 13
 id: "blitz"
-name: "Blitz"
-description: "Fast in, fast out."
+name: "Initiator"
+description: "Opens the fight, then gets out."
 category: damage          # kit menu row: defense (Guardian), damage (Duelist) or support (Strategist)
 enabled: true
 icon:
@@ -15,7 +15,7 @@ icon:
 base-kit:
   - { slot: 0, item: wooden_dagger }
   - { slot: 1, material: wooden_pickaxe }
-  - { slot: 2, item: speed_shot_3s }
+  - { slot: 2, item: speed_ii_shot_3s }
   - { slot: 4, material: bow }
   - { slot: 8, material: arrow, amount: 4 }
 shop:
@@ -27,8 +27,8 @@ shop:
     wooden_axe: { name: "Wooden Axe", price: 1600, max: 1, give: { material: wooden_axe } }
     stone_sword: { name: "Stone Sword", price: 3000, max: 1, give: { material: stone_sword } }
   utility:
-    speed_shot: { name: "Shot of Speed (3s)", price: 150, max: 1, give: { item: speed_shot_3s } }
-    recalling_shot: { name: "Shot of Recalling", price: 250, max: 1, give: { item: recalling_shot } }
+    speed_ii_shot: { name: "Shot of Speed II (3s)", price: 150, max: 1, give: { item: speed_ii_shot_3s } }
+    recalling_detonatable: { name: "Detonatable Potion of Recalling", price: 250, max: 1, give: { item: recalling_detonatable_potion } }
     knockback_throwable: { name: "Throwable Potion of Knockback", price: 200, max: 1, give: { item: knockback_throwable_potion } }
   ranged:
     punch_bow: { name: "Punch Bow", price: 400, max: 1, give: { item: punch_bow } }

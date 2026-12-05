@@ -51,7 +51,7 @@ public final class ConfigService implements Service {
             "kits/vanguard.yml", "kits/blitz.yml", "kits/fang.yml", "kits/phantom.yml",
             "kits/recon.yml", "kits/beacon.yml", "kits/alchemist.yml", "kits/pulse.yml",
             "kits/bastion.yml", "kits/sentinel.yml", "kits/haze.yml", "kits/null.yml",
-            "messages/en_US.yml", "items/shots.yml", "items/healing.yml", "items/utility.yml", "items/throwables.yml", "items/throwable_potions.yml", "items/lingering_potions.yml", "items/smoke_potions.yml", "items/kit_items.yml", "items/effect_potions.yml", "items/pulsing_potions.yml", "items/stationary_potions.yml", "items/detonatable_potions.yml", "items/tactical_effects.yml", "items/kit_roster.yml", "items/weapons.yml", "economy/economy.yml", "gui/icons.yml", "hud/hud.yml");
+            "messages/en_US.yml", "items/shots.yml", "items/healing.yml", "items/utility.yml", "items/throwables.yml", "items/throwable_potions.yml", "items/lingering_potions.yml", "items/smoke_potions.yml", "items/kit_items.yml", "items/effect_potions.yml", "items/pulsing_potions.yml", "items/stationary_potions.yml", "items/detonatable_potions.yml", "items/tactical_effects.yml", "items/kit_roster.yml", "items/kit_utility.yml", "items/weapons.yml", "economy/economy.yml", "gui/icons.yml", "hud/hud.yml");
 
     /** Folders created on first start, even if empty, so admins see the layout. */
     static final List<String> FOLDERS = List.of("maps", "map-pools", "kits", "items", "economy",

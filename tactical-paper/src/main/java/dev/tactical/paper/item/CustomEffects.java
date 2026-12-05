@@ -172,6 +172,19 @@ public final class CustomEffects implements Listener {
         flashes.remove(id);
     }
 
+    /**
+     * A cleanse on an opponent: every positive effect goes (speed, resistance, regeneration, invisibility..., and
+     * recalling or a mimic); bought absorption hearts stay, like on a cleanse of your own.
+     */
+    public static void stripPositive(Player p) {
+        for (PotionEffect e : p.getActivePotionEffects()) {
+            if (PotionEffectType.ABSORPTION.equals(e.getType())) continue;
+            if (e.getType().getEffectCategory() == PotionEffectType.Category.BENEFICIAL) p.removePotionEffect(e.getType());
+        }
+        TimedEffects t = TimedEffects.get();
+        if (t != null) t.endPositive(p);
+    }
+
     /** A player was eliminated: whatever effects they had end (a spectator keeps no flash, darkness, slowness...). */
     public static void clearOnDeath(Player p) {
         if (instance == null) return;

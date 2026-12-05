@@ -3,7 +3,7 @@
 # shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
 #   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
 #   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
-schema-version: 12
+schema-version: 13
 id: "alchemist"
 name: "Alchemist"
 description: "Brews trouble for anyone in reach."
@@ -26,9 +26,9 @@ shop:
     wooden_axe: { name: "Wooden Axe", price: 1600, max: 1, give: { material: wooden_axe } }
     stone_sword: { name: "Stone Sword", price: 3000, max: 1, give: { material: stone_sword } }
   utility:
-    harming_pulsing: { name: "Pulsing Potion of Harming II", price: 350, max: 1, give: { item: harming_pulsing_potion } }
+    harming_pulsing: { name: "Pulsing Potion of Harming", price: 350, max: 1, give: { item: harming_i_pulsing_potion } }
     cleanse_throwable: { name: "Throwable Potion of Cleansing", price: 150, max: 2, give: { item: cleanse_throwable_potion } }
-    jump_boost_ii: { name: "Potion of Jump Boost II", price: 300, max: 1, give: { item: jump_boost_ii_potion } }
+    jump_boost_ii: { name: "Potion of Jump Boost II", price: 250, max: 1, give: { item: jump_boost_ii_potion } }
   ranged:
     punch_bow: { name: "Punch Bow", price: 400, max: 1, give: { item: punch_bow } }
     crossbow: { name: "Crossbow", price: 1600, max: 1, give: { item: light_crossbow } }

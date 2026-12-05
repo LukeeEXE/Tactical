@@ -1,12 +1,12 @@
-# Kit "Null" (Guardian). base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar,
+# Kit "Nullifier" (Guardian). base-kit: given at the start of EVERY round (not purchases, never lost). slot: 0-8 hotbar,
 # 9-35 inventory, helmet/chestplate/leggings/boots/offhand, or auto. Each entry: material (vanilla) or item (items/*.yml).
 # shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
 #   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
 #   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
-schema-version: 12
+schema-version: 13
 id: "null"
-name: "Null"
-description: "Weakens anyone who stays."
+name: "Nullifier"
+description: "Slows the push and cancels its utility."
 category: defense          # kit menu row: defense (Guardian), damage (Duelist) or support (Strategist)
 enabled: true
 icon:
@@ -14,7 +14,7 @@ icon:
 base-kit:
   - { slot: 0, item: wooden_dagger }
   - { slot: 1, material: wooden_pickaxe }
-  - { slot: 2, item: vulnerability_smoking_timed_throwable_potion, amount: 2 }
+  - { slot: 2, item: slowness_smoking_timed_throwable_potion_10s, amount: 2 }
   - { slot: 4, material: bow }
   - { slot: 8, material: arrow, amount: 4 }
 shop:
@@ -27,7 +27,7 @@ shop:
     stone_sword: { name: "Stone Sword", price: 3000, max: 1, give: { material: stone_sword } }
   utility:
     cleanse_throwable: { name: "Throwable Potion of Cleansing", price: 150, max: 2, give: { item: cleanse_throwable_potion } }
-    freezing_detonatable: { name: "Detonatable Potion of Freezing (3s)", price: 200, max: 1, give: { item: freezing_detonatable_potion } }
+    freezing_stationary: { name: "Stationary Potion of Freezing (2s)", price: 250, max: 1, give: { item: freezing_stationary_potion_2s } }
     harming_lingering: { name: "Lingering Potion of Harming (7.5s)", price: 300, max: 1, give: { item: harming_lingering_timed_throwable_potion_short } }
   ranged:
     punch_bow: { name: "Punch Bow", price: 400, max: 1, give: { item: punch_bow } }

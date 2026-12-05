@@ -3,7 +3,7 @@
 # shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
 #   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
 #   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
-schema-version: 12
+schema-version: 13
 id: "recon"
 name: "Recon"
 description: "Finds the enemy for the team."
@@ -27,9 +27,9 @@ shop:
     wooden_axe: { name: "Wooden Axe", price: 1600, max: 1, give: { material: wooden_axe } }
     stone_sword: { name: "Stone Sword", price: 3000, max: 1, give: { material: stone_sword } }
   utility:
-    concussion_smoke: { name: "Smoking Potion of Concussion (4s)", price: 400, max: 2, give: { item: concussion_smoking_timed_throwable_potion } }
-    cleanse_throwable: { name: "Throwable Potion of Cleansing", price: 150, max: 1, give: { item: cleanse_throwable_potion } }
-    knockback_shot: { name: "Shot of Knockback", price: 300, max: 1, give: { item: knockback_shot } }
+    seeking_smoke: { name: "Smoking Potion of Seeking (5s)", price: 300, max: 2, give: { item: seeking_smoking_timed_throwable_potion } }
+    cleanse_throwable: { name: "Throwable Potion of Cleansing", price: 150, max: 2, give: { item: cleanse_throwable_potion } }
+    spectral_arrows: { name: "Spectral Arrows x6", price: 100, max: 2, give: { material: spectral_arrow, amount: 6 } }
   ranged:
     punch_bow: { name: "Punch Bow", price: 400, max: 1, give: { item: punch_bow } }
     crossbow: { name: "Crossbow", price: 1600, max: 1, give: { item: light_crossbow } }
