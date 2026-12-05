@@ -62,6 +62,12 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
     private final NamespacedKey miningKey, jumpKey, speedKey;
     private final Map<UUID, EnumMap<TimedEffect.Kind, Long>> until = new HashMap<>();
     private final Map<UUID, UUID> sources = new HashMap<>(); // freezing: who froze them (kill credit)
+    /** The centre of the burst whose effects are being applied right now (main thread), or null. */
+    static Location burstAt;
+
+    /** Tethering: how fast (blocks per tick) a tethered player is dragged towards the centre, and how close counts as there. */
+    private static final double TETHER_PULL = 0.22, TETHER_CENTRE = 0.6;
+
     /** Tethering: where each tethered player is leashed and how long the leash is. */
     private final Map<UUID, Location> tetherAnchor = new HashMap<>();
     private final Map<UUID, Double> tetherLength = new HashMap<>();
@@ -242,7 +248,10 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
             }
             case ILLUSION -> startIllusion(target);
             case TETHERING -> {
-                if (!has(id, kind)) tetherAnchor.put(id, target.getLocation().clone()); // leashed where it hit them
+                if (!has(id, kind)) { // leashed to the centre of the burst (no burst: where it hit them)
+                    Location c = burstAt != null && burstAt.getWorld().equals(target.getWorld()) ? burstAt : target.getLocation();
+                    tetherAnchor.put(id, c.clone());
+                }
                 tetherLength.put(id, radius > 0 ? radius : 4.0);
                 target.getWorld().playSound(target.getLocation(), org.bukkit.Sound.ITEM_LEAD_TIED, org.bukkit.SoundCategory.PLAYERS, 1f, 0.8f);
             }
@@ -516,7 +525,10 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
         });
     }
 
-    /** Past the leash: pulled back towards the anchor (hard stop a block further out); the leash is drawn. */
+    /**
+     * For the whole duration the player is dragged towards the anchor (the burst centre), slowing down near it; past the
+     * leash length they are put back on its edge. The leash is drawn.
+     */
     private void tickTether(Player p) {
         Location anchor = tetherAnchor.get(p.getUniqueId());
         if (anchor == null || !anchor.getWorld().equals(p.getWorld())) return;
@@ -524,18 +536,16 @@ public final class TimedEffects implements Listener, dev.tactical.paper.match.Ma
         Location at = p.getLocation();
         org.bukkit.util.Vector off = at.toVector().subtract(anchor.toVector());
         double flat = Math.hypot(off.getX(), off.getZ());
-        if (flat > len) {
-            org.bukkit.util.Vector back = new org.bukkit.util.Vector(-off.getX(), 0, -off.getZ()).normalize();
-            if (flat > len + 1.0) { // got away: put them back on the edge of the leash
-                Location edge = anchor.clone().add(off.getX() / flat * len, 0, off.getZ() / flat * len);
-                edge.setY(at.getY());
-                edge.setYaw(at.getYaw());
-                edge.setPitch(at.getPitch());
-                p.teleport(edge);
-            } else {
-                org.bukkit.util.Vector v = p.getVelocity();
-                p.setVelocity(new org.bukkit.util.Vector(back.getX() * 0.35, v.getY(), back.getZ() * 0.35));
-            }
+        if (flat > len + 1.0) { // got away: put them back on the edge of the leash
+            Location edge = anchor.clone().add(off.getX() / flat * len, 0, off.getZ() / flat * len);
+            edge.setY(at.getY());
+            edge.setYaw(at.getYaw());
+            edge.setPitch(at.getPitch());
+            p.teleport(edge);
+        } else if (flat > TETHER_CENTRE) { // dragged in: full speed out there, easing off in the last 1.5 blocks
+            double speed = Math.min(TETHER_PULL, flat * 0.15);
+            org.bukkit.util.Vector v = p.getVelocity();
+            p.setVelocity(new org.bukkit.util.Vector(-off.getX() / flat * speed, v.getY(), -off.getZ() / flat * speed));
         }
         if (now() % 2 == 0) { // the leash: a dotted line from the anchor to their waist
             Location from = anchor.clone().add(0, 0.6, 0), to = at.clone().add(0, 0.9, 0);

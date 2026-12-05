@@ -416,6 +416,10 @@ public final class ThrowableService implements Listener {
             h.heal(target, target.getUniqueId().equals(thrower) ? HEAL_SELF : 1.0);
             return;
         }
+        if (e instanceof RegenerationItemEffect r) {
+            r.heal(target, target.getUniqueId().equals(thrower) ? HEAL_SELF : 1.0);
+            return;
+        }
         if (e instanceof PotionItemEffect pe && org.bukkit.potion.PotionEffectType.REGENERATION.equals(pe.effect())) {
             pe.apply(target, source, target.getUniqueId().equals(thrower) ? HEAL_SELF : HEAL_TEAM);
         } else {
@@ -929,6 +933,7 @@ public final class ThrowableService implements Listener {
             }
             case FlashItemEffect f -> f.applyFor(target, Math.max(10, (int) Math.round(f.durationTicks() * factor)));
             case HealItemEffect h -> h.heal(target, (target.getUniqueId().equals(thrower) ? HEAL_SELF : 1.0) * factor);
+            case RegenerationItemEffect r -> r.heal(target, (target.getUniqueId().equals(thrower) ? HEAL_SELF : 1.0) * factor);
             case TimedEffect te when te.durationTicks() > 0 && te.kind() != TimedEffect.Kind.REVEALING && TimedEffects.get() != null ->
                     TimedEffects.get().apply(te.kind(), target, source, Math.max(1, (int) Math.round(te.durationTicks() * factor)));
             default -> e.apply(target, source);
@@ -978,6 +983,7 @@ public final class ThrowableService implements Listener {
                 hit += TimedEffects.get().reveal(at, source, te.radius());
             }
         }
+        TimedEffects.burstAt = at; // tethering pulls towards the centre of the burst
         boolean onlyReveal = d.effects().stream().allMatch(e -> e instanceof TimedEffect te && te.kind() == TimedEffect.Kind.REVEALING
                 || e instanceof ReviveItemEffect); // (a revive burst does nothing to living players)
         for (MatchMember mm : onlyReveal ? List.<MatchMember>of() : m.members()) {
@@ -1006,6 +1012,7 @@ public final class ThrowableService implements Listener {
             hit++;
             affected.add(t);
         }
+        TimedEffects.burstAt = null;
         if (source != null) {
             // one "pling" for the thrower, however many players it hit, and how many it affected on the action bar
             if (hit > 0) source.playSound(source.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, SoundCategory.PLAYERS, 1f, 1f);

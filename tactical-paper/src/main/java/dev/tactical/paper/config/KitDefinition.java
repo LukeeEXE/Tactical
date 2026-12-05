@@ -49,7 +49,7 @@ public record KitDefinition(String id, String name, String description, boolean 
      * utility about 750 per kit), every kit starts with a wooden dagger, a bow and 4 arrows; 8: iron pickaxe with Efficiency II in every base kit (base-kit items can have enchantments); 7: melee Stone / Great Sword / Wooden Axe + Sharpness I / Knockback II, Punch II, arrows x6, Marksman bow + crossbow; 6: Stone Great Sword, Longbow, Compound Crossbow in the shops; 5: the kit design (base kits and utility shops); 4: the new kit roster (older files are replaced by the bundled defaults, or removed if that kit was retired;
      * either way backed up first).
      */
-    public static final int SCHEMA_VERSION = 11;
+    public static final int SCHEMA_VERSION = 12;
 
     /** Kit files from this version on are migrated in place (keeping prices edited in the kit editor); older ones are replaced. */
     public static final int FIRST_MIGRATABLE = 11;
@@ -73,8 +73,48 @@ public record KitDefinition(String id, String name, String description, boolean 
         return List.copyOf(out);
     }
 
-    /** No in-place migrations yet: every file older than {@link #FIRST_MIGRATABLE} is replaced. */
-    public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = withPlaceholders();
+    /**
+     * 11 -> 12: a plain wooden pickaxe instead of the iron pickaxe with Efficiency II; the Stone Dagger and Wooden Sword
+     * swap prices (500 <-> 800) and the Compound Crossbow costs 2400 (above both other crossbows); the regeneration
+     * pulsing potion is renamed. Prices that were changed in the kit editor stay.
+     */
+    public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = withPlaceholders(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 11;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (root.get("base-kit") instanceof List<?> base) {
+                for (Object o : base) {
+                    if (o instanceof java.util.Map<?, ?> m && "iron_pickaxe".equals(String.valueOf(m.get("material")))) {
+                        java.util.Map<String, Object> item = (java.util.Map<String, Object>) m;
+                        item.put("material", "wooden_pickaxe");
+                        item.remove("enchantments");
+                    }
+                }
+            }
+            if (!(root.get("shop") instanceof java.util.Map<?, ?> shop)) return;
+            if (shop.get("melee") instanceof java.util.Map<?, ?> melee) {
+                setPrice(melee.get("stone_dagger"), 500, 800);
+                setPrice(melee.get("wooden_sword"), 800, 500);
+            }
+            if (shop.get("ranged") instanceof java.util.Map<?, ?> ranged) setPrice(ranged.get("compound_crossbow"), 1500, 2400);
+            if (shop.get("utility") instanceof java.util.Map<?, ?> util && util.get("regeneration_pulsing") instanceof java.util.Map<?, ?> r
+                    && "Pulsing Potion of Regeneration II (5 hearts)".equals(String.valueOf(r.get("name")))) {
+                ((java.util.Map<String, Object>) r).put("name", "Pulsing Potion of Regeneration (4 hearts)");
+            }
+        }
+
+        @SuppressWarnings("unchecked")
+        private void setPrice(Object entry, int from, int to) {
+            if (entry instanceof java.util.Map<?, ?> m && m.get("price") instanceof Number n && n.intValue() == from) {
+                ((java.util.Map<String, Object>) m).put("price", to);
+            }
+        }
+    });
     public static final Pattern ID = Pattern.compile("[a-z0-9_]{1,32}");
 
     /**

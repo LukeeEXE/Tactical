@@ -111,7 +111,7 @@ public record ItemDefinition(String id, String type, Material material, String n
     public static final String DEFAULT_THROWABLE_MODEL = "tactical:timed_throwable";
 
     /** 2: healing items use regeneration instead of instant health. 3: type throwable is now timed_potion. */
-    public static final int SCHEMA_VERSION = 19;
+    public static final int SCHEMA_VERSION = 20;
 
     // items/*.yml 1 -> 2 (second entry below): every instant_health potion effect becomes Regeneration III for 5 s (about 4 hearts).
     /** items/*.yml 3 -> 4: per-item colours are dropped, every item uses the shared effect colour ({@link EffectColors}). */
@@ -130,6 +130,63 @@ public record ItemDefinition(String id, String type, Material material, String n
     }
 
     public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = List.of(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 19;
+        }
+
+        /**
+         * items/*.yml 19 -> 20: the Pocket Wall is 5x4 (was 3x3); the regeneration pulsing potion pulses 3 times, each a
+         * slow regeneration, 4 hearts in all (was 5 instant hearts). Customised entries stay.
+         */
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            if (!(root.get("items") instanceof java.util.Map<?, ?> raw)) return;
+            java.util.Map<String, Object> items = (java.util.Map<String, Object>) raw;
+            // tethering now drags opponents to the centre of the burst for its whole duration
+            java.util.Map<List<String>, List<String>> texts = java.util.Map.of(
+                    List.of("Opponents in the burst are leashed where it hit", "them for <white><duration></white>: past <white>4 blocks</white> they are pulled back."),
+                    List.of("Opponents in the burst are dragged to its centre", "for <white><duration></white> and cannot get more than <white>4 blocks</white> away."),
+                    List.of("Place it: leashes opponents nearby for <white><duration></white>", "when one comes close."),
+                    List.of("Place it: when an opponent comes close, everyone", "nearby is dragged to it for <white><duration></white>."),
+                    List.of("Opponents in <white>3 blocks</white> are leashed where it hit", "them for <white><duration></white>: past <white>4 blocks</white> they are pulled back."),
+                    List.of("Opponents in <white>3 blocks</white> are dragged to where it", "burst for <white><duration></white>, never more than <white>4 blocks</white> away."));
+            for (Object v : items.values()) {
+                if (v instanceof java.util.Map<?, ?> it && it.get("description") instanceof List<?> desc) {
+                    List<String> now = desc.stream().map(String::valueOf).toList();
+                    if (texts.containsKey(now)) ((java.util.Map<String, Object>) it).put("description", new java.util.ArrayList<>(texts.get(now)));
+                }
+            }
+            if (items.get("pocket_wall") instanceof java.util.Map<?, ?> w && w.get("effects") instanceof List<?> fx) {
+                for (Object e : fx) {
+                    if (e instanceof java.util.Map<?, ?> em && "pocket_wall".equals(String.valueOf(em.get("type")))
+                            && em.get("width") instanceof Number wd && wd.intValue() == 3
+                            && em.get("height") instanceof Number ht && ht.intValue() == 3) {
+                        ((java.util.Map<String, Object>) em).put("width", 5);
+                        ((java.util.Map<String, Object>) em).put("height", 4);
+                        ((java.util.Map<String, Object>) w).put("description", new java.util.ArrayList<>(List.of(
+                                "A <white>5x4</white> wall of construction blocks appears",
+                                "<white>2 blocks</white> in front of you (fills air only).")));
+                    }
+                }
+            }
+            if (items.get("regeneration_pulsing_potion") instanceof java.util.Map<?, ?> r && r.get("effects") instanceof List<?> fx
+                    && fx.size() == 1 && fx.get(0) instanceof java.util.Map<?, ?> e && "heal".equals(String.valueOf(e.get("type")))) {
+                java.util.Map<String, Object> item = (java.util.Map<String, Object>) r;
+                java.util.Map<String, Object> regen = new java.util.LinkedHashMap<>();
+                regen.put("type", "regeneration");
+                regen.put("hearts", 1.333);
+                regen.put("duration-ticks", 80);
+                item.put("effects", new java.util.ArrayList<>(List.of(regen)));
+                item.put("name", "<white>Pulsing Potion of Regeneration");
+                item.put("pulses", 3);
+                item.put("pulse-ticks", 40);
+                item.put("description", new java.util.ArrayList<>(List.of("Pulses <white>3</white> times on teammates nearby, each a slow",
+                        "regeneration: <white>4</white> hearts if you stay in all 3.")));
+            }
+        }
+    }, new dev.tactical.engine.config.ConfigMigration() {
         @Override
         public int fromVersion() {
             return 18;

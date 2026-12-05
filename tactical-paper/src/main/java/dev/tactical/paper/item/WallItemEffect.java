@@ -15,20 +15,39 @@ import java.util.Optional;
 import java.util.function.BiPredicate;
 
 /**
- * {@code { type: pocket_wall, width: 3, height: 3, distance: 2, diagonal: true }} (positive, on a shot = right-click to
+ * {@code { type: pocket_wall, width: 5, height: 4, distance: 2, diagonal: true }} (positive, on a shot = right-click to
  * use): a wall of construction blocks {@code width} x {@code height} appears {@code distance} blocks in front of the
  * user, across the way they look. The way they look snaps to the nearest of 8 directions ({@code diagonal: false}: 4),
- * so a wall can also stand at 45 degrees; a diagonal wall is a closed staircase of blocks (no corner gaps). Only air (and other passable blocks) is filled, never where a player stands; the blocks are player
- * blocks (anyone can break them, the next round removes them).
+ * so a wall can also stand at 45 degrees; a diagonal wall is a closed staircase of blocks (no corner gaps). Only air is filled, never where a player stands; the blocks are player blocks (anyone can break
+ * them, taking {@link #MINING_TIME} as long as other construction blocks; the next round removes them).
  */
 public record WallItemEffect(int width, int height, double distance, boolean diagonal, Polarity polarity) implements ItemEffect {
 
     /** Places one construction block for the player's match (set by the arena service); false if not allowed. */
     public static volatile BiPredicate<Player, Block> placer = (p, b) -> false;
 
+    /** Wall blocks take this much longer to mine than other construction blocks (1.25 = 25% longer). */
+    public static final double MINING_TIME = 1.25;
+
+    /** Blocks built by pocket walls (forgotten once broken or no longer a construction block). */
+    private static final java.util.Set<Block> BUILT = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Whether this block was built by a pocket wall (and still stands). */
+    public static boolean isWallBlock(Block b) {
+        if (!BUILT.contains(b)) return false;
+        if (b.getType() == Material.INFESTED_STONE) return true;
+        BUILT.remove(b);
+        return false;
+    }
+
+    /** The block is gone (broken, round reset). */
+    public static void forget(Block b) {
+        BUILT.remove(b);
+    }
+
     static Optional<ItemEffect> parse(ConfigNode n) {
         n.warnUnknownKeys(List.of("type", "width", "height", "distance", "diagonal", "polarity"));
-        return Optional.of(new WallItemEffect(n.integer("width", 3, 1, 7), n.integer("height", 3, 1, 5),
+        return Optional.of(new WallItemEffect(n.integer("width", 5, 1, 7), n.integer("height", 4, 1, 5),
                 n.number("distance", 2, 1, 5), n.bool("diagonal", true), Polarity.POSITIVE));
     }
 
@@ -54,7 +73,10 @@ public record WallItemEffect(int width, int height, double distance, boolean dia
         Location centre = null;
         for (Block b : cells(p)) {
             if (centre == null) centre = b.getLocation();
-            if (fillable(b) && placer.test(p, b)) placed++;
+            if (fillable(b) && placer.test(p, b)) {
+                placed++;
+                BUILT.add(b);
+            }
         }
         if (placed > 0) p.getWorld().playSound(centre, Sound.BLOCK_STONE_PLACE, SoundCategory.PLAYERS, 1f, 0.8f);
     }
@@ -91,9 +113,9 @@ public record WallItemEffect(int width, int height, double distance, boolean dia
         return out;
     }
 
-    /** Whether the wall fills this block: empty (passable, not a cobweb) and nobody standing in it. */
+    /** Whether the wall fills this block: air only (never grass, cobwebs, carpets...) and nobody standing in it. */
     static boolean fillable(Block b) {
-        return b.isPassable() && b.getType() != Material.COBWEB && !occupied(b);
+        return b.getType().isAir() && !occupied(b);
     }
 
     /** A player (or other living entity) inside that block. */

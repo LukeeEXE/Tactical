@@ -1,14 +1,14 @@
 # Tether, siphon, trail, revive, mimic and mirage (see shots.yml for every effect type and ITEMS.md for details).
 # Sell them in a kit's shop: give: { item: <id> }.
-schema-version: 19
+schema-version: 20
 items:
   tethering_throwable_potion:
     type: throwable_potion
     material: potion
     name: "<white>Throwable Potion of Tethering"
     description:
-      - "Opponents in <white>3 blocks</white> are leashed where it hit"
-      - "them for <white><duration></white>: past <white>4 blocks</white> they are pulled back."
+      - "Opponents in <white>3 blocks</white> are dragged to where it"
+      - "burst for <white><duration></white>, never more than <white>4 blocks</white> away."
     radius: 3
     effects:
       - { type: tethering, duration-ticks: 60, radius: 4 }

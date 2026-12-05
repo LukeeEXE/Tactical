@@ -33,6 +33,7 @@ public final class ItemEffects {
         register("revive", ReviveItemEffect::parse);
         register("pocket_wall", WallItemEffect::parse);
         register("heal", HealItemEffect::parse);
+        register("regeneration", RegenerationItemEffect::parse);
     }
 
     private ItemEffects() {

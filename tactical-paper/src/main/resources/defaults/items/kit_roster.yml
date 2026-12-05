@@ -1,6 +1,6 @@
 # Items of the kit roster (Duelist / Strategist / Guardian kits) that no other file defines with these values.
 # Durations: 20 ticks = 1 s. See shots.yml for every effect type.
-schema-version: 19
+schema-version: 20
 items:
   # ---------------------------------------------------------------- shots
   resistance_shot:
@@ -32,11 +32,11 @@ items:
     material: bricks
     name: "<white>Pocket Wall"
     description:
-      - "A <white>3x3</white> wall of construction blocks appears"
-      - "<white>2 blocks</white> in front of you."
+      - "A <white>5x4</white> wall of construction blocks appears"
+      - "<white>2 blocks</white> in front of you (fills air only)."
     trail: false
     effects:
-      - { type: pocket_wall, width: 3, height: 3, distance: 2, diagonal: true }
+      - { type: pocket_wall, width: 5, height: 4, distance: 2, diagonal: true }
   # ---------------------------------------------------------------- drinkable / vanilla thrown
   jump_boost_ii_potion:
     type: potion
@@ -122,22 +122,23 @@ items:
     material: potion
     name: "<white>Timed Throwable Potion of Tethering"
     description:
-      - "Opponents in the burst are leashed where it hit"
-      - "them for <white><duration></white>: past <white>4 blocks</white> they are pulled back."
+      - "Opponents in the burst are dragged to its centre"
+      - "for <white><duration></white> and cannot get more than <white>4 blocks</white> away."
     effects:
       - { type: tethering, duration-ticks: 60, radius: 4 }
   # ---------------------------------------------------------------- pulsing
   regeneration_pulsing_potion:
     type: pulsing_potion
     material: potion
-    name: "<white>Pulsing Potion of Regeneration II"
+    name: "<white>Pulsing Potion of Regeneration"
     description:
-      - "Pulses <white>5</white> times on teammates nearby: <white>1</white> heart"
-      - "each, <white>5</white> hearts in total."
-    pulses: 5
+      - "Pulses <white>3</white> times on teammates nearby, each a slow"
+      - "regeneration: <white>4</white> hearts if you stay in all 3."
+    pulses: 3
+    pulse-ticks: 40
     intensity: 1.0
     effects:
-      - { type: heal, hearts: 1 }
+      - { type: regeneration, hearts: 1.333, duration-ticks: 80 }
   harming_pulsing_potion:
     type: pulsing_potion
     material: potion
@@ -209,8 +210,8 @@ items:
     material: potion
     name: "<white>Stationary Potion of Tethering"
     description:
-      - "Place it: leashes opponents nearby for <white><duration></white>"
-      - "when one comes close."
+      - "Place it: when an opponent comes close, everyone"
+      - "nearby is dragged to it for <white><duration></white>."
     radius: 5
     effects:
       - { type: tethering, duration-ticks: 60, radius: 4 }

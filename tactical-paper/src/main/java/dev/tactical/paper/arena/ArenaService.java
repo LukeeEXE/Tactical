@@ -485,6 +485,36 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
     }
 
     /** Map geometry is protected in match instances; only player blocks ({@link Placeables}) come and go. */
+    private static final org.bukkit.NamespacedKey WALL_MINING = new org.bukkit.NamespacedKey("tactical", "pocket_wall_mining");
+
+    /** Mining a pocket wall block is slower ({@link dev.tactical.paper.item.WallItemEffect#MINING_TIME}); any other block: normal. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onStartMining(org.bukkit.event.block.BlockDamageEvent e) {
+        wallMining(e.getPlayer(), !e.isCancelled() && dev.tactical.paper.item.WallItemEffect.isWallBlock(e.getBlock()));
+    }
+
+    @EventHandler
+    public void onStopMining(org.bukkit.event.block.BlockDamageAbortEvent e) {
+        wallMining(e.getPlayer(), false);
+    }
+
+    private static void wallMining(Player p, boolean slower) {
+        var attr = p.getAttribute(org.bukkit.attribute.Attribute.BLOCK_BREAK_SPEED);
+        if (attr == null) return;
+        boolean has = attr.getModifier(WALL_MINING) != null;
+        if (slower == has) return;
+        if (has) attr.removeModifier(WALL_MINING);
+        else attr.addTransientModifier(new org.bukkit.attribute.AttributeModifier(WALL_MINING,
+                1.0 / dev.tactical.paper.item.WallItemEffect.MINING_TIME - 1.0,
+                org.bukkit.attribute.AttributeModifier.Operation.MULTIPLY_SCALAR_1));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onBroken(BlockBreakEvent e) {
+        wallMining(e.getPlayer(), false);
+        if (!e.isCancelled()) dev.tactical.paper.item.WallItemEffect.forget(e.getBlock());
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
         if (MapWorlds.isInstance(e.getBlock().getWorld()) && !placeables.handleBreak(e)) e.setCancelled(true);

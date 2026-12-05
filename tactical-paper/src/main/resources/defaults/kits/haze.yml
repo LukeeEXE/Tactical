@@ -3,7 +3,7 @@
 # shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
 #   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
 #   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
-schema-version: 11
+schema-version: 12
 id: "haze"
 name: "Haze"
 description: "Smokes the site shut."
@@ -13,15 +13,15 @@ icon:
   material: gray_dye         # placeholder icon (no kit art yet)
 base-kit:
   - { slot: 0, item: wooden_dagger }
-  - { slot: 1, material: iron_pickaxe, enchantments: { efficiency: 2 } }
+  - { slot: 1, material: wooden_pickaxe }
   - { slot: 2, item: slowness_smoking_timed_throwable_potion_10s, amount: 2 }
   - { slot: 4, material: bow }
   - { slot: 8, material: arrow, amount: 4 }
 shop:
   rules: { single-melee: true, single-ranged: true }
   melee:
-    stone_dagger: { name: "Stone Dagger", price: 500, max: 1, give: { item: stone_dagger } }
-    wooden_sword: { name: "Wooden Sword", price: 800, max: 1, give: { material: wooden_sword } }
+    stone_dagger: { name: "Stone Dagger", price: 800, max: 1, give: { item: stone_dagger } }
+    wooden_sword: { name: "Wooden Sword", price: 500, max: 1, give: { material: wooden_sword } }
     knockback_wooden_sword: { name: "Wooden Sword (Knockback I)", price: 1200, max: 1, give: { item: knockback_wooden_sword } }
     wooden_axe: { name: "Wooden Axe", price: 1600, max: 1, give: { material: wooden_axe } }
     stone_sword: { name: "Stone Sword", price: 3000, max: 1, give: { material: stone_sword } }
@@ -33,7 +33,7 @@ shop:
     punch_bow: { name: "Punch Bow", price: 400, max: 1, give: { item: punch_bow } }
     crossbow: { name: "Crossbow", price: 1600, max: 1, give: { item: light_crossbow } }
     multishot_crossbow: { name: "Multishot Crossbow", price: 2000, max: 1, give: { item: multishot_crossbow } }
-    compound_crossbow: { name: "Compound Crossbow", price: 1500, max: 1, give: { item: compound_crossbow } }
+    compound_crossbow: { name: "Compound Crossbow", price: 2400, max: 1, give: { item: compound_crossbow } }
     long_bow: { name: "Longbow", price: 3000, max: 1, give: { item: long_bow } }
   absorption:
     absorption_1: { name: "2 Absorption Hearts", price: 400, absorption: { hearts: 2 }, model: "tactical:absorption_1" }
