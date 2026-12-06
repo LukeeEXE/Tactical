@@ -878,7 +878,9 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 
 ### Minimap (test)
 - **Layouts:** generated per map from its template world.
-  - Every block column is scanned for floors a player can stand on (two blocks of headroom; barriers and structure voids count as walls). The floor is flooded from the spawns (steps up of 1, drops of up to 4), so only reachable places show.
+  - Every block column is scanned for floors a player can stand on (two blocks of headroom; barriers and structure voids count as walls). The floor is flooded from the spawns (steps up of 1 only with room to jump, i.e. 3 open blocks above; drops of up to 4), so only reachable places show.
+  - Roofs and ceilings never count as floor: their tops are out of reach. A map without spawns uses only the lowest floor in each column.
+  - Tested by building a roofed room, a roofed tunnel and a floating canopy in testarena: the room and tunnel show as floor with walls, and no roof or canopy top shows.
   - Drawn north-up in an outline style: grey floor, light outline along every wall, bomb sites tinted with their letter, on a translucent backdrop, at most 84 px on the longest side.
   - Files: `resourcepack/minimap/generated/<map>.png` plus `.properties` (origin, scale). Redone when the map's `updatedAt` changes (at startup) or with `/minimap regen [map]`.
   - A hand-drawn `resourcepack/minimap/<map>.png` (north up, covering the map bounds exactly) replaces it.

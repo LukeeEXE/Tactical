@@ -262,7 +262,9 @@ public final class MinimapService implements Service {
         }
 
         private void finish() throws IOException {
-            // flood the floor from the spawns: steps up of 1 block, drops of up to 4
+            // flood the floor from the spawns: steps up of 1 block (only with room to jump: 3 open blocks above), drops of
+            // up to 4. Roofs and ceilings are never reached this way (their tops are 4+ blocks above the floor under
+            // them), so they never show.
             Set<Long> seen = new HashSet<>();
             Deque<long[]> queue = new ArrayDeque<>();
             List<SpawnPoint> starts = new ArrayList<>(def.attackerSpawns());
@@ -284,14 +286,21 @@ public final class MinimapService implements Service {
                     int nx = x + d[0], nz = z + d[1];
                     if (nx < 0 || nz < 0 || nx >= width || nz >= depth) continue;
                     int nc = nz * width + nx;
-                    for (int ny : stands[nc]) if (ny - y <= 1 && y - ny <= 4) visit(seen, queue, nc, ny);
+                    for (int ny : stands[nc]) {
+                        if (ny - y > 1 || y - ny > 4) continue;
+                        if (ny - y == 1 && !open(world.getBlockAt(minX + x, y + 3, minZ + z))) continue; // no room to jump
+                        visit(seen, queue, nc, ny);
+                    }
                 }
             }
             boolean[] floor = new boolean[width * depth];
             char[] site = new char[width * depth];
             for (int col = 0; col < stands.length; col++) {
-                for (int y : stands[col]) {
-                    if (anyStart && !seen.contains(key(col, y))) continue;
+                int[] ys = stands[col];
+                for (int k = 0; k < ys.length; k++) {
+                    int y = ys[k];
+                    // reachable from the spawns; without spawns yet, only the lowest floor of each column (never a roof)
+                    if (anyStart ? !seen.contains(key(col, y)) : k != ys.length - 1) continue;
                     floor[col] = true;
                     double wx = minX + col % width + 0.5, wz = minZ + col / width + 0.5;
                     for (BombSite s : def.sites().values()) {
