@@ -310,7 +310,8 @@ public final class MinimapService implements Service {
                     }
                 }
             }
-            MinimapRenderer.Result r = MinimapRenderer.render(new MinimapRenderer.Grid(minX, minZ, width, depth, floor, site), MAX_SIZE);
+            MinimapRenderer.Result r = MinimapRenderer.render(new MinimapRenderer.Grid(minX, minZ, width, depth, floor, site), MAX_SIZE,
+                    letterFont());
             Path gen = dir().resolve("generated");
             Files.createDirectories(gen);
             ImageIO.write(r.image(), "png", gen.resolve(def.id() + ".png").toFile());
@@ -332,6 +333,18 @@ public final class MinimapService implements Service {
 
         private void visit(Set<Long> seen, Deque<long[]> queue, int col, int y) {
             if (seen.add(key(col, y))) queue.add(new long[]{col, y});
+        }
+    }
+
+    /** Pinch (resourcepack/fonts/pinch.ttf) at its native 7 px, for the site letters; null: the built-in letters. */
+    private java.awt.Font letterFont() {
+        Path ttf = pack.sourceRoot().resolve("fonts").resolve("pinch.ttf");
+        if (!Files.exists(ttf)) return null;
+        try {
+            return java.awt.Font.createFont(java.awt.Font.TRUETYPE_FONT, ttf.toFile()).deriveFont(7f);
+        } catch (Exception ex) {
+            log.log(Level.WARNING, "[minimap] cannot read " + ttf + ": built-in letters", ex);
+            return null;
         }
     }
 
@@ -414,15 +427,19 @@ public final class MinimapService implements Service {
         return b.build().shadowColor(ShadowColor.none());
     }
 
-    /** Inline head (8 px) on a 10 px plate in {@code color}, centred on the player; the head itself is not tinted. */
+    /**
+     * The player's head, drawn 5 px (an 8 px inline head shrunk by the pack's text shader: colour index 14) on a 7 px
+     * plate in {@code color}, centred on the player; the head itself is not tinted.
+     */
     private static void head(TextComponent.Builder b, Entry e, Player p, int color) {
         int cx = e.px(p.getLocation().getX()), cy = e.py(p.getLocation().getZ());
-        if (cx < -5 || cy < -5 || cx > e.width() + 5 || cy > e.height() + 5) return; // off the map
-        int px = Math.max(0, cx - PackBuilder.MINIMAP_PLATE_W / 2), py = Math.max(0, Math.min(255, cy - PackBuilder.MINIMAP_PLATE_W / 2));
+        int half = PackBuilder.MINIMAP_PLATE_W / 2;
+        if (cx < -half || cy < -half || cx > e.width() + half || cy > e.height() + half) return; // off the map
+        int px = Math.max(0, cx - half), py = Math.max(0, Math.min(255, cy - half));
         glyph(b, PackBuilder.MINIMAP_PLATE, PackBuilder.MINIMAP_PLATE_W, color, px, py);
         int hx = px + 1, hy = Math.min(255, py + 2); // inline heads sit 1 px higher than glyphs (rows -1..6)
         b.append(TextOffsets.space(hx));
-        b.append(dev.tactical.paper.hud.Heads.text(p.getUniqueId(), p.getName()).color(TextColor.color((15 << 4) | 5, 0xBB, hy)));
+        b.append(dev.tactical.paper.hud.Heads.text(p.getUniqueId(), p.getName()).color(TextColor.color((14 << 4) | 5, 0xBB, hy)));
         b.append(TextOffsets.space(-hx - HEAD_ADVANCE));
     }
 

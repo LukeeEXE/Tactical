@@ -104,7 +104,9 @@ public final class PackBuilder {
             MINIMAP_PLATE = '\uE8F3', MINIMAP_PING = '\uE8F4';
     /** Glyph widths (the drawn image, advance = width + 1). The plate goes behind an 8 px inline player head. */
     public static final int MINIMAP_DOT_W = 3, MINIMAP_ENEMY_W = 5, MINIMAP_BOMB_W = 3, MINIMAP_ARROW_W = 5,
-            MINIMAP_PLATE_W = 10, MINIMAP_PING_W = 5;
+            MINIMAP_PLATE_W = 7, MINIMAP_PING_W = 5;
+    /** How many px the text shader takes off a minimap head (inline heads are 8 px: drawn 5 px). */
+    public static final int MINIMAP_HEAD_SHRINK = 3;
 
     public PackBuilder smoothGlow(boolean on) {
         this.smoothGlow = on;
@@ -1099,9 +1101,9 @@ public final class PackBuilder {
         files.put("assets/tactical/textures/minimap/bomb.png", canvas8(new String[]{"###", "#.#", "###"}));
         add.accept("bomb", new Object[]{MINIMAP_BOMB, 8});
         // the plate behind a player's head (team colour, or yellow for you) and a Q ping marker
-        files.put("assets/tactical/textures/minimap/plate.png", canvas8(new String[]{".########.", "##########", "##########",
-                "##########", "##########", "##########", "##########", "##########", "##########", ".########."}));
-        add.accept("plate", new Object[]{MINIMAP_PLATE, 10});
+        files.put("assets/tactical/textures/minimap/plate.png", canvas8(new String[]{".#####.", "#######", "#######",
+                "#######", "#######", "#######", ".#####."}));
+        add.accept("plate", new Object[]{MINIMAP_PLATE, 8});
         files.put("assets/tactical/textures/minimap/ping.png", canvas8(new String[]{"..#..", ".###.", "#####", ".###.", "..#.."}));
         add.accept("ping", new Object[]{MINIMAP_PING, 8});
         String[][] arrows = { // 0 south (down), then clockwise as seen from above: SW, W, NW, N, NE, E, SE
@@ -1182,6 +1184,7 @@ public final class PackBuilder {
             byte[] src = bundled("pack/shaders/core/" + name);
             if (name.equals("text.vsh")) src = new String(src, java.nio.charset.StandardCharsets.UTF_8)
                     .replace("%MINIMAP_X%", MINIMAP_X + ".0").replace("%MINIMAP_Y%", MINIMAP_Y + ".0")
+                    .replace("%MINIMAP_HEAD_SHRINK%", MINIMAP_HEAD_SHRINK + ".0")
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8);
             files.put("assets/minecraft/shaders/core/" + name, src);
         }

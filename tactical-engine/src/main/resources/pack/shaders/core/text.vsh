@@ -38,6 +38,9 @@ const float ROW_STEP = 12.0;  // 10 px box + 2 px gap
 const float MINIMAP_X = %MINIMAP_X%;
 const float MINIMAP_Y = %MINIMAP_Y%;
 const float MINIMAP_LINE_Y = 60.0;
+// colour index 14: a player head (8 px), shrunk by MINIMAP_HEAD_SHRINK px towards its top-left corner (glyph quads
+// are drawn top-left, bottom-left, bottom-right, top-right) and not tinted
+const float MINIMAP_HEAD_SHRINK = %MINIMAP_HEAD_SHRINK%;
 
 void main() {
     vec3 pos = Position;
@@ -51,6 +54,11 @@ void main() {
         pos.x += MINIMAP_X - floor(guiWidth * 0.5);
         pos.y += MINIMAP_Y - MINIMAP_LINE_Y + float(c.b);
         int idx = c.r >> 4;
+        if (idx == 14) {
+            int corner = gl_VertexIndex % 4;
+            if (corner == 1 || corner == 2) pos.y -= MINIMAP_HEAD_SHRINK;
+            if (corner == 2 || corner == 3) pos.x -= MINIMAP_HEAD_SHRINK;
+        }
         vec3 rgb = vec3(1.0);
         if (idx == 0) rgb = vec3(1.0, 0.89, 0.36);       // you
         else if (idx == 1) rgb = vec3(1.0, 0.42, 0.42);  // team A

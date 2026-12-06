@@ -51,6 +51,14 @@ public final class MinimapRenderer {
 
     /** Draws the grid, scaled so its longest side is at most {@code maxSize} pixels (never enlarged). */
     public static Result render(Grid g, int maxSize) {
+        return render(g, maxSize, null);
+    }
+
+    /**
+     * Same, with the site letters in {@code letterFont} (a pixel TTF such as Pinch at its native size; drawn without
+     * smoothing), or the built-in 3x5 letters when null.
+     */
+    public static Result render(Grid g, int maxSize, java.awt.Font letterFont) {
         double scale = Math.min(1.0, (double) maxSize / Math.max(1, Math.max(g.width(), g.depth())));
         int w = Math.max(1, (int) Math.ceil(g.width() * scale)), h = Math.max(1, (int) Math.ceil(g.depth() * scale));
         // downsample: a pixel is floor if ANY of its blocks is (thin corridors survive)
@@ -91,7 +99,9 @@ public final class MinimapRenderer {
         for (char letter = 'A'; letter <= 'Z'; letter++) {
             long sx = 0, sy = 0, n = 0;
             for (int i = 0; i < site.length; i++) if (site[i] == letter) { sx += i % w; sy += i / w; n++; }
-            if (n > 0) drawLetter(img, letter, (int) (sx / n) + PAD - 1, (int) (sy / n) + PAD - 2);
+            if (n == 0) continue;
+            int cx = (int) (sx / n) + PAD, cy = (int) (sy / n) + PAD;
+            if (letterFont == null || !drawFontLetter(img, letterFont, letter, cx, cy)) drawLetter(img, letter, cx - 1, cy - 2);
         }
         return new Result(img, g.originX(), g.originZ(), scale, PAD);
     }
@@ -104,6 +114,35 @@ public final class MinimapRenderer {
             }
         }
         return false;
+    }
+
+    /** A letter in a TTF, crisp (no smoothing), white with a dark shadow, centred on (cx, cy). False if it has no ink. */
+    private static boolean drawFontLetter(BufferedImage img, java.awt.Font font, char letter, int cx, int cy) {
+        BufferedImage tmp = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = tmp.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_OFF);
+        g.setRenderingHint(java.awt.RenderingHints.KEY_FRACTIONALMETRICS, java.awt.RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
+        g.setFont(font);
+        g.setColor(java.awt.Color.WHITE);
+        g.drawString(String.valueOf(letter), 8, 20);
+        g.dispose();
+        int x0 = 32, y0 = 32, x1 = -1, y1 = -1;
+        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+            if ((tmp.getRGB(x, y) >>> 24) < 128) continue;
+            x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+        if (x1 < 0) return false;
+        int w = x1 - x0 + 1, h = y1 - y0 + 1, ox = cx - w / 2, oy = cy - h / 2;
+        for (int pass = 0; pass < 2; pass++) {
+            int color = pass == 0 ? LETTER_SHADOW : LETTER, off = pass == 0 ? 1 : 0;
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+                if ((tmp.getRGB(x0 + x, y0 + y) >>> 24) < 128) continue;
+                int px = ox + x + off, py = oy + y + off;
+                if (px >= 0 && py >= 0 && px < img.getWidth() && py < img.getHeight()) img.setRGB(px, py, color);
+            }
+        }
+        return true;
     }
 
     private static final String[][] LETTERS = {

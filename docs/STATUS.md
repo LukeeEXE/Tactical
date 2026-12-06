@@ -882,6 +882,7 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
   - Roofs and ceilings never count as floor: their tops are out of reach. A map without spawns uses only the lowest floor in each column.
   - Tested by building a roofed room, a roofed tunnel and a floating canopy in testarena: the room and tunnel show as floor with walls, and no roof or canopy top shows.
   - Drawn north-up in an outline style: grey floor, light outline along every wall, bomb sites tinted with their letter, on a translucent backdrop, at most 84 px on the longest side.
+  - Site letters are in Pinch (`resourcepack/fonts/pinch.ttf`, at its native 7 px, crisp, with a shadow); without that font, the built-in 3x5 letters are used.
   - Files: `resourcepack/minimap/generated/<map>.png` plus `.properties` (origin, scale). Redone when the map's `updatedAt` changes (at startup) or with `/minimap regen [map]`.
   - A hand-drawn `resourcepack/minimap/<map>.png` (north up, covering the map bounds exactly) replaces it.
   - Renderer: engine `minimap/MinimapRenderer` (unit-tested).
@@ -889,7 +890,7 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
   - It is drawn in GUI pixels, so it follows the GUI scale.
   - red >> 4 picks the colour (you, team A, team B, bomb, map); blue is the y offset.
   - Position constants: `PackBuilder.MINIMAP_X / MINIMAP_Y`.
-- **Shown:** every player is their own small player head (8 px) on a 10 px plate. Facing is not shown.
+- **Shown:** every player is their own small player head, 5 px, on a 7 px plate. The 8 px inline head is shrunk by the text shader (colour index 14 pulls the quad's right and bottom corners in by 3 px; quads are drawn top-left, bottom-left, bottom-right, top-right). Facing is not shown.
   - you: yellow plate, drawn on top;
   - alive teammates: plate in their team colour;
   - opponents, only while revealed (seeking) or glowing: plate in their team colour;
