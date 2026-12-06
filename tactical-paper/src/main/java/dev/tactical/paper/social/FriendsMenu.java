@@ -131,7 +131,7 @@ final class FriendsMenu extends Menu {
             if (st != PlayerCard.State.OFFLINE) lore.add(PlayerCard.left("to invite to your party"));
         } else {
             if (st == PlayerCard.State.PLAYING) lore.add(PlayerCard.left("to spectate"));
-            if (st != PlayerCard.State.OFFLINE) lore.add(PlayerCard.right("to invite to your party"));
+            lore.add(PlayerCard.right("to view their profile"));
         }
         lore.add(PlayerCard.shiftRight("to remove from friends"));
         return lore;
@@ -211,7 +211,7 @@ final class FriendsMenu extends Menu {
             viewer.closeInventory();
             ctx.spectate().spectate(viewer, f.id());
         } else if (click == ClickType.RIGHT) {
-            friends.inviteToParty(viewer, f);
+            dev.tactical.paper.profile.ProfileUi.open(viewer, f.id()); // their profile (party invite is on it)
         }
     }
 }

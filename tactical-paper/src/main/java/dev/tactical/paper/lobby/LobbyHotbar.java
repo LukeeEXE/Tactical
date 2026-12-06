@@ -34,18 +34,18 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * Lobby hotbar: slot 1 opens the Play menu, slot 2 the friends list, slot 9 (only while queued) leaves the queue.
+ * Lobby hotbar: slot 1 opens the Play menu, slot 2 the friends list, slot 3 your profile, slot 9 (only while queued) leaves the queue.
  * The items cannot be moved, dropped or swapped, and are only there for players in the lobby (not in a match, not
  * spectating, not in creative / spectator mode such as map builders).
  */
 public final class LobbyHotbar implements Service, Listener {
 
-    public static final int PLAY_SLOT = 0, FRIENDS_SLOT = 1, LEAVE_SLOT = 8;
+    public static final int PLAY_SLOT = 0, FRIENDS_SLOT = 1, PROFILE_SLOT = 2, LEAVE_SLOT = 8;
     private static final NamespacedKey KEY = new NamespacedKey("tactical", "lobby_item");
 
     /** What the items do (set before enable). */
     public record Actions(Predicate<UUID> inLobby, Predicate<UUID> queued, Consumer<Player> play, Consumer<Player> friends,
-                          Consumer<Player> leave) {
+                          Consumer<Player> profile, Consumer<Player> leave) {
     }
 
     private final Plugin plugin;
@@ -91,6 +91,14 @@ public final class LobbyHotbar implements Service, Listener {
     private static final ItemStack LEAVE = item("leave", Material.BARRIER, Key.key("minecraft", "barrier"),
             "Leave queue", NamedTextColor.RED, "Right-click to leave the queue");
 
+    /** The profile item: the player's own head. */
+    private static ItemStack profileItem(Player p) {
+        ItemStack i = item("profile", Material.PLAYER_HEAD, Key.key("tactical", "player_head"), "Profile", NamedTextColor.GOLD,
+                "Right-click to open your profile");
+        i.setData(DataComponentTypes.PROFILE, io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile(p.getPlayerProfile()));
+        return i;
+    }
+
     private static String idOf(ItemStack i) {
         if (i == null || !i.hasItemMeta()) return null;
         return i.getItemMeta().getPersistentDataContainer().get(KEY, PersistentDataType.STRING);
@@ -103,6 +111,7 @@ public final class LobbyHotbar implements Service, Listener {
 
     private void sync() {
         for (Player p : Bukkit.getOnlinePlayers()) {
+            if (dev.tactical.paper.profile.ProfileUi.viewing(p.getUniqueId())) continue; // inventory put aside for the screen
             if (!eligible(p)) {
                 strip(p);
                 continue;
@@ -110,6 +119,7 @@ public final class LobbyHotbar implements Service, Listener {
             PlayerInventory inv = p.getInventory();
             place(inv, PLAY_SLOT, PLAY, "play");
             place(inv, FRIENDS_SLOT, FRIENDS, "friends");
+            if (!"profile".equals(idOf(inv.getItem(PROFILE_SLOT)))) place(inv, PROFILE_SLOT, profileItem(p), "profile");
             if (actions.queued().test(p.getUniqueId())) place(inv, LEAVE_SLOT, LEAVE, "leave");
             else if ("leave".equals(idOf(inv.getItem(LEAVE_SLOT)))) inv.setItem(LEAVE_SLOT, null);
         }
@@ -130,6 +140,7 @@ public final class LobbyHotbar implements Service, Listener {
         switch (id) {
             case "play" -> actions.play().accept(p);
             case "friends" -> actions.friends().accept(p);
+            case "profile" -> actions.profile().accept(p);
             case "leave" -> actions.leave().accept(p);
             default -> { }
         }

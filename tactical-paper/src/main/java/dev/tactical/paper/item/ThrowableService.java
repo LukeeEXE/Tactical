@@ -537,6 +537,9 @@ public final class ThrowableService implements Listener {
     /** Lets the arena allow this projectile before the round goes live (stationary potions are placed in the buy phase). */
     public static final org.bukkit.NamespacedKey STATIONARY_TOSS = new org.bukkit.NamespacedKey("tactical", "stationary_toss");
 
+    /** A gentle lob (a throwable potion flies at {@link #THROW_SPEED}): it lands a few blocks away. */
+    private static final double STATIONARY_THROW_SPEED = 0.6;
+
     /** Right-click: thrown like a splash potion; it is placed where it comes down ({@link #onTossLanded}). */
     private void throwStationary(Player p, ItemDefinition d, ItemStack item) {
         Long last = lastThrow.get(p.getUniqueId());
@@ -546,7 +549,7 @@ public final class ThrowableService implements Listener {
                 && t.def().throwable().stationary().detonatable())) return; // one detonatable at a time, also in the air
         ItemStack look = item.clone();
         look.setAmount(1);
-        Snowball ball = p.launchProjectile(Snowball.class, p.getLocation().getDirection().multiply(THROW_SPEED * 0.8),
+        Snowball ball = p.launchProjectile(Snowball.class, p.getLocation().getDirection().multiply(STATIONARY_THROW_SPEED),
                 b -> b.getPersistentDataContainer().set(STATIONARY_TOSS, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1));
         if (!ball.isValid()) return;
         ball.setItem(look);
@@ -640,11 +643,11 @@ public final class ThrowableService implements Listener {
             pl.charges = d.throwable().stationary().charges();
             deployed.put(p.getUniqueId(), pl);
         }
-        Bukkit.getScheduler().runTaskLater(plugin, () -> { // up the arc, tumbling
+        Bukkit.getScheduler().runTaskLater(plugin, () -> { // up the arc
             if (!display.isValid()) return;
             display.setInterpolationDelay(0);
             display.setInterpolationDuration(4);
-            display.setTransformation(new org.bukkit.util.Transformation(mid, new org.joml.Quaternionf().rotateY(yaw).rotateX((float) Math.PI),
+            display.setTransformation(new org.bukkit.util.Transformation(mid, new org.joml.Quaternionf().rotateY(yaw), // upright: no flip
                     new org.joml.Vector3f(0.85f, 0.85f, 0.85f), new org.joml.Quaternionf()));
         }, 2L);
         Bukkit.getScheduler().runTaskLater(plugin, () -> { // down onto the block, upright

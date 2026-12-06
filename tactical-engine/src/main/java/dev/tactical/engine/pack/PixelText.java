@@ -91,6 +91,42 @@ final class PixelText {
         return HudGlyphs.png(img);
     }
 
+    private static final String[][] DIGITS = {
+            {"###", "#.#", "#.#", "#.#", "###"}, {".#.", "##.", ".#.", ".#.", "###"}, {"###", "..#", "###", "#..", "###"},
+            {"###", "..#", ".##", "..#", "###"}, {"#.#", "#.#", "###", "..#", "..#"}, {"###", "#..", "###", "..#", "###"},
+            {"###", "#..", "###", "#.#", "###"}, {"###", "..#", ".#.", ".#.", ".#."}, {"###", "#.#", "###", "#.#", "###"},
+            {"###", "#.#", "###", "..#", "###"}};
+
+    /** A number in 3x5 digits drawn {@code scale} times larger (white, dark shadow), centred on a w x h image. */
+    static byte[] number(int n, int scale, int w, int h) throws IOException {
+        return number(n, scale, scale, w, h);
+    }
+
+    /** Same, {@code sx} times wider and {@code sy} times taller. */
+    static byte[] number(int n, int sx, int sy, int w, int h) throws IOException {
+        String t = String.valueOf(n);
+        int scale = Math.max(sx, sy);
+        int tw = (t.length() * 4 - 1) * sx, th = 5 * sy;
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        int x0 = Math.max(0, (w - tw) / 2), y0 = Math.max(0, (h - th) / 2);
+        for (int pass = 0; pass < 2; pass++) {
+            int color = pass == 0 ? 0xFF101012 : 0xFFFFFFFF, off = pass == 0 ? scale / 2 + 1 : 0;
+            for (int i = 0; i < t.length(); i++) {
+                String[] g = DIGITS[t.charAt(i) - '0'];
+                for (int r = 0; r < 5; r++) {
+                    for (int c = 0; c < 3; c++) {
+                        if (g[r].charAt(c) != '#') continue;
+                        for (int dy = 0; dy < sy; dy++) for (int dx = 0; dx < sx; dx++) {
+                            int px = x0 + (i * 4 + c) * sx + dx + (pass == 0 ? 1 : 0), py = y0 + r * sy + dy + off;
+                            if (px < w && py < h) img.setRGB(px, py, color);
+                        }
+                    }
+                }
+            }
+        }
+        return HudGlyphs.png(img);
+    }
+
     /** One line of pixel capitals (scale 1, dark shadow) centred on a transparent w x h image. */
     static byte[] label(String text, int w, int h, int argb) throws IOException {
         String t = text.toUpperCase(Locale.ROOT);

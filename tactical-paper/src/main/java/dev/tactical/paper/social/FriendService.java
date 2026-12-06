@@ -504,12 +504,12 @@ public final class FriendService implements Service, Listener {
     }
 
     /** Sends a friend request (as {@code /friend add}). */
-    void sendRequest(Player p, String targetName) {
+    public void sendRequest(Player p, String targetName) {
         add(p, targetName);
     }
 
     /** Whether {@code from} has a pending friend request to {@code to}. */
-    boolean requested(UUID from, UUID to) {
+    public boolean requested(UUID from, UUID to) {
         return requests.getOrDefault(to, Map.of()).containsKey(from);
     }
 

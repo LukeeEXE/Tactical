@@ -4,10 +4,12 @@
 
 # The words and phrases the filter looks for (separately for chat and voice chat) are in word-lists.yml.
 
-# What a filter hit does, per channel (chat and voice count separately): the first time a warning and a mute of
-# first-mute-minutes; any time after that a permanent mute (staff can lift it with /unmute).
+# What a filter hit in VOICE chat does (a hit in text chat only stops that message, with the reason). Staff can lift
+# mutes with /unmute.
 punishments:
-  first-mute-minutes: 15
+  # one step per offense, in order; the last step repeats. "warn": a warning the player must acknowledge by typing
+  # /acknowledge <code> (muted in chat and voice until they do); a duration (30m, 6h, 1d, 1w) or "perm": a mute.
+  ladder: [warn, warn, 6h, 1d, 1w, perm]
 
 chat:
   # at most this many messages in this many seconds

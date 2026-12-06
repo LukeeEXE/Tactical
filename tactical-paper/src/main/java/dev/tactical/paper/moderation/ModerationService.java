@@ -209,6 +209,11 @@ public final class ModerationService implements Service, Listener {
      * {@code warn} list. Call on the main thread for voice; chat may call it from the chat thread.
      */
     public void onFilterHit(UUID player, String name, Channel ch, WordFilter.Match hit) {
+        if (ch == Channel.CHAT) { // chat: the message is simply not sent, with the reason; never an offense or a mute
+            Player p = Bukkit.getPlayer(player);
+            if (p != null) deny(p, "Your message was not sent: " + reasonText(hit.category()) + ".");
+            return;
+        }
         if (lists(ch).action(hit.category()) == Action.MUTE) {
             punish(player, name, ch, hit.category());
             return;
@@ -218,8 +223,65 @@ public final class ModerationService implements Service, Listener {
         deny(p, ch == Channel.CHAT ? "Watch your language: that message was not sent." : "Watch your language in voice chat.");
     }
 
+    /** "racist language is not allowed" style reason for a filter category. */
+    static String reasonText(String category) {
+        return switch (category.toLowerCase(Locale.ROOT)) {
+            case "racial" -> "racist language is not allowed";
+            case "homophobic" -> "homophobic language is not allowed";
+            case "sexist" -> "sexist language is not allowed";
+            default -> "that language is not allowed (" + category + ")";
+        };
+    }
+
     public YamlConfiguration settings() {
         return settings;
+    }
+
+    // ------------------------------------------------------------------ warnings (acknowledged with a code)
+
+    /** Unacknowledged warnings: player -> the code they have to type. Muted in chat and voice until then. */
+    private final Map<UUID, String> pendingWarning = new ConcurrentHashMap<>();
+    private static final String CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // no I / O (look like 1 / 0)
+
+    private static String newCode() {
+        java.security.SecureRandom r = new java.security.SecureRandom();
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 6; i++) b.append(CODE_LETTERS.charAt(r.nextInt(CODE_LETTERS.length())));
+        return b.toString();
+    }
+
+    private void tellWarning(Player p, String code, String category) {
+        p.sendMessage(ChatStyle.line(HudGlyphs.CHAT_WARNING_RED, NamedTextColor.RED, Component.text()
+                .append(Component.text("Warning: " + reasonText(category) + ". You are muted until you acknowledge this warning: type ",
+                        NamedTextColor.RED))
+                .append(Component.text("/acknowledge " + code, NamedTextColor.WHITE))
+                .build()));
+    }
+
+    /** /acknowledge <code>: the pending warning is acknowledged and the mute it carries ends. */
+    private void acknowledge(Player p, String typed) {
+        String code = pendingWarning.get(p.getUniqueId());
+        if (code == null) {
+            p.sendMessage(Component.text("You have no warning to acknowledge.", NamedTextColor.GRAY));
+            return;
+        }
+        if (!code.equalsIgnoreCase(typed.trim())) {
+            deny(p, "That is not the code. Type /acknowledge " + code + ".");
+            return;
+        }
+        pendingWarning.remove(p.getUniqueId());
+        long now = System.currentTimeMillis();
+        UUID id = p.getUniqueId();
+        db.async(c -> {
+            try (PreparedStatement ps = c.prepareStatement("UPDATE warnings SET acknowledged_at = ? WHERE uuid = ? AND acknowledged_at IS NULL")) {
+                ps.setLong(1, now);
+                ps.setString(2, id.toString());
+                return ps.executeUpdate();
+            }
+        });
+        p.sendMessage(ChatStyle.line(HudGlyphs.CHAT_CHECK, NamedTextColor.GREEN, Component.text(
+                "Warning acknowledged: you can talk again. The next offenses lead to longer mutes.", NamedTextColor.GREEN)));
+        audit.record(p, "WARNING_ACK", id.toString(), "");
     }
 
     Path root() {
@@ -229,6 +291,7 @@ public final class ModerationService implements Service, Listener {
     // ------------------------------------------------------------------ mutes
 
     public Optional<Mute> muted(UUID player, Channel channel) {
+        if (pendingWarning.containsKey(player)) return Optional.of(new Mute(null, "unacknowledged warning"));
         EnumMap<Channel, Mute> m = mutes.get(player);
         Mute mute = m == null ? null : m.get(channel);
         return mute != null && mute.active(System.currentTimeMillis()) ? Optional.of(mute) : Optional.empty();
@@ -252,6 +315,7 @@ public final class ModerationService implements Service, Listener {
     public void onQuit(PlayerQuitEvent e) {
         UUID id = e.getPlayer().getUniqueId();
         mutes.remove(id);
+        pendingWarning.remove(id);
         recent.remove(id);
         lastMessage.remove(id);
         lastMessageAt.remove(id);
@@ -280,6 +344,20 @@ public final class ModerationService implements Service, Listener {
         }).thenAccept(m -> {
             if (Bukkit.getPlayer(id) != null) mutes.put(id, m);
         });
+        db.async(c -> {
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT code, category FROM warnings WHERE uuid = ? AND acknowledged_at IS NULL ORDER BY created_at DESC LIMIT 1")) {
+                ps.setString(1, id.toString());
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() ? new String[]{rs.getString(1), rs.getString(2)} : null;
+                }
+            }
+        }).thenAcceptAsync(w -> {
+            Player p = Bukkit.getPlayer(id);
+            if (w == null || p == null) return;
+            pendingWarning.put(id, w[0]);
+            tellWarning(p, w[0], w[1]);
+        }, r -> Bukkit.getScheduler().runTask(plugin, r));
     }
 
     /** Adds a mute ({@code minutes} null = permanent) by {@code staff} (null = automatic). */
@@ -315,14 +393,38 @@ public final class ModerationService implements Service, Listener {
         return s >= 3600 ? String.format("for %dh %02dm", s / 3600, s / 60 % 60) : String.format("for %dm %02ds", s / 60, s % 60);
     }
 
+    /** The punishment for each offense in turn (the last repeats): "warn", a duration ("6h", "1d", "7d", "30m") or "perm". */
+    private List<String> ladder() {
+        List<String> l = settings.getStringList("punishments.ladder");
+        return l.isEmpty() ? List.of("warn", "warn", "6h", "1d", "7d", "perm") : l;
+    }
+
+    /** Minutes of a ladder step ("6h" -> 360), null for "perm", -1 for "warn" or anything unreadable. */
+    static Long stepMinutes(String step) {
+        String s = step.trim().toLowerCase(Locale.ROOT);
+        if (s.equals("perm") || s.equals("permanent")) return null;
+        try {
+            long n = Long.parseLong(s.substring(0, s.length() - 1));
+            return switch (s.charAt(s.length() - 1)) {
+                case 'm' -> n;
+                case 'h' -> n * 60;
+                case 'd' -> n * 60 * 24;
+                case 'w' -> n * 60 * 24 * 7;
+                default -> -1L;
+            };
+        } catch (RuntimeException ex) {
+            return -1L;
+        }
+    }
+
     /**
-     * A filter hit: logged (category only), then the first offense in that channel gets a warning and a temporary mute,
-     * any later one a permanent mute. Staff are told.
+     * A filter hit (voice chat): logged (category only), then the next step of the ladder ({@code punishments.ladder}):
+     * by default two warnings (muted until acknowledged with /acknowledge and a code), then muted for 6 hours, a day,
+     * a week, and for good. Staff are told.
      */
     public void punish(UUID player, String name, Channel ch, String category) {
         if (!punishing.add(player)) return;
         long now = System.currentTimeMillis();
-        int firstMinutes = Math.max(1, settings.getInt("punishments.first-mute-minutes", 15));
         db.transaction(c -> {
             int before;
             try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM offenses WHERE uuid = ? AND channel = ?")) {
@@ -341,16 +443,38 @@ public final class ModerationService implements Service, Listener {
             }
             return before;
         }).thenAcceptAsync(before -> {
-            Long minutes = before == 0 ? Long.valueOf(firstMinutes) : null;
-            String reason = "Filter: " + category + (minutes == null ? " (repeat offense)" : "");
-            addMute(player, ch, minutes, reason, null).whenComplete((v, t) -> punishing.remove(player));
+            List<String> ladder = ladder();
+            String step = ladder.get(Math.min(before, ladder.size() - 1));
+            Long minutes = stepMinutes(step);
             Player p = Bukkit.getPlayer(player);
             String where = ch == Channel.CHAT ? "chat" : "voice chat";
+            if (minutes != null && minutes < 0) { // a warning: muted everywhere until acknowledged
+                String code = newCode();
+                pendingWarning.put(player, code);
+                db.async(c -> {
+                    try (PreparedStatement ps = c.prepareStatement(
+                            "INSERT INTO warnings (uuid, channel, category, code, created_at) VALUES (?, ?, ?, ?, ?)")) {
+                        ps.setString(1, player.toString());
+                        ps.setString(2, ch.id());
+                        ps.setString(3, category);
+                        ps.setString(4, code);
+                        ps.setLong(5, now);
+                        return ps.executeUpdate();
+                    }
+                }).whenComplete((v, t) -> punishing.remove(player));
+                if (p != null) {
+                    tellWarning(p, code, category);
+                    p.playSound(p, org.bukkit.Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
+                }
+                staffNotice(Component.text(name + " was warned in " + where + " (filter: " + category + ", offense " + (before + 1) + ")", NamedTextColor.GOLD));
+                audit.record(Bukkit.getConsoleSender(), "AUTO_WARN", player.toString(), "channel=" + ch.id() + " category=" + category);
+                return;
+            }
+            String reason = "Filter: " + category + " (offense " + (before + 1) + ")";
+            addMute(player, ch, minutes, reason, null).whenComplete((v, t) -> punishing.remove(player));
             if (p != null) {
                 p.sendMessage(ChatStyle.line(HudGlyphs.CHAT_WARNING_RED, NamedTextColor.RED, Component.text(
-                        (minutes != null ? "Warning: " : "") + "racist, homophobic and sexist language is not allowed. You are muted in "
-                                + where + " " + describe(minutes) + "." + (minutes != null ? " Next time it is permanent." : ""),
-                        NamedTextColor.RED)));
+                        reasonText(category) + ". You are muted in " + where + " " + describe(minutes) + ".", NamedTextColor.RED)));
                 p.playSound(p, org.bukkit.Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
             }
             staffNotice(Component.text(name + " was muted in " + where + " " + describe(minutes) + " (filter: " + category + ")", NamedTextColor.GOLD));
@@ -374,6 +498,11 @@ public final class ModerationService implements Service, Listener {
     /** Returns true (and tells the player why) when the message may not be sent. */
     private boolean blocks(Player p, String text, boolean spamCheck) {
         UUID id = p.getUniqueId();
+        String pending = pendingWarning.get(id);
+        if (pending != null) {
+            deny(p, "You are muted until you acknowledge your warning: type /acknowledge " + pending + ".");
+            return true;
+        }
         Optional<Mute> m = muted(id, Channel.CHAT);
         if (m.isPresent()) {
             deny(p, "You are muted in chat " + remaining(m.get()) + ".");
@@ -619,6 +748,12 @@ public final class ModerationService implements Service, Listener {
                     return 1;
                 }))
                 .build();
-        return List.of(mute, unmute, mutes, moderation);
+        LiteralCommandNode<CommandSourceStack> ack = Commands.literal("acknowledge")
+                .then(Commands.argument("code", StringArgumentType.word()).executes(ctx -> {
+                    if (ctx.getSource().getSender() instanceof Player p) acknowledge(p, StringArgumentType.getString(ctx, "code"));
+                    return 1;
+                }))
+                .build();
+        return List.of(mute, unmute, mutes, moderation, ack);
     }
 }

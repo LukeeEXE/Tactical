@@ -88,11 +88,19 @@ public final class TacticalPlugin extends JavaPlugin {
         dev.tactical.paper.social.PartyService parties = services.register(dev.tactical.paper.social.PartyService.class,
                 new dev.tactical.paper.social.PartyService(this, matches, queue, ignores, menus));
         parties.wire(friends, spectate);
+        dev.tactical.paper.profile.ProfileService profiles = services.register(dev.tactical.paper.profile.ProfileService.class,
+                new dev.tactical.paper.profile.ProfileService(this, config.root(), db, getLogger()));
+        dev.tactical.paper.profile.ProfileUi profileUi = services.register(dev.tactical.paper.profile.ProfileUi.class,
+                new dev.tactical.paper.profile.ProfileUi(this, profiles, menus,
+                        id -> matches.matchOf(id).isEmpty() && !spectate.isSpectating(id), players::findByName));
+        profileUi.setActions(new dev.tactical.paper.profile.ProfileActions(
+                id -> matches.matchOf(id).isPresent() || queue.entryOf(id).isPresent(),
+                friends::areFriends, parties::invite, friends::sendRequest, menus::refresh));
         services.register(dev.tactical.paper.lobby.LobbyHotbar.class, new dev.tactical.paper.lobby.LobbyHotbar(this)).setActions(
                 new dev.tactical.paper.lobby.LobbyHotbar.Actions(
                         id -> matches.matchOf(id).isEmpty() && !spectate.isSpectating(id),
                         id -> queue.entryOf(id).isPresent(),
-                        queue::openMenu, friends::openMenu,
+                        queue::openMenu, friends::openMenu, p -> profileUi.openProfile(p, p.getUniqueId()),
                         p -> {
                             if (!queue.leave(p)) p.sendMessage(net.kyori.adventure.text.Component.text("You are not in a queue.",
                                     net.kyori.adventure.text.format.NamedTextColor.RED));
@@ -155,10 +163,19 @@ public final class TacticalPlugin extends JavaPlugin {
             }
             event.registrar().register(spectate.command(friends::areFriends), "Spectate a friend's match, or leave");
             event.registrar().register(parties.command(), "Parties: menu, invite, accept, deny, leave, kick, disband, teleport", List.of("p"));
+            for (var node : profileUi.commands()) event.registrar().register(node, switch (node.getLiteral()) {
+                case "profile" -> "Open your profile, or another player's";
+                case "title" -> "Your titles: list, equip; give / take (admins)";
+                case "rank" -> "Set a player's rank (admins)";
+                case "region" -> "Set your region (shown on your profile)";
+                case "discord" -> "Link or unlink your Discord account";
+                default -> "Reload profiles.yml (admins)";
+            });
             for (var node : moderation.commands()) event.registrar().register(node, switch (node.getLiteral()) {
                 case "mute" -> "Mute a player in chat and/or voice chat (staff)";
                 case "unmute" -> "Lift a player's mute (staff)";
                 case "moderation" -> "Reload the moderation config and word lists (staff)";
+                case "acknowledge" -> "Acknowledge a moderation warning with its code";
                 default -> "A player's offenses and mutes (staff)";
             });
             for (var node : reports.commands()) event.registrar().register(node, node.getLiteral().equals("report")

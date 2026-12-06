@@ -401,6 +401,13 @@ public final class PackBuilder {
     public static final char GUI_FRIENDS_HEADER = '\uED20', GUI_FRIENDS_BODY = '\uED21', GUI_FRIENDS_FOOTER = '\uED22';
     /** Party menu panel (5 player boxes, the leader's red, and 2 button boxes); header and footer are the friends ones. */
     public static final char GUI_PARTY_BODY = '\uED23';
+    /** Profile screen: the 200x110 card and the 212x65 footer with three button boxes. */
+    public static final char GUI_PROFILE_BODY = '\uED40', GUI_PROFILE_FOOTER = '\uED41';
+    /** Titles and ranks bundled with the plugin (title art: pack/profile/title_<id>_small.png and _title.png). */
+    public static final List<String> BUNDLED_TITLES = List.of("beta", "festive");
+    public static final List<String> BUNDLED_RANKS = List.of("staff");
+    /** Levels drawn as numbers on the profile (tactical:profile_level_<n>); higher levels show the highest. */
+    public static final int PROFILE_MAX_LEVEL_ICON = 200;
     /** Friends menu slider: the thumb item model is tactical:friends_thumb_&lt;0..FRIENDS_THUMB_TRAVEL&gt; (px down the track). */
     public static final int FRIENDS_THUMB_TRAVEL = 53;
     public static final char GUI_KIT_HEADER = '\uED10', GUI_KIT_BODY = '\uED11', GUI_KIT_FOOTER = '\uED12', GUI_KIT_ICON = '\uED13';
@@ -649,8 +656,10 @@ public final class PackBuilder {
                 new G("friends_header", GUI_FRIENDS_HEADER, 30, 31), new G("friends_body", GUI_FRIENDS_BODY, -1, 120),
                 new G("friends_footer", GUI_FRIENDS_FOOTER, -121, 17),
                 new G("play_body", GUI_PLAY_BODY, -1, 120), new G("play_footer", GUI_PLAY_FOOTER, -121, 17),
-                new G("play_icon", GUI_PLAY_ICON, 24, 24), new G("party_body", GUI_PARTY_BODY, -1, 120))) {
-            byte[] png = bundled("pack/gui/" + (g.name().equals("play_icon") ? "arrow_right" : g.name()) + ".png");
+                new G("play_icon", GUI_PLAY_ICON, 24, 24), new G("party_body", GUI_PARTY_BODY, -1, 120),
+                new G("profile_body", GUI_PROFILE_BODY, -1, 110), new G("profile_footer", GUI_PROFILE_FOOTER, -111, 65))) {
+            byte[] png = g.name().startsWith("profile_") ? bundled("pack/profile/" + g.name() + ".png")
+                    : bundled("pack/gui/" + (g.name().equals("play_icon") ? "arrow_right" : g.name()) + ".png");
             if (g.name().equals("shop_icon") || g.name().equals("kit_icon") || g.name().equals("play_icon")) { // icon on a 16x24 canvas (a glyph may not rise above its height)
                 java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
                 java.awt.image.BufferedImage tall = new java.awt.image.BufferedImage(16, 24, java.awt.image.BufferedImage.TYPE_INT_ARGB);
@@ -684,6 +693,7 @@ public final class PackBuilder {
         for (int i = 1; i <= 3; i++) menuItem(files, "absorption_" + i, bundled("pack/gui/absorption_" + i + ".png"), null);
         flatIcon(files, "shop_confirm", bundled("pack/gui/shop_confirm.png"));
         generateFriendsItems(files);
+        generateProfileItems(files);
         generatePlayItems(files, sourceRoot, modes);
         // Party menu buttons (CONFIRM-style, filling the 52x17 button boxes) and the lobby hotbar's friends item.
         byte[] confirm = bundled("pack/gui/shop_confirm.png");
@@ -1001,6 +1011,39 @@ public final class PackBuilder {
             byte[] logo = custom != null && Files.isRegularFile(custom) ? Files.readAllBytes(custom) : PixelText.logo(m.getValue());
             bigIcon(files, "mode_logo_" + m.getKey(), centred(logo));
         }
+    }
+
+    /**
+     * Profile screen items: the status / Discord / region / playtime icons, the weapon skin slot outlines, the title
+     * badges (52x16, drawn 1:1 across three slots like the CONFIRM button), the footer buttons, the level as a number,
+     * and the player's head drawn three slots tall (the 3x3 head box).
+     */
+    private static void generateProfileItems(Map<String, byte[]> files) throws IOException {
+        for (String s : List.of("online", "busy", "discord", "region", "playtime", "button_party", "button_trade")) {
+            menuItem(files, "profile_" + s, bundled("pack/profile/" + s + ".png"), null);
+        }
+        menuItem(files, "profile_button_friend", bundled("pack/gui/kit_icon.png"), null);
+        for (String w : List.of("axe", "bow", "compound", "crossbow", "long_bow", "stone_dagger", "sword")) {
+            menuItem(files, "profile_slot_" + w, bundled("pack/profile/slot_" + w + ".png"), null);
+        }
+        for (String t : BUNDLED_TITLES) {
+            bigIcon(files, "profile_title_" + t, centred(bundled("pack/profile/title_" + t + "_title.png")));
+            menuItem(files, "title_icon_" + t, bundled("pack/profile/title_" + t + "_small.png"), null);
+        }
+        for (String r : BUNDLED_RANKS) menuItem(files, "rank_icon_" + r, bundled("pack/profile/rank_" + r + ".png"), null);
+        for (int n = 1; n <= PROFILE_MAX_LEVEL_ICON; n++) {
+            bigIcon(files, "profile_level_" + n, centred(n < 100 ? PixelText.number(n, 2, 24, 12) // 3 digits: tall and narrow, inside the box
+                    : PixelText.number(n, 1, 2, 24, 12)));
+        }
+        // the head, three slots tall, centred on the middle slot of the 3x3 box
+        String head = new String(bundled("pack/gui/player_head_model.json"), java.nio.charset.StandardCharsets.UTF_8)
+                .replace("\"gui\":{\"translation\":[0.0,7.0,0.0],\"rotation\":[0.0,0.0,0.0],\"scale\":[1.7,1.7,1.7]}",
+                        "\"gui\":{\"translation\":[0.0,13.0,0.0],\"rotation\":[0.0,0.0,0.0],\"scale\":[3.2,3.2,3.2]}");
+        files.put("assets/tactical/models/item/profile_head.json", head.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        files.put("assets/tactical/items/profile_head.json", ("{\"model\":{\"type\":\"minecraft:special\","
+                + "\"base\":\"tactical:item/profile_head\",\"model\":{\"type\":\"minecraft:player_head\"},"
+                + "\"transformation\":{\"left_rotation\":[1,0,0,0],\"right_rotation\":[0,0,0,1],"
+                + "\"scale\":[1,1,1],\"translation\":[0.5,0,0.5]}},\"oversized_in_gui\":true}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     /** The image centred on a transparent 96x96 canvas (cropped if larger). */

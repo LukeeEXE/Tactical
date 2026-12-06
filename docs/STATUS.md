@@ -843,3 +843,35 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
   - the pack contains every variant;
   - a test match runs without errors.
 - **Not tested:** a kill in a client.
+
+### Profiles, ranks, titles, Discord; moderation v2
+- **Moderation:** a chat message with a filtered word is not sent, and the player is told why; there is no offense or mute. Voice chat follows `punishments.ladder` (default `[warn, warn, 6h, 1d, 1w, perm]`):
+  - a warning mutes the player in chat and voice until they type `/acknowledge <code>` (6 random letters, kept across relogs; table `warnings`);
+  - later offenses mute them for the step's time, the last one permanently.
+- **Stationary / detonatable potions** are lobbed at speed 0.6 (was 1.2) and land upright (no flip).
+- **Ranks and titles** (`profile/profile.yml`, DB `profiles`, `owned_titles`):
+  - **Ranks:** a small icon (`/rank set`, or by permission). The bundled `staff` rank is placeholder art drawn here.
+  - **Titles:** collectables. The Beta title (everyone owns it) and the Festive title (`/title give`). An equipped title shows as its small icon in chat and name tags, as its badge on the profile, and colours the name (Beta `#6F80FF`, Festive `#FA6857`).
+  - Players switch titles on their profile or with `/title equip`.
+- **Chat:** `<rank><title><name>: <message>` in the lobby; `[Team]` / `[All]` + `<rank><title><name>` in matches, where the name keeps its team colour.
+- **Lobby name tags:** two lines over the head, like the health bars: rank + title icons + name, and "Level N" under it. They are hidden from yourself and while sneaking, and replace the vanilla tag in the lobby.
+- **Profile screen:** opened from the lobby item (slot 3, your head), `/profile [player]`, right-clicking a player in the lobby, or right-clicking a friend. It has:
+  - the wide header and the profile card, with the head three slots tall in the 3x3 box;
+  - level (as a number texture), the ranked slot (empty for now) and status (online / busy);
+  - the title badge across three slots;
+  - Discord, region (with ping) and playtime;
+  - 10 weapon skin slots (dagger, sword and crossbow outlines reused);
+  - a footer with invite to party, add friend and trade (trading is not built yet).
+
+  On your own profile:
+  - clicking the badge switches title;
+  - clicking the region switches region (`/region <id>`);
+  - the head and weapon slots say no hats or skins have been released yet.
+- **Discord linking** (`/discord link`): Discord's own approval page (OAuth2, scope `identify`), with a small built-in web listener for the redirect. It stays off until `discord.enabled` and an application's client id, secret and redirect URL are set.
+- **Verified on the server:**
+  - migration V6;
+  - profile.yml loads (2 titles, 1 rank, 6 regions);
+  - every command is registered;
+  - the pack has every profile asset;
+  - a layout mock-up built from the pack textures and the menu's slot math puts every icon in its box and the footer buttons on their recesses.
+- **Not tested in a client:** everything visual; Discord linking (no application configured).

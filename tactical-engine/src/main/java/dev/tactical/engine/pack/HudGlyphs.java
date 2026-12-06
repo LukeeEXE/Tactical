@@ -75,6 +75,8 @@ public final class HudGlyphs {
     /** Tooltip icons of the pulsing and stationary potions (bottle + liquid overlay tinted in the item colour). */
     public static final char LORE_PULSING = '\uE26B', LORE_PULSING_OVERLAY = '\uE26C', LORE_STATIONARY = '\uE26D',
             LORE_STATIONARY_OVERLAY = '\uE26E', LORE_DETONATABLE = '\uE273', LORE_DETONATABLE_OVERLAY = '\uE274';
+    /** Title and rank icons for chat and name tags (drawn 7 px tall, like the other chat icons). */
+    public static final char TITLE_BETA = '\uE290', TITLE_FESTIVE = '\uE291', RANK_STAFF = '\uE292';
     /** Kill feed: how a player was eliminated (melee, ranged, utility, fall / void). */
     public static final char FEED_MELEE = '\uE26F', FEED_RANGED = '\uE270', FEED_UTILITY = '\uE271', FEED_FALL = '\uE272';
     /** Mouse icons on the second line of the spectator panel (action bar). */
@@ -221,6 +223,9 @@ public final class HudGlyphs {
                 image("feed_utility", FEED_UTILITY, Slot.CHAT, "pack/hud/feed/utility.png"),
                 image("feed_fall", FEED_FALL, Slot.CHAT, "pack/hud/feed/fall.png"),
                 image("chat_player", CHAT_PLAYER, Slot.CHAT, "pack/gui/kit_icon.png"),
+                image("title_beta", TITLE_BETA, Slot.CHAT, "pack/profile/title_beta_small.png"),
+                image("title_festive", TITLE_FESTIVE, Slot.CHAT, "pack/profile/title_festive_small.png"),
+                image("rank_staff", RANK_STAFF, Slot.CHAT, "pack/profile/rank_staff.png"),
                 image("chat_check", CHAT_CHECK, Slot.CHAT, "pack/hud/chat_tick_small.png"),
                 image("chat_warning_aqua", CHAT_WARNING_AQUA, Slot.CHAT, "pack/hud/chat_warning_aqua.png"),
                 image("chat_warning_red", CHAT_WARNING_RED, Slot.CHAT, "pack/hud/chat_warning_red.png"),

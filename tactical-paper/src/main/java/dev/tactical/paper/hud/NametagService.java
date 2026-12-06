@@ -53,7 +53,16 @@ public final class NametagService implements Service, Listener {
     private final MatchService matches;
     private final DamageMemory damage;
     private final Map<UUID, Tag> tags = new HashMap<>();
+    /** Lobby name tags: [0] the top line (rank, title, name), [1] the line under it (level). */
+    private final Map<UUID, TextDisplay[]> lobbyTags = new HashMap<>();
+    private final Map<UUID, Component[]> lobbyShown = new HashMap<>();
     private BukkitTask task;
+
+    /**
+     * The two lobby name tag lines of a player ({@code [top, bottom]}), or null to keep the vanilla name tag. Set by
+     * the profile service: rank + title icons and the name, and "Level N".
+     */
+    public static volatile java.util.function.Function<Player, Component[]> lobbyLines = p -> null;
 
     private static final class Tag {
         final TextDisplay name;
@@ -100,6 +109,9 @@ public final class NametagService implements Service, Listener {
         HandlerList.unregisterAll(damage);
         for (Tag t : tags.values()) t.remove();
         tags.clear();
+        for (TextDisplay[] l : lobbyTags.values()) for (TextDisplay d : l) if (d.isValid()) d.remove();
+        lobbyTags.clear();
+        lobbyShown.clear();
         var board = Bukkit.getScoreboardManager().getMainScoreboard();
         for (String n : new String[]{TEAM, TEAM_PREFIX + "a", TEAM_PREFIX + "b", TEAM_PREFIX + "lobby"}) {
             Team team = board.getTeam(n);
@@ -199,8 +211,9 @@ public final class NametagService implements Service, Listener {
             e.getValue().remove();
             it.remove();
         }
-        // players outside matches: the no-collision lobby team (keeps their vanilla name tag)
+        // players outside matches: the no-collision lobby team; their name tag is drawn by two text lines
         Team lobby = lobbyTeam();
+        tickLobbyTags(inTeams);
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (inTeams.contains(p.getName())) {
                 if (lobby.hasEntry(p.getName())) lobby.removeEntry(p.getName());
@@ -214,6 +227,50 @@ public final class NametagService implements Service, Listener {
             for (String entry : new HashSet<>(st.getEntries())) {
                 if (!inTeams.contains(entry) && EXTRA_ENTRIES.get(entry) != id) st.removeEntry(entry);
             }
+        }
+    }
+
+    /** Lobby players: two text lines over the head (hidden from themselves, empty while sneaking). */
+    private void tickLobbyTags(Set<String> inMatch) {
+        Set<UUID> keep = new HashSet<>();
+        Team lobby = lobbyTeam();
+        boolean custom = false;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (inMatch.contains(p.getName()) || p.getGameMode() == GameMode.SPECTATOR || p.isDead()) continue;
+            Component[] lines = lobbyLines.apply(p);
+            if (lines == null) continue;
+            custom = true;
+            keep.add(p.getUniqueId());
+            TextDisplay[] d = lobbyTags.get(p.getUniqueId());
+            if (d == null || !d[0].isValid() || !d[1].isValid() || !d[0].getWorld().equals(p.getWorld())) {
+                if (d != null) for (TextDisplay x : d) if (x.isValid()) x.remove();
+                d = new TextDisplay[]{display(p, 0.58f, Color.fromARGB(0x40000000)), display(p, 0.3f, Color.fromARGB(0x40000000))};
+                for (TextDisplay x : d) {
+                    x.setVisibleByDefault(true);
+                    p.hideEntity(plugin, x); // never your own
+                }
+                lobbyTags.put(p.getUniqueId(), d);
+                lobbyShown.remove(p.getUniqueId());
+            }
+            for (TextDisplay x : d) if (!p.getPassengers().contains(x)) p.addPassenger(x);
+            Component[] want = p.isSneaking() ? new Component[]{Component.empty(), Component.empty()} : lines;
+            Component[] had = lobbyShown.get(p.getUniqueId());
+            if (had == null || !had[0].equals(want[0]) || !had[1].equals(want[1])) {
+                d[0].text(want[0]);
+                d[1].text(want[1]);
+                d[0].setBackgroundColor(Color.fromARGB(p.isSneaking() ? 0 : 0x40000000));
+                d[1].setBackgroundColor(Color.fromARGB(p.isSneaking() ? 0 : 0x40000000));
+                lobbyShown.put(p.getUniqueId(), want);
+            }
+        }
+        lobby.setOption(Team.Option.NAME_TAG_VISIBILITY, custom ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS);
+        Iterator<Map.Entry<UUID, TextDisplay[]>> it = lobbyTags.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, TextDisplay[]> e = it.next();
+            if (keep.contains(e.getKey())) continue;
+            for (TextDisplay x : e.getValue()) if (x.isValid()) x.remove();
+            lobbyShown.remove(e.getKey());
+            it.remove();
         }
     }
 

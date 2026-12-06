@@ -41,9 +41,15 @@ public final class MatchChat implements Listener {
         GameMatch m = matches.matchOf(sender.getUniqueId()).orElse(null);
         MatchMember me = m == null ? null : m.member(sender.getUniqueId()).orElse(null);
         if (me == null) {
-            // lobby chat: players in a match do not get it
+            // lobby chat: players in a match do not get it; <rank><title><name>: <message>
             e.viewers().removeIf(a -> a instanceof Player p && (matches.matchOf(p.getUniqueId()).isPresent()
                     || ignores.test(p.getUniqueId(), sender.getUniqueId())));
+            Component lobbyLine = Component.text()
+                    .append(nameOf(sender.getUniqueId(), sender.getName(), null))
+                    .append(Component.text(": ", NamedTextColor.GRAY))
+                    .append(e.message().colorIfAbsent(NamedTextColor.WHITE))
+                    .build();
+            e.renderer(ChatRenderer.viewerUnaware((source, name, msg) -> lobbyLine));
             return;
         }
         String plain = PlainTextComponentSerializer.plainText().serialize(e.message());
@@ -56,7 +62,7 @@ public final class MatchChat implements Listener {
             if (ignores.test(p.getUniqueId(), sender.getUniqueId())) continue;
             if (all || (other != null && other.team() == me.team())) e.viewers().add(p);
         }
-        Component line = format(me, sender.getName(), message, all);
+        Component line = format(me, sender.getUniqueId(), sender.getName(), message, all);
         e.renderer(ChatRenderer.viewerUnaware((source, name, msg) -> line));
     }
 
@@ -72,7 +78,7 @@ public final class MatchChat implements Listener {
                         p.sendMessage(Component.text("You are not in a match.", NamedTextColor.RED));
                         return 0;
                     }
-                    Component line = format(me, p.getName(), Component.text(StringArgumentType.getString(ctx, "message")), true);
+                    Component line = format(me, p.getUniqueId(), p.getName(), Component.text(StringArgumentType.getString(ctx, "message")), true);
                     for (Player t : m.onlinePlayers()) if (!ignores.test(t.getUniqueId(), p.getUniqueId())) t.sendMessage(line);
                     Bukkit.getConsoleSender().sendMessage(line);
                     return 1;
@@ -80,11 +86,19 @@ public final class MatchChat implements Listener {
                 .build();
     }
 
-    private static Component format(MatchMember me, String name, Component message, boolean all) {
+    /** {@code <rank><title><name>}: the name in its title's colour, or in {@code teamColor} inside a match. */
+    private static Component nameOf(java.util.UUID id, String name, net.kyori.adventure.text.format.TextColor teamColor) {
+        var profiles = dev.tactical.paper.profile.ProfileService.get().orElse(null);
+        if (profiles == null) return Component.text(name, teamColor == null ? NamedTextColor.WHITE : teamColor);
+        return Component.text().append(profiles.prefix(id))
+                .append(Component.text(name, teamColor != null ? teamColor : profiles.nameColor(id))).build();
+    }
+
+    private static Component format(MatchMember me, java.util.UUID id, String name, Component message, boolean all) {
         var color = TeamStyle.color(me.team());
         return Component.text()
                 .append(all ? Component.text("[All] ", NamedTextColor.GRAY) : Component.text("[Team] ", color))
-                .append(Component.text(name, color))
+                .append(nameOf(id, name, color))
                 .append(Component.text(": ", NamedTextColor.GRAY))
                 .append(message.colorIfAbsent(NamedTextColor.WHITE))
                 .build();

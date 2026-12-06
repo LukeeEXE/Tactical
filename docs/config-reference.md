@@ -164,3 +164,14 @@ A category can also be a plain list (action `mute`). Reload with `/moderation re
 - `modes/*.yml` `bomb.detonation-kill-radius`: 15 by default; the blast spreads out over 2 s.
 - Item effect `regeneration`: `hearts`, `duration-ticks`.
 - Item effect `pocket_wall`: defaults width 5, height 4.
+
+## profile/profile.yml
+| Key | Meaning |
+|---|---|
+| `ranks.<id>` | `name`, `icon` (bundled rank art: `staff`), `permission` (players with it get the rank unless one is set with /rank set). |
+| `titles.<id>` | `name`, `icon` (bundled title art: `beta`, `festive`), `name-color` (hex), `everyone` (true: every player owns it). |
+| `regions.<id>` | The shown name of a region players can pick. |
+| `discord.*` | `enabled`, `client-id`, `client-secret`, `redirect-url` (must reach `port` on this server; set the same URL as the OAuth2 redirect of your Discord application), `port`. |
+
+## moderation/moderation.yml (changed)
+`punishments.ladder`: one step per voice-chat offense; the last step repeats. `warn` means muted until `/acknowledge <code>`; otherwise a duration (`30m`, `6h`, `1d`, `1w`) or `perm`. Chat filter hits only block the message.

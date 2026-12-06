@@ -1,0 +1,33 @@
+# Player profiles: ranks, titles, regions and Discord linking. Reload with /profileadmin reload (or a restart).
+#
+# Ranks: a small icon before the name showing a player's status. Given with /rank set <player> <rank>, or to everyone
+# with the rank's permission. icon: bundled rank art (available: staff).
+ranks:
+  staff: { name: "Staff", icon: staff, permission: tactical.rank.staff }
+
+# Titles: collectables. The equipped title shows as a small icon before the name (chat, name tags), as its badge on
+# the profile, and colours the name. icon: bundled title art (available: beta, festive). everyone: true = every
+# player owns it; others are given with /title give <player> <title>.
+titles:
+  beta: { name: "Beta", icon: beta, name-color: "#6F80FF", everyone: true }
+  festive: { name: "Festive", icon: festive, name-color: "#FA6857" }
+
+# Regions players can put on their profile (id: shown name). The profile shows their ping next to it.
+regions:
+  eu: "Europe"
+  na-east: "North America (East)"
+  na-west: "North America (West)"
+  sa: "South America"
+  asia: "Asia"
+  oce: "Oceania"
+
+# Linking a Discord account (/discord link): the player opens a Discord login page and approves; Discord sends them
+# back to this server, which reads their account id and name (nothing else). Needs a Discord application
+# (discord.com/developers/applications): its client id and secret, and its OAuth2 redirect set to redirect-url, which
+# must reach this server's web listener on 'port' (open that port, or put it behind your web server).
+discord:
+  enabled: false
+  client-id: ""
+  client-secret: ""
+  redirect-url: "http://your.server.address:8765/discord/callback"
+  port: 8765
