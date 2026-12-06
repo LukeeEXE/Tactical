@@ -253,7 +253,11 @@ public final class ArenaService implements Service, Listener, MatchLifecycleHook
         }
         MatchArena victimArena = arenas.get(m.id());
         if (victimArena != null && victim.getWorld().equals(victimArena.world()) && e.getCause() != EntityDamageEvent.DamageCause.VOID) {
-            WeaponDrops.beforeDeathDrop.accept(victim);
+            try { // nothing here may stop the elimination below (the lethal hit is already cancelled)
+                WeaponDrops.beforeDeathDrop.accept(victim);
+            } catch (RuntimeException ex) {
+                plugin.getLogger().log(java.util.logging.Level.WARNING, "[arena] before-death hook failed", ex);
+            }
             victimArena.weaponDrops().dropFrom(victim); // their melee and ranged weapon stay on the ground
         }
         m.setKillMethod(victim.getUniqueId(), method);

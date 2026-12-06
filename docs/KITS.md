@@ -227,3 +227,6 @@ New items for this roster are in `items/kit_utility.yml`:
 - `seeking_smoking_timed_throwable_potion` (opponents entering the smoke glow for 5 s);
 - `flashing_throwable_potion_3s`, `harming_i_pulsing_potion`;
 - `freezing_stationary_potion_2s`, `constraining_stationary_potion`, `tethering_stationary_potion_4s`.
+
+Kits schema 14: each kit uses its own icon, `tactical:kit_icon_<name>` (charger, initiator, viper, phantom, recon, radiant,
+alchemist, medic, warden, sentinel, shrouder, nullifier), with a locked variant drawn by hand.

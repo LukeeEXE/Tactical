@@ -402,16 +402,23 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
     }
 
     /**
-     * The buy phase and the seconds before a round goes live, in the plant widget's style: "BUY PHASE" / "ROUND 3"
-     * (sudden death: "SUDDEN DEATH") over a bar of the time left. Null in any other phase.
+     * The buy phase and the seconds before a round goes live, in the plant widget's box: just "BUY PHASE" /
+     * "ROUND 3" (sudden death: "SUDDEN DEATH"), no bar. Null in any other phase.
      */
     private Component phaseWidget(MatchFlow f, float timeLeft) {
-        if (f.state() == MatchState.BUY_PHASE) return barWidget("BUY PHASE", timeLeft, -1);
-        if (f.state() == MatchState.ROUND_STARTING) {
-            boolean sd = f.suddenDeath();
-            return barWidget(sd ? "SUDDEN DEATH" : "ROUND " + f.round(), timeLeft, -1);
-        }
+        if (f.state() == MatchState.BUY_PHASE) return labelWidget("BUY PHASE");
+        if (f.state() == MatchState.ROUND_STARTING) return labelWidget(f.suddenDeath() ? "SUDDEN DEATH" : "ROUND " + f.round());
         return null;
+    }
+
+    /** A label in white Pinch on the plant widget's dark box (sized to the label). Zero advance, centred. */
+    private Component labelWidget(String label) {
+        int labelWidth = width(label);
+        int box = labelWidth + 12;
+        return Component.text()
+                .append(HudShapes.centred(HudShapes.rect(HudGlyphs.PROGRESS_BOX, box, "hud_bossbar", NamedTextColor.BLACK), box))
+                .append(HudShapes.centred(HudText.ttf(config.hud().bossbarFont(), -4, Component.text(label, NamedTextColor.WHITE)), labelWidth))
+                .build();
     }
 
     /** A label in white Pinch over a white 20-segment bar ({@code fraction} filled) on a dark box. Zero advance, centred. */

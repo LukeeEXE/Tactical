@@ -3,14 +3,15 @@
 # shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
 #   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
 #   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
-schema-version: 13
+schema-version: 14
 id: "phantom"
 name: "Phantom"
 description: "Unseen until it is too late."
 category: damage          # kit menu row: defense (Guardian), damage (Duelist) or support (Strategist)
 enabled: true
 icon:
-  material: phantom_membrane         # placeholder icon (no kit art yet)
+  material: phantom_membrane
+  model: "tactical:kit_icon_phantom"
 base-kit:
   - { slot: 0, item: wooden_dagger }
   - { slot: 1, material: wooden_pickaxe }

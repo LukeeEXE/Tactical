@@ -828,3 +828,18 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
   - every kit item reference resolves;
   - a test match runs without errors.
 - **Not tested in a client.**
+
+### Fix: players could not be killed; kit icons; buy-phase text
+- **Kill bug:** saving the hotbar layout crashed on an empty hotbar slot (the item key lookup did `item.getType()` on null). Last batch made that save run on a lethal hit, after the hit was cancelled and before the elimination, so the victim stayed alive at half a heart. Fixed:
+  - empty slots are skipped;
+  - the key lookup accepts null;
+  - the pre-death hook is guarded, so nothing there can block an elimination again.
+
+  The same crash is why hotbars "did not save": the round-end save failed whenever a hotbar slot was empty.
+- **Kit icons:** the 12 new kit icons, plus their locked versions, are bundled (`pack/kits/<name>.png`, `locked_<name>.png`). Kits schema 14 points each bundled kit at its icon (`tactical:kit_icon_charger`...); custom kits keep theirs. The grey and selected variants are generated as before.
+- **Buy phase / round boxes:** text only (BUY PHASE / ROUND N / SUDDEN DEATH on the dark box), no bar.
+- **Verified on the server:**
+  - the kit migration 13 -> 14 sets the icons;
+  - the pack contains every variant;
+  - a test match runs without errors.
+- **Not tested:** a kill in a client.

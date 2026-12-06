@@ -3,7 +3,7 @@
 # shop: this kit's own shop. Categories and their places in the shop screen: melee (5, top row), utility (3, middle),
 #   ranged (5, bottom row), absorption (3, right column), arrows (1, bottom right). Entries: name, price, max (how many
 #   a player may carry), and one of give: { material | item, amount }, enchant: { ... }, absorption: { hearts }.
-schema-version: 13
+schema-version: 14
 id: "sentinel"
 name: "Sentinel"
 description: "Traps every way onto the site."
@@ -11,7 +11,7 @@ category: defense          # kit menu row: defense (Guardian), damage (Duelist) 
 enabled: true
 icon:
   material: tripwire_hook
-  model: "tactical:kit_icon_marksman"
+  model: "tactical:kit_icon_sentinel"
 base-kit:
   - { slot: 0, item: wooden_dagger }
   - { slot: 1, material: wooden_pickaxe }

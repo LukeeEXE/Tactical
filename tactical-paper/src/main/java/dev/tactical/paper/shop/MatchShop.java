@@ -764,7 +764,8 @@ public final class MatchShop {
         String[] now = new String[9];
         for (int i = 0; i < 9; i++) {
             ItemStack it = p.getInventory().getItem(i);
-            String k = it == null || it.getType().isAir() ? null : this.keys.keyOf(it);
+            if (it == null || it.getType().isAir()) continue; // empty slot (no key: looking one up would fail)
+            String k = this.keys.keyOf(it);
             now[i] = BOMB_KEY.equals(k) ? null : layoutKey(p.getUniqueId(), it); // the bomb changes hands every round: never part of a layout
         }
         String[] before = layouts.get(p.getUniqueId());

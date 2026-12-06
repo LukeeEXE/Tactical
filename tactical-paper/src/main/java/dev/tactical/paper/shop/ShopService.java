@@ -136,6 +136,7 @@ public final class ShopService implements Service, Listener, MatchLifecycleHook 
     }
 
     String itemKey(org.bukkit.inventory.ItemStack item) {
+        if (item == null) return null;
         if (items != null) {
             var id = items.idOf(item);
             if (id.isPresent()) return "tactical:" + id.get();

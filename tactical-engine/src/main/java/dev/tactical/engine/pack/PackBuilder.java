@@ -415,8 +415,9 @@ public final class PackBuilder {
     /** Kit menu buttons: drawn this many px below their slot (3rd inventory row -> hotbar row). */
     public static final int KIT_BUTTON_DROP = 22;
 
-    public static final List<String> BUNDLED_KIT_ICONS = List.of("bruiser", "tactician", "initiator", "marksman", "recon",
-            "medic", "specialist");
+    public static final List<String> BUNDLED_KIT_ICONS = List.of("charger", "initiator", "viper", "phantom", "recon",
+            "radiant", "alchemist", "medic", "warden", "sentinel", "shrouder", "nullifier",
+            "bruiser", "tactician", "marksman", "specialist"); // (the last four: earlier art, still usable by custom kits)
 
     /** Item models used by menus: {@code tactical:<id>} via the item_model component. */
     public static final String MODEL_SHOP_CONFIRM = "tactical:shop_confirm", MODEL_KIT_LOCK_IN = "tactical:kit_lock_in",

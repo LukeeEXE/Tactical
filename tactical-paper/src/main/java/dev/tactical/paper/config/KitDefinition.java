@@ -44,7 +44,7 @@ public record KitDefinition(String id, String name, String description, boolean 
     }
 
     /**
-     * 13: the renamed roster (Charger, Initiator, Viper, Phantom / Recon, Radiant, Alchemist, Medic / Warden, Sentinel,
+     * 14: every kit has its own icon (kit_icon_<new name>). 13: the renamed roster (Charger, Initiator, Viper, Phantom / Recon, Radiant, Alchemist, Medic / Warden, Sentinel,
      * Shrouder, Nullifier; same kit ids and files) with new free utility and utility shops: every older kit file is
      * replaced by its new default (backed up first). 12: wooden pickaxe, dagger/sword prices swapped, compound crossbow 2400.
      * 11: the Duelist / Strategist / Guardian roster (12 kits; every older kit file is replaced by its new default, or
@@ -52,7 +52,7 @@ public record KitDefinition(String id, String name, String description, boolean 
      * utility about 750 per kit), every kit starts with a wooden dagger, a bow and 4 arrows; 8: iron pickaxe with Efficiency II in every base kit (base-kit items can have enchantments); 7: melee Stone / Great Sword / Wooden Axe + Sharpness I / Knockback II, Punch II, arrows x6, Marksman bow + crossbow; 6: Stone Great Sword, Longbow, Compound Crossbow in the shops; 5: the kit design (base kits and utility shops); 4: the new kit roster (older files are replaced by the bundled defaults, or removed if that kit was retired;
      * either way backed up first).
      */
-    public static final int SCHEMA_VERSION = 13;
+    public static final int SCHEMA_VERSION = 14;
 
     /** Kit files from this version on are migrated in place (keeping prices edited in the kit editor); older ones are replaced. */
     public static final int FIRST_MIGRATABLE = 13;
@@ -76,8 +76,31 @@ public record KitDefinition(String id, String name, String description, boolean 
         return List.copyOf(out);
     }
 
-    /** No in-place migrations yet: every file older than {@link #FIRST_MIGRATABLE} is replaced. */
-    public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = withPlaceholders();
+    /** The kit icon each bundled kit (by id) gets with kits schema 14. */
+    private static final java.util.Map<String, String> ICONS = java.util.Map.ofEntries(java.util.Map.entry("vanguard", "charger"),
+            java.util.Map.entry("blitz", "initiator"), java.util.Map.entry("fang", "viper"), java.util.Map.entry("phantom", "phantom"),
+            java.util.Map.entry("recon", "recon"), java.util.Map.entry("beacon", "radiant"), java.util.Map.entry("alchemist", "alchemist"),
+            java.util.Map.entry("pulse", "medic"), java.util.Map.entry("bastion", "warden"), java.util.Map.entry("sentinel", "sentinel"),
+            java.util.Map.entry("haze", "shrouder"), java.util.Map.entry("null", "nullifier"));
+
+    /** Files older than {@link #FIRST_MIGRATABLE} are replaced; 13 -> 14 gives the bundled kits their own icons. */
+    public static final List<dev.tactical.engine.config.ConfigMigration> MIGRATIONS = withPlaceholders(new dev.tactical.engine.config.ConfigMigration() {
+        @Override
+        public int fromVersion() {
+            return 13;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public void migrate(java.util.Map<String, Object> root) {
+            String icon = ICONS.get(String.valueOf(root.get("id")));
+            if (icon == null) return; // a custom kit: its icon stays
+            java.util.Map<String, Object> ic = root.get("icon") instanceof java.util.Map<?, ?> m
+                    ? (java.util.Map<String, Object>) m : new java.util.LinkedHashMap<>();
+            ic.put("model", "tactical:kit_icon_" + icon);
+            root.put("icon", ic);
+        }
+    });
     public static final Pattern ID = Pattern.compile("[a-z0-9_]{1,32}");
 
     /**
