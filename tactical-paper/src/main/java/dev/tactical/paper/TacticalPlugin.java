@@ -63,6 +63,8 @@ public final class TacticalPlugin extends JavaPlugin {
         services.register(MatchListener.class, new MatchListener(this, matches));
         ArenaService arena = services.register(ArenaService.class, new ArenaService(this, config, maps, matches, lobby, getLogger()));
         PackService pack = services.register(PackService.class, new PackService(this, config, tasks, getLogger()));
+        dev.tactical.paper.minimap.MinimapService minimap = services.register(dev.tactical.paper.minimap.MinimapService.class,
+                new dev.tactical.paper.minimap.MinimapService(this, maps, pack, arena, getLogger()));
         MenuService menus = services.register(MenuService.class, new MenuService(this, getLogger()));
         Icons icons = new Icons(this, config.root().resolve("gui/icons.yml"), getLogger());
         HotbarItems hotbar = new HotbarItems(this, icons);
@@ -163,6 +165,7 @@ public final class TacticalPlugin extends JavaPlugin {
             }
             event.registrar().register(spectate.command(friends::areFriends), "Spectate a friend's match, or leave");
             event.registrar().register(parties.command(), "Parties: menu, invite, accept, deny, leave, kick, disband, teleport", List.of("p"));
+            event.registrar().register(minimap.command(), "Regenerate minimap layouts (admins)");
             for (var node : profileUi.commands()) event.registrar().register(node, switch (node.getLiteral()) {
                 case "profile" -> "Open your profile, or another player's";
                 case "title" -> "Your titles: list, equip; give / take (admins)";

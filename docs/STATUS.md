@@ -875,3 +875,27 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
   - the pack has every profile asset;
   - a layout mock-up built from the pack textures and the menu's slot math puts every icon in its box and the footer buttons on their recesses.
 - **Not tested in a client:** everything visual; Discord linking (no application configured).
+
+### Minimap (test)
+- **Layouts:** generated per map from its template world.
+  - Every block column is scanned for floors a player can stand on (two blocks of headroom; barriers and structure voids count as walls). The floor is flooded from the spawns (steps up of 1, drops of up to 4), so only reachable places show.
+  - Drawn north-up in an outline style: grey floor, light outline along every wall, bomb sites tinted with their letter, on a translucent backdrop, at most 84 px on the longest side.
+  - Files: `resourcepack/minimap/generated/<map>.png` plus `.properties` (origin, scale). Redone when the map's `updatedAt` changes (at startup) or with `/minimap regen [map]`.
+  - A hand-drawn `resourcepack/minimap/<map>.png` (north up, covering the map bounds exactly) replaces it.
+  - Renderer: engine `minimap/MinimapRenderer` (unit-tested).
+- **On screen:** a fourth per-player boss-bar line holds the map glyph plus dots, with no total width. The pack's `text.vsh` recognises the marker colour (red & 15 == 5, green == 0xBB) and moves the glyphs to 44, 6 GUI px from the top-left corner, leaving room left of it for the voice-chat heads.
+  - It is drawn in GUI pixels, so it follows the GUI scale.
+  - red >> 4 picks the colour (you, team A, team B, bomb, map); blue is the y offset.
+  - Position constants: `PackBuilder.MINIMAP_X / MINIMAP_Y`.
+- **Shown:**
+  - you, as an arrow (8 directions);
+  - alive teammates, as dots;
+  - opponents only while revealed (seeking) or glowing;
+  - the planted bomb (everyone) and the dropped bomb (attackers).
+- **Verified:**
+  - generation on testarena (47x47 px);
+  - the 3-lane generator map rendered through the same renderer;
+  - the pack has the font, glyphs and shader;
+  - `text.vsh` compiles (glslangValidator, GUI and world variants);
+  - a test match runs without errors.
+- **Not tested in a client:** the on-screen placement and the dots.

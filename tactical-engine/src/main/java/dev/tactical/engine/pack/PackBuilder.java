@@ -82,6 +82,28 @@ public final class PackBuilder {
         return this;
     }
 
+    /** A map's minimap image and the character that draws it (font {@code tactical:minimap}). */
+    public record Minimap(char glyph, byte[] png) {
+    }
+
+    private Map<String, Minimap> minimaps = Map.of();
+
+    public PackBuilder minimaps(Map<String, Minimap> minimaps) {
+        this.minimaps = Map.copyOf(minimaps);
+        return this;
+    }
+
+    /**
+     * Minimap (font {@code tactical:minimap}): drawn on the fourth boss bar line, moved by the text shader to
+     * {@link #MINIMAP_X}, {@link #MINIMAP_Y} from the screen's top-left (GUI pixels, so it follows the GUI scale), right
+     * of where Simple Voice Chat lists its group's heads. Text colour = marker: red & 15 == 5, green == 0xBB; red >> 4
+     * picks the colour (0 you, 1 team A, 2 team B, 3 the bomb, 15 the map itself), blue is how many pixels down.
+     */
+    public static final int MINIMAP_X = 44, MINIMAP_Y = 6;
+    public static final char MINIMAP_DOT = '\uE8F0', MINIMAP_ENEMY = '\uE8F1', MINIMAP_BOMB = '\uE8F2', MINIMAP_ARROW_0 = '\uE8F8';
+    /** Glyph widths (the drawn image, advance = width + 1). */
+    public static final int MINIMAP_DOT_W = 3, MINIMAP_ENEMY_W = 5, MINIMAP_BOMB_W = 3, MINIMAP_ARROW_W = 5;
+
     public PackBuilder smoothGlow(boolean on) {
         this.smoothGlow = on;
         return this;
@@ -124,6 +146,7 @@ public final class PackBuilder {
         addEffectSounds(files);
         addHealthFont(files);
         generateGui(files, sourceRoot, modes);
+        generateMinimap(files);
         Map<String, byte[]> user = new TreeMap<>();
         readTree(sourceRoot.resolve("assets"), "assets/", user);
         generateBlocks(blocks, knownBlocks, user, files, issues);
@@ -1046,6 +1069,54 @@ public final class PackBuilder {
                 + "\"scale\":[1,1,1],\"translation\":[0.5,0,0.5]}},\"oversized_in_gui\":true}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
+    /** The minimap font: one glyph per map image, plus dots and 8 arrows; every glyph's top is the line's top. */
+    private void generateMinimap(Map<String, byte[]> files) throws IOException {
+        com.google.gson.JsonArray providers = new com.google.gson.JsonArray();
+        java.util.function.BiConsumer<String, Object[]> add = (tex, glyph) -> {
+            JsonObject p = new JsonObject();
+            p.addProperty("type", "bitmap");
+            p.addProperty("file", "tactical:minimap/" + tex + ".png");
+            p.addProperty("ascent", 7);
+            p.addProperty("height", (Integer) glyph[1]);
+            com.google.gson.JsonArray chars = new com.google.gson.JsonArray();
+            chars.add(String.valueOf((char) glyph[0]));
+            p.add("chars", chars);
+            providers.add(p);
+        };
+        for (Map.Entry<String, Minimap> m : minimaps.entrySet()) {
+            java.awt.image.BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(m.getValue().png()));
+            if (img == null) continue;
+            files.put("assets/tactical/textures/minimap/map_" + m.getKey() + ".png", m.getValue().png());
+            add.accept("map_" + m.getKey(), new Object[]{m.getValue().glyph(), Math.max(8, img.getHeight())});
+        }
+        // white shapes on 8 px tall canvases (top-aligned): the shader colours them
+        files.put("assets/tactical/textures/minimap/dot.png", canvas8(new String[]{".#.", "###", ".#."}));
+        add.accept("dot", new Object[]{MINIMAP_DOT, 8});
+        files.put("assets/tactical/textures/minimap/enemy.png", canvas8(new String[]{"..#..", ".#.#.", "#...#", ".#.#.", "..#.."}));
+        add.accept("enemy", new Object[]{MINIMAP_ENEMY, 8});
+        files.put("assets/tactical/textures/minimap/bomb.png", canvas8(new String[]{"###", "#.#", "###"}));
+        add.accept("bomb", new Object[]{MINIMAP_BOMB, 8});
+        String[][] arrows = { // 0 south (down), then clockwise as seen from above: SW, W, NW, N, NE, E, SE
+                {"#...#", "#...#", ".#.#.", ".#.#.", "..#.."}, {"#....", "##...", "#.#..", "#..#.", "#####"},
+                {"..###", ".##..", "#....", ".##..", "..###"}, {"#####", "#..#.", "#.#..", "##...", "#...."},
+                {"..#..", ".#.#.", ".#.#.", "#...#", "#...#"}, {"#####", ".#..#", "..#.#", "...##", "....#"},
+                {"###..", "..##.", "....#", "..##.", "###.."}, {"....#", "...##", "..#.#", ".#..#", "#####"}};
+        for (int i = 0; i < 8; i++) {
+            files.put("assets/tactical/textures/minimap/arrow_" + i + ".png", canvas8(arrows[i]));
+            add.accept("arrow_" + i, new Object[]{(char) (MINIMAP_ARROW_0 + i), 8});
+        }
+        JsonObject font = new JsonObject();
+        font.add("providers", providers);
+        files.put("assets/tactical/font/minimap.json", json(font));
+    }
+
+    /** A white shape on a transparent canvas 8 px tall (rows from the top). */
+    private static byte[] canvas8(String[] rows) throws IOException {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(rows[0].length(), 8, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < rows.length; y++) for (int x = 0; x < rows[y].length(); x++) if (rows[y].charAt(x) == '#') img.setRGB(x, y, 0xFFFFFFFF);
+        return HudGlyphs.png(img);
+    }
+
     /** The image centred on a transparent 96x96 canvas (cropped if larger). */
     private static byte[] centred(byte[] png) throws IOException {
         java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
@@ -1099,7 +1170,13 @@ public final class PackBuilder {
     static final List<String> BUNDLED_SHADERS = List.of("position_tex_color.vsh", "position_tex_color.fsh", "entity.vsh", "entity.fsh", "item.vsh", "item.fsh", "text.vsh");
 
     private static void addBundledShaders(Map<String, byte[]> files, boolean smoothGlow) throws IOException {
-        for (String name : BUNDLED_SHADERS) files.put("assets/minecraft/shaders/core/" + name, bundled("pack/shaders/core/" + name));
+        for (String name : BUNDLED_SHADERS) {
+            byte[] src = bundled("pack/shaders/core/" + name);
+            if (name.equals("text.vsh")) src = new String(src, java.nio.charset.StandardCharsets.UTF_8)
+                    .replace("%MINIMAP_X%", MINIMAP_X + ".0").replace("%MINIMAP_Y%", MINIMAP_Y + ".0")
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            files.put("assets/minecraft/shaders/core/" + name, src);
+        }
         // MCC-style emissives (texture alpha picks unlit / no shading / emissive), used by the entity shader
         files.put("assets/mcc/shaders/include/emissives.glsl", bundled("pack/shaders/include/emissives.glsl"));
         // Dust particles (bomb-site ring, editor previews): two supplied shapes, large while young, small when fading.

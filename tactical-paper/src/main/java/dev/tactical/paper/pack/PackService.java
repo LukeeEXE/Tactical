@@ -71,6 +71,9 @@ public final class PackService implements Service, Listener {
     private final Logger log;
     private final NamespacedKey blockKey;
     private volatile PackBuilder.Result current;
+
+    /** Minimap images for the pack (set by the minimap service). Main thread. */
+    public static volatile java.util.function.Supplier<Map<String, PackBuilder.Minimap>> minimaps = Map::of;
     private volatile List<PackIssue> lastIssues = List.of();
     private volatile List<ConfigIssue> lastBlockIssues = List.of();
     private volatile Map<String, CustomBlock> blocks = Map.of();
@@ -147,10 +150,12 @@ public final class PackService implements Service, Listener {
         String old = current == null ? null : current.sha1();
         Map<String, String> modeNames = new java.util.LinkedHashMap<>();
         config.modes().forEach((id, r) -> modeNames.put(id, net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().stripTags(r.displayName())));
+        Map<String, PackBuilder.Minimap> minimapImages = minimaps.get();
         return CompletableFuture.supplyAsync(() -> {
             try {
                 return new PackBuilder(formatMajor, formatMinor, "Tactical server pack", config.hud().layout())
-                        .smoothGlow(config.general().packSmoothGlow()).modes(modeNames).build(sourceRoot(), list, knownBlocks);
+                        .smoothGlow(config.general().packSmoothGlow()).modes(modeNames).minimaps(minimapImages)
+                        .build(sourceRoot(), list, knownBlocks);
             } catch (IOException e) {
                 throw new RuntimeException("Pack build failed: " + e.getMessage(), e);
             }

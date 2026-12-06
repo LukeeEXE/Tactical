@@ -893,6 +893,11 @@ public final class BombController {
         return Optional.ofNullable(defuse);
     }
 
+    /** Where the dropped bomb lies (empty while carried or planted). */
+    public Optional<Location> droppedAt() {
+        return Optional.ofNullable(dropped).map(Location::clone);
+    }
+
     public boolean isDropped() {
         return dropped != null;
     }

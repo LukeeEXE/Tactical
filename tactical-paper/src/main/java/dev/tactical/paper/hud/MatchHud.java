@@ -173,10 +173,16 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
                 k -> BossBar.bossBar(Component.empty(), 1f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS));
     }
 
-    /** The lines under a player's content row: [0] the time, [1] the kill feed (lifted onto the top line by the pack). */
+    /** A player's minimap line (set by the minimap service): moved to the top-left by the pack's text shader. */
+    public static volatile java.util.function.BiFunction<GameMatch, UUID, Component> minimap = (m, id) -> Component.empty();
+
+    /**
+     * The lines under a player's content row: [0] the time, [1] the kill feed (lifted onto the top line by the pack),
+     * [2] the minimap (the fourth line: the shader moves it to the top-left corner).
+     */
     private BossBar[] linesOf(GameMatch match, UUID player) {
         return lines.computeIfAbsent(match.id(), k -> new HashMap<>()).computeIfAbsent(player, k -> {
-            BossBar[] out = new BossBar[2];
+            BossBar[] out = new BossBar[3];
             for (int i = 0; i < out.length; i++) out[i] = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
             return out;
         });
@@ -257,6 +263,8 @@ public final class MatchHud implements Service, Listener, MatchLifecycleHook {
                 if (!textRow.equals(below[0].name())) below[0].name(textRow);
                 Component feedName = showFeed ? feedLine : Component.empty();
                 if (!feedName.equals(below[1].name())) below[1].name(feedName);
+                Component mini = minimap.apply(match, member.uuid());
+                if (!mini.equals(below[2].name())) below[2].name(mini);
             }
         }
     }
