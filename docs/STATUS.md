@@ -889,10 +889,11 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
   - It is drawn in GUI pixels, so it follows the GUI scale.
   - red >> 4 picks the colour (you, team A, team B, bomb, map); blue is the y offset.
   - Position constants: `PackBuilder.MINIMAP_X / MINIMAP_Y`.
-- **Shown:**
-  - you, as an arrow (8 directions);
-  - alive teammates, as dots;
-  - opponents only while revealed (seeking) or glowing;
+- **Shown:** every player is their own small player head (8 px) on a 10 px plate. Facing is not shown.
+  - you: yellow plate, drawn on top;
+  - alive teammates: plate in their team colour;
+  - opponents, only while revealed (seeking) or glowing: plate in their team colour;
+  - your team's Q pings: yellow diamonds, as long as the ping lasts;
   - the planted bomb (everyone) and the dropped bomb (attackers).
 - **Verified:**
   - generation on testarena (47x47 px);

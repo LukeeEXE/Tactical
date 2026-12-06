@@ -100,9 +100,11 @@ public final class PackBuilder {
      * picks the colour (0 you, 1 team A, 2 team B, 3 the bomb, 15 the map itself), blue is how many pixels down.
      */
     public static final int MINIMAP_X = 44, MINIMAP_Y = 6;
-    public static final char MINIMAP_DOT = '\uE8F0', MINIMAP_ENEMY = '\uE8F1', MINIMAP_BOMB = '\uE8F2', MINIMAP_ARROW_0 = '\uE8F8';
-    /** Glyph widths (the drawn image, advance = width + 1). */
-    public static final int MINIMAP_DOT_W = 3, MINIMAP_ENEMY_W = 5, MINIMAP_BOMB_W = 3, MINIMAP_ARROW_W = 5;
+    public static final char MINIMAP_DOT = '\uE8F0', MINIMAP_ENEMY = '\uE8F1', MINIMAP_BOMB = '\uE8F2', MINIMAP_ARROW_0 = '\uE8F8',
+            MINIMAP_PLATE = '\uE8F3', MINIMAP_PING = '\uE8F4';
+    /** Glyph widths (the drawn image, advance = width + 1). The plate goes behind an 8 px inline player head. */
+    public static final int MINIMAP_DOT_W = 3, MINIMAP_ENEMY_W = 5, MINIMAP_BOMB_W = 3, MINIMAP_ARROW_W = 5,
+            MINIMAP_PLATE_W = 10, MINIMAP_PING_W = 5;
 
     public PackBuilder smoothGlow(boolean on) {
         this.smoothGlow = on;
@@ -1096,6 +1098,12 @@ public final class PackBuilder {
         add.accept("enemy", new Object[]{MINIMAP_ENEMY, 8});
         files.put("assets/tactical/textures/minimap/bomb.png", canvas8(new String[]{"###", "#.#", "###"}));
         add.accept("bomb", new Object[]{MINIMAP_BOMB, 8});
+        // the plate behind a player's head (team colour, or yellow for you) and a Q ping marker
+        files.put("assets/tactical/textures/minimap/plate.png", canvas8(new String[]{".########.", "##########", "##########",
+                "##########", "##########", "##########", "##########", "##########", "##########", ".########."}));
+        add.accept("plate", new Object[]{MINIMAP_PLATE, 10});
+        files.put("assets/tactical/textures/minimap/ping.png", canvas8(new String[]{"..#..", ".###.", "#####", ".###.", "..#.."}));
+        add.accept("ping", new Object[]{MINIMAP_PING, 8});
         String[][] arrows = { // 0 south (down), then clockwise as seen from above: SW, W, NW, N, NE, E, SE
                 {"#...#", "#...#", ".#.#.", ".#.#.", "..#.."}, {"#....", "##...", "#.#..", "#..#.", "#####"},
                 {"..###", ".##..", "#....", ".##..", "..###"}, {"#####", "#..#.", "#.#..", "##...", "#...."},
@@ -1110,9 +1118,9 @@ public final class PackBuilder {
         files.put("assets/tactical/font/minimap.json", json(font));
     }
 
-    /** A white shape on a transparent canvas 8 px tall (rows from the top). */
+    /** A white shape on a transparent canvas at least 8 px tall (rows from the top). */
     private static byte[] canvas8(String[] rows) throws IOException {
-        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(rows[0].length(), 8, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(rows[0].length(), Math.max(8, rows.length), java.awt.image.BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < rows.length; y++) for (int x = 0; x < rows[y].length(); x++) if (rows[y].charAt(x) == '#') img.setRGB(x, y, 0xFFFFFFFF);
         return HudGlyphs.png(img);
     }

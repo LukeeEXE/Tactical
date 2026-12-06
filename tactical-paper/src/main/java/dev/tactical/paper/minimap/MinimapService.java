@@ -56,8 +56,8 @@ import java.util.logging.Logger;
  * can be reached from the spawns, see {@link MinimapRenderer}) into {@code resourcepack/minimap/generated/<map>.png},
  * redone whenever the map changes. A hand-drawn {@code resourcepack/minimap/<map>.png} (north up, covering the map's
  * bounds exactly) is used instead when present. In a match each player sees it top-left (moved there by the pack's
- * text shader) with themselves as an arrow, alive teammates as dots, revealed opponents, and the bomb (planted: for
- * everyone; dropped: for the attackers).
+ * text shader) with everyone it may see as a small player head on a plate (yellow: you; team colour: teammates and
+ * revealed opponents), the team's Q pings, and the bomb (planted: for everyone; dropped: for the attackers).
  */
 public final class MinimapService implements Service {
 
@@ -392,6 +392,10 @@ public final class MinimapService implements Service {
         if (match.flow().sideOf(me.team()) == Side.ATTACKERS) {
             arena.bomb().droppedAt().ifPresent(l -> dot(b, e, PackBuilder.MINIMAP_BOMB, PackBuilder.MINIMAP_BOMB_W, 3, l));
         }
+        // the team's Q pings
+        for (Location l : dev.tactical.paper.hud.PingService.pings(match, me.team())) {
+            if (l.getWorld().equals(world)) dot(b, e, PackBuilder.MINIMAP_PING, PackBuilder.MINIMAP_PING_W, 0, l);
+        }
         Player self = null;
         for (MatchMember mm : match.members()) {
             if (mm.virtual()) continue;
@@ -401,18 +405,29 @@ public final class MinimapService implements Service {
             int color = mm.team() == TeamId.A ? 1 : 2;
             if (mm.uuid().equals(viewer)) {
                 self = p;
-            } else if (mm.team() == me.team()) {
-                dot(b, e, PackBuilder.MINIMAP_DOT, PackBuilder.MINIMAP_DOT_W, color, p.getLocation());
-            } else if (dev.tactical.paper.item.TimedEffects.reveals(viewer, mm.uuid()) || p.hasPotionEffect(PotionEffectType.GLOWING)) {
-                dot(b, e, PackBuilder.MINIMAP_ENEMY, PackBuilder.MINIMAP_ENEMY_W, color, p.getLocation());
+            } else if (mm.team() == me.team()
+                    || dev.tactical.paper.item.TimedEffects.reveals(viewer, mm.uuid()) || p.hasPotionEffect(PotionEffectType.GLOWING)) {
+                head(b, e, p, color);
             }
         }
-        if (self != null) { // you, on top: an arrow the way you face (8 directions; yaw 0 = south = down)
-            int dir = Math.floorMod(Math.round(self.getLocation().getYaw() / 45f), 8);
-            dot(b, e, (char) (PackBuilder.MINIMAP_ARROW_0 + dir), PackBuilder.MINIMAP_ARROW_W, 0, self.getLocation());
-        }
+        if (self != null) head(b, e, self, 0); // you, on top, on a yellow plate
         return b.build().shadowColor(ShadowColor.none());
     }
+
+    /** Inline head (8 px) on a 10 px plate in {@code color}, centred on the player; the head itself is not tinted. */
+    private static void head(TextComponent.Builder b, Entry e, Player p, int color) {
+        int cx = e.px(p.getLocation().getX()), cy = e.py(p.getLocation().getZ());
+        if (cx < -5 || cy < -5 || cx > e.width() + 5 || cy > e.height() + 5) return; // off the map
+        int px = Math.max(0, cx - PackBuilder.MINIMAP_PLATE_W / 2), py = Math.max(0, Math.min(255, cy - PackBuilder.MINIMAP_PLATE_W / 2));
+        glyph(b, PackBuilder.MINIMAP_PLATE, PackBuilder.MINIMAP_PLATE_W, color, px, py);
+        int hx = px + 1, hy = Math.min(255, py + 2); // inline heads sit 1 px higher than glyphs (rows -1..6)
+        b.append(TextOffsets.space(hx));
+        b.append(dev.tactical.paper.hud.Heads.text(p.getUniqueId(), p.getName()).color(TextColor.color((15 << 4) | 5, 0xBB, hy)));
+        b.append(TextOffsets.space(-hx - HEAD_ADVANCE));
+    }
+
+    /** Width the game gives an inline player head (hud.yml head-advance). */
+    private static final int HEAD_ADVANCE = 8;
 
     private static void dot(TextComponent.Builder b, Entry e, char glyph, int w, int color, Location at) {
         int x = e.px(at.getX()) - w / 2, y = e.py(at.getZ()) - w / 2;

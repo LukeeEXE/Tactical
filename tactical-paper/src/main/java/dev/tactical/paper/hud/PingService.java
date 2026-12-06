@@ -60,6 +60,20 @@ public final class PingService implements Service, Listener {
     private record Ping(TextDisplay marker, long expires) {
     }
 
+    private static volatile PingService instance;
+
+    /** Where the live pings of {@code team} in this match are (for the minimap). Main thread. */
+    public static java.util.List<Location> pings(dev.tactical.paper.match.GameMatch match, dev.tactical.engine.team.TeamId team) {
+        PingService s = instance;
+        if (s == null) return java.util.List.of();
+        java.util.List<Location> out = new java.util.ArrayList<>();
+        for (Map.Entry<UUID, Ping> e : s.pings.entrySet()) {
+            if (!e.getValue().marker().isValid()) continue;
+            if (match.member(e.getKey()).map(MatchMember::team).orElse(null) == team) out.add(e.getValue().marker().getLocation());
+        }
+        return out;
+    }
+
     /** The arena's item id key: the bomb carries "bomb". */
     private final org.bukkit.NamespacedKey bombKey;
 
@@ -71,6 +85,7 @@ public final class PingService implements Service, Listener {
 
     @Override
     public void enable() {
+        instance = this;
         Bukkit.getPluginManager().registerEvents(this, plugin);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1L, 1L);
     }
