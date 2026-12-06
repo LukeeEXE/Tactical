@@ -91,13 +91,9 @@ public final class LobbyHotbar implements Service, Listener {
     private static final ItemStack LEAVE = item("leave", Material.BARRIER, Key.key("minecraft", "barrier"),
             "Leave queue", NamedTextColor.RED, "Right-click to leave the queue");
 
-    /** The profile item: the player's own head. */
-    private static ItemStack profileItem(Player p) {
-        ItemStack i = item("profile", Material.PLAYER_HEAD, Key.key("tactical", "player_head"), "Profile", NamedTextColor.GOLD,
-                "Right-click to open your profile");
-        i.setData(DataComponentTypes.PROFILE, io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile(p.getPlayerProfile()));
-        return i;
-    }
+    /** The profile item: a player card. */
+    private static final ItemStack PROFILE = item("profile_card", Material.PAPER, Key.key("tactical", "lobby_profile"),
+            "Profile", NamedTextColor.GOLD, "Right-click to open your profile");
 
     private static String idOf(ItemStack i) {
         if (i == null || !i.hasItemMeta()) return null;
@@ -119,7 +115,7 @@ public final class LobbyHotbar implements Service, Listener {
             PlayerInventory inv = p.getInventory();
             place(inv, PLAY_SLOT, PLAY, "play");
             place(inv, FRIENDS_SLOT, FRIENDS, "friends");
-            if (!"profile".equals(idOf(inv.getItem(PROFILE_SLOT)))) place(inv, PROFILE_SLOT, profileItem(p), "profile");
+            place(inv, PROFILE_SLOT, PROFILE, "profile_card"); // (replaces the earlier head item, id "profile")
             if (actions.queued().test(p.getUniqueId())) place(inv, LEAVE_SLOT, LEAVE, "leave");
             else if ("leave".equals(idOf(inv.getItem(LEAVE_SLOT)))) inv.setItem(LEAVE_SLOT, null);
         }
@@ -140,7 +136,7 @@ public final class LobbyHotbar implements Service, Listener {
         switch (id) {
             case "play" -> actions.play().accept(p);
             case "friends" -> actions.friends().accept(p);
-            case "profile" -> actions.profile().accept(p);
+            case "profile", "profile_card" -> actions.profile().accept(p);
             case "leave" -> actions.leave().accept(p);
             default -> { }
         }

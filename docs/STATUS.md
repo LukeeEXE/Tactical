@@ -903,3 +903,9 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
   - `text.vsh` compiles (glslangValidator, GUI and world variants);
   - a test match runs without errors.
 - **Not tested in a client:** the on-screen placement and the dots.
+
+### Profile screen alignment, profile item
+- **Alignment:** measured from a client screenshot (GUI scale 3), the card was drawn 7 px lower than its slot boxes. The card's top was at GUI y 14 (a glyph with ascent -1 starts at the title baseline, y 13, plus 1).
+  - The whole profile frame now sits 7 px higher, using profile-only copies of the wide header and its icon: header ascent 37, icon 31, card 6, footer -104, title text `pinch_up_21`.
+  - The friends and party menus are unchanged.
+- **Lobby profile item:** a player-card icon (`tactical:lobby_profile`, item id `profile_card`) instead of the player's head. The old head item is replaced automatically.

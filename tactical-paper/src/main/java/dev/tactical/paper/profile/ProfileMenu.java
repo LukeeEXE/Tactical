@@ -91,15 +91,15 @@ final class ProfileMenu extends Menu {
         java.util.function.Function<Character, Component> glyph = c -> Component.text(String.valueOf(c)).font(font);
         return Component.text()
                 .append(TextOffsets.space(-8 - 18))                        // x -18
-                .append(glyph.apply(PackBuilder.GUI_FRIENDS_HEADER))       // 212 + 1 -> x 195
+                .append(glyph.apply(PackBuilder.GUI_PROFILE_HEADER))       // 212 + 1 -> x 195
                 .append(TextOffsets.space(-195 - 12))                      // x -12
                 .append(glyph.apply(PackBuilder.GUI_PROFILE_BODY))         // 200 + 1 -> x 189
                 .append(TextOffsets.space(-189 - 18))                      // x -18
                 .append(glyph.apply(PackBuilder.GUI_PROFILE_FOOTER))       // 212 + 1 -> x 195
                 .append(TextOffsets.space(-11 - 195))                      // x -11: header icon box
-                .append(glyph.apply(PackBuilder.GUI_KIT_ICON))             // player icon -> x 6
+                .append(glyph.apply(PackBuilder.GUI_PROFILE_ICON))         // player icon -> x 6
                 .append(TextOffsets.space(19 - 6))                         // x 19
-                .append(Component.text("PROFILE", HEADER_TEXT).font(Key.key("tactical", "pinch_up_14")))
+                .append(Component.text("PROFILE", HEADER_TEXT).font(Key.key("tactical", "pinch_up_21"))) // 7 px higher, like the frame
                 .build()
                 .color(NamedTextColor.WHITE)
                 .shadowColor(ShadowColor.none());

@@ -430,6 +430,8 @@ public final class PackBuilder {
     public static final char GUI_PARTY_BODY = '\uED23';
     /** Profile screen: the 200x110 card and the 212x65 footer with three button boxes. */
     public static final char GUI_PROFILE_BODY = '\uED40', GUI_PROFILE_FOOTER = '\uED41';
+    /** The profile screen's own copies of the wide header and its icon, 7 px higher than in the friends / party menus. */
+    public static final char GUI_PROFILE_HEADER = '\uED42', GUI_PROFILE_ICON = '\uED43';
     /** Titles and ranks bundled with the plugin (title art: pack/profile/title_<id>_small.png and _title.png). */
     public static final List<String> BUNDLED_TITLES = List.of("beta", "festive");
     public static final List<String> BUNDLED_RANKS = List.of("staff");
@@ -684,13 +686,17 @@ public final class PackBuilder {
                 new G("friends_footer", GUI_FRIENDS_FOOTER, -121, 17),
                 new G("play_body", GUI_PLAY_BODY, -1, 120), new G("play_footer", GUI_PLAY_FOOTER, -121, 17),
                 new G("play_icon", GUI_PLAY_ICON, 24, 24), new G("party_body", GUI_PARTY_BODY, -1, 120),
-                new G("profile_body", GUI_PROFILE_BODY, -1, 110), new G("profile_footer", GUI_PROFILE_FOOTER, -111, 65))) {
-            byte[] png = g.name().startsWith("profile_") ? bundled("pack/profile/" + g.name() + ".png")
+                // profile: its card's slot boxes start 7 px higher than the party panel's, so the whole frame sits 7 px higher
+                new G("profile_body", GUI_PROFILE_BODY, 6, 110), new G("profile_footer", GUI_PROFILE_FOOTER, -104, 65),
+                new G("profile_header", GUI_PROFILE_HEADER, 37, 31), new G("profile_icon", GUI_PROFILE_ICON, 31, 24))) {
+            byte[] png = g.name().equals("profile_header") ? bundled("pack/gui/friends_header.png")
+                    : g.name().equals("profile_icon") ? bundled("pack/gui/kit_icon.png")
+                    : g.name().startsWith("profile_") ? bundled("pack/profile/" + g.name() + ".png")
                     : bundled("pack/gui/" + (g.name().equals("play_icon") ? "arrow_right" : g.name()) + ".png");
-            if (g.name().equals("shop_icon") || g.name().equals("kit_icon") || g.name().equals("play_icon")) { // icon on a 16x24 canvas (a glyph may not rise above its height)
+            if (g.name().equals("shop_icon") || g.name().equals("kit_icon") || g.name().equals("play_icon") || g.name().equals("profile_icon")) { // icon on a 16x24 canvas (a glyph may not rise above its height)
                 java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png));
                 java.awt.image.BufferedImage tall = new java.awt.image.BufferedImage(16, 24, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-                int top = g.name().equals("kit_icon") ? 0 : src.getHeight(); // shop / play: placed by their ink // shop: placed by its ink, not its empty margin
+                int top = g.name().equals("kit_icon") || g.name().equals("profile_icon") ? 0 : src.getHeight(); // shop / play: placed by their ink // shop: placed by its ink, not its empty margin
                 for (int y = 0; y < src.getHeight() && top == src.getHeight(); y++) {
                     for (int x = 0; x < src.getWidth(); x++) if ((src.getRGB(x, y) >>> 24) != 0) { top = y; break; }
                 }
@@ -1050,6 +1056,7 @@ public final class PackBuilder {
             menuItem(files, "profile_" + s, bundled("pack/profile/" + s + ".png"), null);
         }
         menuItem(files, "profile_button_friend", bundled("pack/gui/kit_icon.png"), null);
+        menuItem(files, "lobby_profile", bundled("pack/profile/profile_item.png"), null); // the lobby hotbar's profile item
         for (String w : List.of("axe", "bow", "compound", "crossbow", "long_bow", "stone_dagger", "sword")) {
             menuItem(files, "profile_slot_" + w, bundled("pack/profile/slot_" + w + ".png"), null);
         }
