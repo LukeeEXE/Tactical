@@ -857,7 +857,7 @@ Every new type takes `duration-ticks` (not seeking / weaving) and `polarity`. En
 - **Lobby name tags:** two lines over the head, like the health bars: rank + title icons + name, and "Level N" under it. They are hidden from yourself and while sneaking, and replace the vanilla tag in the lobby.
 - **Profile screen:** opened from the lobby item (slot 3, your head), `/profile [player]`, right-clicking a player in the lobby, or right-clicking a friend. It has:
   - the wide header and the profile card, with the head three slots tall in the 3x3 box;
-  - level (as a number texture), the ranked slot (empty for now) and status (online / busy);
+  - level (a 16x16 number texture inside its slot: one digit 2x, more digits tall and narrow), the ranked slot (empty for now) and status (online / busy);
   - the title badge across three slots;
   - Discord, region (with ping) and playtime;
   - 10 weapon skin slots (dagger, sword and crossbow outlines reused);

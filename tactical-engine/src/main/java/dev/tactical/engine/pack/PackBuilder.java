@@ -1032,8 +1032,8 @@ public final class PackBuilder {
         }
         for (String r : BUNDLED_RANKS) menuItem(files, "rank_icon_" + r, bundled("pack/profile/rank_" + r + ".png"), null);
         for (int n = 1; n <= PROFILE_MAX_LEVEL_ICON; n++) {
-            bigIcon(files, "profile_level_" + n, centred(n < 100 ? PixelText.number(n, 2, 24, 12) // 3 digits: tall and narrow, inside the box
-                    : PixelText.number(n, 1, 2, 24, 12)));
+            // a plain 16x16 item (never drawn outside its slot): one digit 2x, more digits tall and narrow (1x wide, 2x tall)
+            menuItem(files, "profile_level_" + n, n < 10 ? PixelText.number(n, 2, 16, 16) : PixelText.number(n, 1, 2, 16, 16), null);
         }
         // the head, three slots tall, centred on the middle slot of the 3x3 box
         String head = new String(bundled("pack/gui/player_head_model.json"), java.nio.charset.StandardCharsets.UTF_8)
